@@ -265,9 +265,11 @@ export function HomeworkBuilderContent({ result }: { result: HomeworkDraftLoadRe
     {selectedPage && moveContext.sourceSession ? <MoveToSessionDialog key={movePageDialogKey} open={movePageDialogOpen} onOpenChange={setMovePageDialogOpen}
       sessions={moveContext.sessions} sourceSession={moveContext.sourceSession} kind="homework_page" itemId={selectedPage.id}
       itemLabel={`Page ${selectedPage.position + 1}: ${selectedPage.title.trim() || "Untitled Page"}`}
+      sourceItemTitle={selectedPage.title.trim() || "Untitled Page"}
       sourceVersionId={result.draft.id} sourceVersionUpdatedAt={result.draft.updatedAt}
       sourceIsReady={moveContext.sourceCanMove && !homeworkEditor.dirty && Boolean(result.draft.id)}
-      sourceBlockedMessage="Save or discard unsaved Homework or Session changes before moving this page."
+      sourceHasUnsavedChanges={moveContext.sourceHasUnsavedChanges || homeworkEditor.dirty}
+      sourceBlockedMessage="This Homework page is not available to move until the current version is saved."
       onMoved={moveContext.refreshAfterMove} /> : null}
     <AlertDialog open={deleteTarget !== null} onOpenChange={closeDeleteDialog}>
       <AlertDialogContent>

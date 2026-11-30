@@ -7,6 +7,7 @@ type SessionBuilderMoveContextValue = {
   sessions: SessionSummary[];
   sourceSession: SessionSummary | null;
   sourceCanMove: boolean;
+  sourceHasUnsavedChanges: boolean;
   refreshAfterMove: () => void;
 };
 
@@ -18,5 +19,5 @@ export function SessionBuilderMoveProvider({ value, children }: { value: Session
 
 export function useSessionBuilderMoveContext() {
   const value = useContext(SessionBuilderMoveContext);
-  return value ?? { sessions: [], sourceSession: null, sourceCanMove: false, refreshAfterMove: () => undefined };
+  return value ?? { sessions: [], sourceSession: null, sourceCanMove: false, sourceHasUnsavedChanges: false, refreshAfterMove: () => undefined };
 }

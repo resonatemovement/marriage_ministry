@@ -231,7 +231,10 @@ function MaterialRow({ block, index, count, keys, archived, canManageRecommendat
       sessions={moveContext.sessions} sourceSession={moveContext.sourceSession}
       kind={block.blockType === "rich_text" ? "session_material_page" : "session_material_resource"} itemId={block.persistedId ?? block.key}
       itemLabel={block.blockType === "rich_text" ? `Page ${index + 1}: ${block.title.trim() || "Untitled Page"}` : block.title.trim() || block.resource?.title || "Session Material resource"}
+      sourceItemTitle={block.blockType === "rich_text" ? block.title.trim() || "Untitled Page" : block.title.trim() || block.resource?.title || "Session Material resource"}
+      sourceItemType={block.blockType === "rich_text" ? "page" : block.blockType === "video_link" ? "video_link" : "resource"}
       sourceIsReady={moveContext.sourceCanMove && moveContext.sourceSession.status === "draft" && Boolean(block.persistedId)}
+      sourceHasUnsavedChanges={moveContext.sourceHasUnsavedChanges}
       sourceBlockedMessage={moveContext.sourceSession.status !== "draft" ? "Session Material can only be moved between Draft Sessions." : "Save or discard unsaved Session Material or Homework changes before moving this item."}
       onMoved={moveContext.refreshAfterMove} /> : null}
   </div>;

@@ -280,7 +280,8 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
 
     <SessionPreviewProvider value={openPreview}>
       <SessionBuilderMoveProvider value={{ sessions, sourceSession: session,
-        sourceCanMove: Boolean(session) && !archived && !pageDirty, refreshAfterMove: () => router.refresh() }}>
+        sourceCanMove: Boolean(session) && !archived && !pageDirty, sourceHasUnsavedChanges: pageDirty,
+        refreshAfterMove: () => router.refresh() }}>
       <div className="mb-6 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <SessionWorkspaceNavigation sessionId={editor.sessionId} activeWorkspace={activeWorkspace} className="min-w-0 flex-1" />
         <button type="button" onClick={() => openPreview(sessionPreviewTabForWorkspace(activeWorkspace))} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 self-end rounded-md border border-border bg-white px-3 py-2 text-sm font-semibold text-brand-primary hover:bg-surface-muted focus-visible:bg-sidebar-accent focus-visible:text-brand-primary focus-visible:outline-none sm:self-auto">

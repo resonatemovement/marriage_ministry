@@ -16,8 +16,8 @@ describe("Session Builder cross-Session content move contract", () => {
     expect(homeworkBuilder).not.toContain('kind="homework_block"');
     expect(homeworkBuilder).toContain('DropdownMenuLabel>Move to page</DropdownMenuLabel>');
     expect(materialBuilder).toContain('"session_material_page" : "session_material_resource"');
-    expect(dialog).toContain('"Move Homework Page" : "Move to Session"');
-    expect(dialog).toContain("All questions and content blocks move together.");
+    expect(dialog).toContain('materialItemType === "video_link" ? "Move Video / Link" : "Move Resource"');
+    expect(dialog).toContain("all questions and content blocks");
     expect(dialog).toContain("Move Page");
     expect(dialog).not.toContain("Destination Homework Page");
     expect(dialog).not.toContain("needsDestinationPage");
@@ -57,7 +57,8 @@ describe("Session Builder cross-Session content move contract", () => {
   it("keeps dialog selection and submission fail-closed for dirty, stale, or incomplete destinations", () => {
     expect(dialog).toContain("hasUnsavedSessionBuilderChangesInOtherTab(destination.id)");
     expect(dialog).toContain("if (dirtyInAnotherTab !== false)");
-    expect(dialog).toContain("Save or discard source edits");
+    expect(dialog).toContain("sourceHasUnsavedChanges ?");
+    expect(dialog).toContain("Save or discard your unsaved changes before moving this page.");
     expect(dialog).toContain("Editable Homework could not be loaded.");
     expect(dialog).toContain("disabled={!canMove}");
     expect(actions).toContain("Reload both Sessions and try again.");
@@ -72,7 +73,7 @@ describe("Session Builder cross-Session content move contract", () => {
     expect(dialog).toContain("Cancel</Dialog.Close>");
     expect(dialog).toContain("disabled={!canMove}");
     expect(dialog).toContain("max-h-[90dvh]");
-    expect(dialog).toContain("sm:w-[min(520px,calc(100vw-2rem))]");
+    expect(dialog).toContain("sm:w-[min(560px,calc(100vw-2rem))]");
     expect(dialog).toContain('session.status === "draft"');
   });
 
