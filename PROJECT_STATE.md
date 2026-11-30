@@ -1,7 +1,16 @@
 Project State Document — Resonate Marriage Ministry
-Last updated: November 28, 2026
-Current working branch: `feature/hw-01-multiple-homework-pages` (latest dialog mount fix `ffb94a7` pushed; HW-01 page-only cross-Session transfer safeguard `20261128190204` remains applied to linked DEV; no actual Session content moved, merge, or deployment)
+Last updated: November 30, 2026
+Current working branch: `feature/hw-01-multiple-homework-pages` (latest shared Move to Session modal refinement `346645d` pushed; HW-01 page-only cross-Session transfer safeguard `20261128190204` remains applied to linked DEV; no actual Session content moved, merge, or deployment)
 Repository: resonatemovement/marriage_ministry
+
+## HW-01 Move to Session Modal Polish (November 30, 2026)
+
+- **Presentation:** The shared dialog is now a compact, responsive 560px-max modal with consistent spacing, a concise content-specific header, a neutral source summary, a full-width destination selector, a secondary historical-content note, and separated footer actions. Desktop source details use two columns; mobile stacks the details and uses full-width tap-friendly actions. Session and page/item titles wrap naturally. Close, Cancel, and action controls retain accessible names and visible keyboard-focus treatment.
+- **Content-specific details:** Homework moves are titled **Move Homework Page**, with “Move this page and all its content to another Session,” the actual current Session, and page title. Session Material PAGE, Video/Link, and Resource moves use matching content labels and concise descriptions; Session Material remains Draft-only. Previously published Homework/answers or Session Material/Couple snapshots are explicitly called out as unchanged.
+- **Unsaved state:** A compact amber icon warning appears only when the parent Builder reports actual unsaved changes. It keeps the move disabled. Non-dirty readiness restrictions use secondary neutral status text instead. The source dirty signal reuses the existing combined Builder dirty-state calculation; no save/discard or authorization behavior changed.
+- **Preserved transfer behavior:** Destination filtering/order, destination Homework loading, revision/dirty checks, authorization, atomic server operation, duplicate-submit protection, and success/error/Open Session feedback are unchanged. No database/migration changes and no actual content moves occurred.
+- **Validation:** Focused move-dialog and transfer-contract tests pass **13/13 across two files**; full suite passes **1,629/1,629 across 280 files**. Typecheck, lint, production build, and `git diff --check` pass. No authenticated browser session/automation was available; visual desktop/mobile verification remains pending.
+- **Git/safety:** UI implementation committed as `346645d` (`polish(session-builder): compact move dialog`) and pushed to `origin/feature/hw-01-multiple-homework-pages`; this state update is the documentation closeout. Preserve unrelated dirty `AGENTS.md` and `.env.example` edits and all eight stashes. No merge, deployment, or content transfer.
 
 ## HW-01 Move-to-Session Dialog Mounting Fix (November 28, 2026)
 
