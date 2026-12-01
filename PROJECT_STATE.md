@@ -1,6 +1,6 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: November 30, 2026
-Current working branch: `main` (HW-01 merged; main release `48b35f45f333c3affacc339edbffb2586a6af957`; DEV deployment and post-merge verification recorded below). The unrelated uncommitted `AGENTS.md` and `.env.example` edits remain preserved in the original checkout.
+Current working branch: `main` (HW-01 code merge `48b35f45f333c3affacc339edbffb2586a6af957`; release closeout documentation is on main; merged feature branch deleted after READY deployment verification). The unrelated uncommitted `AGENTS.md` and `.env.example` edits remain preserved in the original checkout.
 Repository: resonatemovement/marriage_ministry
 
 ## HW-01 Merge and DEV Release Closeout (November 30, 2026)
@@ -11,7 +11,7 @@ Repository: resonatemovement/marriage_ministry
 - **Post-merge smoke:** Using Vercel-authenticated, read-only requests against the exact READY deployment, `/` and `/login` returned HTTP 200; the protected authenticated Session Builder route redirected to login (307). No authenticated browser session was available, so the Builder workspaces, multi-page navigation/preview, optional Rich Text, Session switching, move dialog/transfer, PDF Preview/Download, and reset UI could not be manually smoke-tested after merge. Existing focused and DEV verification evidence remains documented in the feature history; no reset or content transfer was run during release verification.
 - **Automated validation:** On the merged source SHA: full Vitest suite **1,629/1,629 across 280 files**, typecheck, lint, production build, and `git diff --check` passed. The documented Knip findings (5 unused files, 1 unlisted dependency, 25 unused exports, 51 unused exported types, 1 Tailwind hint) were not diff-compared against main and are not asserted to be new.
 - **Deferred/limitations:** Genuine independent-connection concurrency scenarios CC-01–07 remain **UNVERIFIED**. Browser-authenticated post-merge UI smoke remains pending. The deployment and database were otherwise unchanged beyond the approved source merge; no email, notification worker, Cron, or provider request was triggered.
-- **Git safety:** All eight existing stash entries are preserved. The unrelated dirty `AGENTS.md` and `.env.example` edits remain untouched and excluded from commits. Feature branch deletion is conditional on this READY deployment and the closeout documentation push being verified; the branch must remain if final deployment verification fails.
+- **Git safety:** All eight existing stash entries are preserved. The unrelated dirty `AGENTS.md` and `.env.example` edits remain untouched and excluded from commits. After confirming the closeout documentation commit and its deployment were READY, verified the feature tip was an ancestor of `main`, then deleted the local and remote `feature/hw-01-multiple-homework-pages` branches. Local `main` and `origin/main` were synchronized at the time of cleanup.
 
 ## HW-01 Final Pre-Merge Review (November 30, 2026)
 
