@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { getSchema } from "@tiptap/core";
+import { isAllowedUri } from "@tiptap/extension-link";
 
 vi.mock("@tiptap/react", () => ({
   useEditor: () => ({
@@ -28,6 +29,24 @@ describe("RichTextEditor extension configuration", () => {
     expect(schema.nodes.orderedList).toBeDefined();
     expect(schema.marks.bold).toBeDefined();
     expect(schema.marks.link?.spec.attrs).toMatchObject({ href: {}, target: {}, rel: {} });
+  });
+
+  it("supports the authored formatting nodes and retains safe-link URI validation", () => {
+    const schema = getSchema(richTextEditorExtensions());
+    expect(schema.nodes.heading).toBeDefined();
+    expect(schema.nodes.paragraph).toBeDefined();
+    expect(schema.nodes.hardBreak).toBeDefined();
+    expect(schema.nodes.bulletList).toBeDefined();
+    expect(schema.nodes.orderedList).toBeDefined();
+    expect(schema.marks.bold).toBeDefined();
+    expect(schema.marks.italic).toBeDefined();
+    expect(schema.marks.link).toBeDefined();
+    expect(isAllowedUri("https://example.com")).toBeTruthy();
+    expect(isAllowedUri("javascript:alert(1)")).toBeFalsy();
+    // Tiptap permits missing destinations on a link mark; its renderer normalizes disallowed hrefs to an empty href.
+    expect(isAllowedUri(undefined)).toBeTruthy();
+    expect(isAllowedUri("")).toBeTruthy();
+    expect(isAllowedUri(" ")).toBeFalsy();
   });
 
   it("keeps the toolbar outside a bounded, internally scrolling editor viewport", () => {

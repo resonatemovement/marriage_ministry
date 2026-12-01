@@ -1,7 +1,16 @@
 Project State Document — Resonate Marriage Ministry
-Last updated: November 30, 2026
-Current working branch: `main` (HW-01 code merge `48b35f45f333c3affacc339edbffb2586a6af957`; release closeout documentation is on main; merged feature branch deleted after READY deployment verification). The unrelated uncommitted `AGENTS.md` and `.env.example` edits remain preserved in the original checkout.
+Last updated: December 1, 2026
+Current working branch: `feature/rich-text-builder-preview-formatting` (branched from synchronized `main` at `ca973412370984ffe71dd700a7288c632f8892eb`). The unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
 Repository: resonatemovement/marriage_ministry
+
+## Rich Text Builder Preview Formatting (December 1, 2026)
+
+- **Root cause:** `components/shared/rich-text-summary.tsx` used `richTextSummary` to flatten ProseMirror documents into an excerpt and rendered that same plain text in both collapsed and expanded states. As a result, expanded Session Material PAGE cards and Homework Rich Text cards lost authored paragraph, heading, mark, list, and link structure.
+- **Change:** Collapsed previews retain the concise, line-clamped plain-text excerpt and existing View More/View Less behavior. Expanded Builder previews now render the original ProseMirror document through the existing `RichTextReadOnly` TipTap component, with scoped paragraph/heading/list spacing and wrapping classes. No raw HTML or parallel formatter was introduced. The shared safe-link extension remains responsible for URL validation; unsupported unsafe destinations remain non-actionable. Existing title handling, including blank optional titles, is unchanged.
+- **Compatibility/scope:** The shared summary is used by Session Material Builder PAGE cards and Homework Builder Rich Text/Long Answer cards. Couple-facing rendering and PDF generation paths were not changed. No saved content, published snapshot, Couple submission, database schema, or DEV counseling record was modified; no migration was needed.
+- **Validation:** Focused builder, shared-renderer, Homework/Couple preview, and PDF regression tests pass **102/102 across 11 files**. Full Vitest passes **1,632/1,632 across 280 files**; typecheck, lint, production build, and `git diff --check` pass. The regression suite covers compact excerpt retention, expanded original document/nodes and marks, safe-link validation, and scoped wrapping. Authenticated browser verification was unavailable and remains pending; no claim of manual visual verification is made.
+- **Git:** Implementation and tests are on `feature/rich-text-builder-preview-formatting`; this task is not yet committed or pushed. `main` and `origin/main` were synchronized at the branch point. The eight pre-existing stashes remain intact. Unrelated dirty `.env.example` and `AGENTS.md` remain untouched and excluded. No merge or deployment was performed.
+- **Next:** Review the focused diff, commit only the three feature/test files and this state update, then push the feature branch. Perform authenticated Builder browser verification before merge.
 
 ## HW-01 Merge and DEV Release Closeout (November 30, 2026)
 
