@@ -1,0 +1,113 @@
+import PDFDocument from "pdfkit";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import { extractSessionMaterialPdf, safePdfLink } from "./extract";
+import { combineImportedPages, normalizedPdfText, splitImportedPage } from "./model";
+
+async function createTextPdf() {
+  const document = new PDFDocument({ margin: 56 });
+  const chunks: Buffer[] = [];
+  document.on("data", (chunk: Buffer) => chunks.push(chunk));
+  const finished = new Promise<Buffer>((resolve, reject) => {
+    document.on("end", () => resolve(Buffer.concat(chunks)));
+    document.on("error", reject);
+  });
+  document.font("Helvetica-Bold").fontSize(24).text("Understanding the Problem");
+  document.moveDown();
+  document.font("Helvetica").fontSize(12).text("First paragraph remains in reading order.");
+  document.font("Helvetica-Bold").fontSize(12).text("Important words are bold.");
+  document.font("Helvetica-Oblique").fontSize(12).text("This sentence is italic.");
+  document.addPage();
+  document.font("Helvetica").fontSize(12).text("This topic continues on the next physical page.");
+  document.moveDown();
+  document.font("Helvetica-Bold").fontSize(20).text("Reflection Questions");
+  document.moveDown();
+  document.font("Helvetica").fontSize(12).text("What do you notice about this pattern?", { link: "https://example.com/reflection" });
+  document.list(["Listen carefully", "Respond with kindness"]);
+  document.moveDown();
+  document.font("Helvetica-Bold").fontSize(24).text("Biblical Principles");
+  document.moveDown();
+  document.font("Helvetica-Oblique").fontSize(12).text("A section continues on another physical page.");
+  document.end();
+  return new Uint8Array(await finished);
+}
+
+async function createBlankPdf(pageCount: number) {
+  const document = new PDFDocument();
+  const chunks: Buffer[] = [];
+  document.on("data", (chunk: Buffer) => chunks.push(chunk));
+  const finished = new Promise<Buffer>((resolve, reject) => {
+    document.on("end", () => resolve(Buffer.concat(chunks)));
+    document.on("error", reject);
+  });
+  for (let page = 1; page < pageCount; page++) document.addPage();
+  document.end();
+  return new Uint8Array(await finished);
+}
+
+describe("Session Material PDF extraction", () => {
+  it("detects logical headings across physical pages and converts text, lists, marks, and safe links to existing ProseMirror nodes", async () => {
+    const bytes = await createTextPdf();
+    const analysis = await extractSessionMaterialPdf(bytes);
+    expect(analysis.pageCount).toBe(2);
+    expect(analysis.pages.map((page) => page.title)).toEqual(["Understanding the Problem", "Reflection Questions", "Biblical Principles"]);
+    expect(analysis.pages[0]?.sourcePages).toEqual([1, 2]);
+    expect(analysis.pages[2]?.sourcePages).toEqual([2]);
+    const serialized = JSON.stringify(analysis.pages);
+    expect(serialized).toContain("First paragraph remains in reading order.");
+    expect(serialized).toContain("This topic continues on the next physical page.");
+    expect(serialized).toContain("bulletList");
+    expect(serialized).toContain('"type":"bold"');
+    expect(serialized).toContain('"type":"italic"');
+    expect(serialized).toContain("https://example.com/reflection");
+    expect(analysis.pages[0]?.content).toMatchObject({ type: "doc" });
+  });
+
+  it("reports scanned/image-only documents instead of importing blank content", async () => {
+    const document = new PDFDocument();
+    const chunks: Buffer[] = [];
+    document.on("data", (chunk: Buffer) => chunks.push(chunk));
+    const finished = new Promise<Buffer>((resolve) => document.on("end", () => resolve(Buffer.concat(chunks))));
+    document.addPage(); document.end();
+    await expect(extractSessionMaterialPdf(new Uint8Array(await finished))).rejects.toThrow("PDF_NO_EXTRACTABLE_TEXT:1");
+  });
+
+  it("rejects malformed PDFs, oversize inputs, and files exceeding the supported page count", async () => {
+    await expect(extractSessionMaterialPdf(new Uint8Array([1, 2, 3]))).rejects.toThrow("INVALID_PDF");
+    await expect(extractSessionMaterialPdf(new Uint8Array(15 * 1024 * 1024 + 1))).rejects.toThrow("PDF_FILE_TOO_LARGE");
+    await expect(extractSessionMaterialPdf(await createBlankPdf(101))).rejects.toThrow("PDF_TOO_MANY_PAGES");
+  });
+
+  it("keeps only safe HTTP(S) destinations from PDF link annotations", () => {
+    expect(safePdfLink("https://example.com/path")).toBe("https://example.com/path");
+    expect(safePdfLink("http://example.com")).toBe("http://example.com/");
+    expect(safePdfLink("javascript:alert(1)")).toBeNull();
+    expect(safePdfLink("file:///etc/passwd")).toBeNull();
+    expect(safePdfLink(undefined)).toBeNull();
+  });
+});
+
+describe("PDF import organization controls", () => {
+  const page = { id: "one", title: "Section One", sourcePages: [1, 2], content: { type: "doc", content: [
+    { type: "paragraph", content: [{ type: "text", text: "One" }] }, { type: "paragraph", content: [{ type: "text", text: "Two" }] },
+  ] }, warnings: [], needsReview: false };
+
+  it("splits only at valid block boundaries and combines adjacent sections without losing content or source references", () => {
+    const split = splitImportedPage(page, 1);
+    expect(split?.[0].content.content).toHaveLength(1);
+    expect(split?.[1].content.content).toHaveLength(1);
+    expect(split?.[1].title).toBe("Section One (continued)");
+    expect(splitImportedPage(page, 0)).toBeNull();
+    const combined = combineImportedPages(split![0], { ...split![1], sourcePages: [2, 3], title: "Section Two" });
+    const combinedContent = combined.content.content as unknown[];
+    expect(combinedContent).toHaveLength(3);
+    expect(combinedContent[1]).toMatchObject({ type: "heading", content: [{ type: "text", text: "Section Two" }] });
+    expect(combined.sourcePages).toEqual([1, 2, 3]);
+  });
+
+  it("normalizes extraction whitespace without changing authored words", () => {
+    expect(normalizedPdfText("  Words\u00a0   stay intact.  ")).toBe("Words stay intact.");
+  });
+});

@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import type { ReactNode } from "react";
 
 export type PageNavigationItem = {
   id: string;
@@ -12,6 +13,7 @@ type PageNavigationProps = {
   emptyMessage: string;
   onSelect: (pageId: string) => void;
   onAddPage?: () => void;
+  footerAction?: ReactNode;
 };
 
 export function PageNavigation({
@@ -21,6 +23,7 @@ export function PageNavigation({
   emptyMessage,
   onSelect,
   onAddPage,
+  footerAction,
 }: PageNavigationProps) {
   return <aside aria-label={ariaLabel} className="rounded-lg border border-border bg-white p-3">
     {pages.length ? <nav aria-label="Pages" className="grid gap-2">
@@ -39,5 +42,6 @@ export function PageNavigation({
       })}
     </nav> : <p className="px-2 py-2 text-sm text-text-muted">{emptyMessage}</p>}
     {onAddPage ? <button type="button" onClick={onAddPage} className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/50"><Plus className="size-4" aria-hidden="true" />Add Page</button> : null}
+    {footerAction}
   </aside>;
 }

@@ -52,6 +52,14 @@ describe("Session Material Rich Text authoring", () => {
 });
 
 describe("Session Material Builder rows", () => {
+  it("offers PDF Import alongside Add Page and keeps it out of archived/active edit states", () => {
+    const editable = renderToStaticMarkup(createElement(SessionMaterialEditor, { blocks: [], archived: false, canManageRecommendations: true, updateBlocks: vi.fn() }));
+    const archived = renderToStaticMarkup(createElement(SessionMaterialEditor, { blocks: [], archived: true, canManageRecommendations: true, updateBlocks: vi.fn() }));
+    expect(editable.indexOf("Add Page")).toBeLessThan(editable.indexOf("Import PDF"));
+    expect(editable).toContain('accept="application/pdf,.pdf"');
+    expect(archived).not.toContain("Import PDF");
+  });
+
   it("places a wrapping PAGE heading and controls above the white preview on desktop and mobile", () => {
     const longTitle = "Praying Together as a Couple Through Every Season";
     const page: StagedMaterialBlock = {

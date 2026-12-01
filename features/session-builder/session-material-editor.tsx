@@ -27,6 +27,8 @@ import type { ResourceLibraryItem } from "@/features/resource-library/presentati
 import { refreshSessionResourceAccess } from "./resource-actions";
 import { MoveToSessionDialog, MoveToSessionMenuItem } from "./move-to-session-dialog";
 import { useSessionBuilderMoveContext } from "./move-context";
+import { SessionMaterialPdfImport } from "./pdf-import/import-dialog";
+import type { ImportedPdfPage } from "./pdf-import/types";
 
 type UpdateBlocks = (update: (blocks: StagedMaterialBlock[]) => StagedMaterialBlock[]) => void;
 
@@ -125,6 +127,11 @@ export function SessionMaterialEditor({ blocks, archived, canManageRecommendatio
           }
         }}
         onAddPage={!archived && !editing ? () => add("rich_text") : undefined}
+        footerAction={!archived && !editing ? <SessionMaterialPdfImport onImport={(importedPages: ImportedPdfPage[]) => {
+          updateBlocks((current) => [...current, ...importedPages.map((page) => ({
+            ...newStagedBlock("rich_text"), title: page.title.trim(), richTextContent: page.content,
+          }))]);
+        }} /> : undefined}
       />
       <section aria-labelledby="session-page-editor-heading" className="min-w-0 rounded-lg border border-border bg-surface-muted/30 p-4 sm:p-5">
         {editing?.blockType === "rich_text" ? <><h3 id="session-page-editor-heading" className="font-heading text-lg font-bold text-text-primary">{selectedPage ? `Page ${selectedPageIndex + 1}: ${selectedPage.title.trim() || "Untitled Page"}` : "Session Material Page"}</h3>{openEditing}</>
