@@ -1,6 +1,6 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 1, 2026
-Current working branch: `feature/session-material-pdf-import` (PDF Import implementation and verification recorded below; commit/push status to be finalized in this task handoff). The unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
+Current working branch: `feature/session-material-pdf-import` (PDF Import implementation commit `fbde796` is pushed to `origin/feature/session-material-pdf-import`; closeout documentation is included in this branch). The unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
 Repository: resonatemovement/marriage_ministry
 
 ## Session Material PDF Import with Logical Section Detection (December 1, 2026)
@@ -11,7 +11,7 @@ Repository: resonatemovement/marriage_ministry
 - **Compatibility:** Imported PAGE blocks reuse existing staged Rich Text blocks, authoring, draft-save, preview, Couple rendering, and PDF generation. Existing content is untouched; edits remain ordinary unsaved draft changes until the established save workflow. No migration was required, and no real Session Material, published content, Couple submission, or counseling record was imported or modified.
 - **Validation:** Focused PDF extraction, import endpoint, and Session Material Builder tests pass **13/13 across 3 files**. Synthetic PDF coverage includes multiple logical headings on one physical page, a section spanning physical pages, source references, paragraphs/line breaks, bold/italic, lists, safe links and unsafe schemes, scanned input, malformed input, size/page limits, and split/combine preservation. Full Vitest passes **1,642/1,642 across 282 files**. Typecheck, lint, production build, and `git diff --check` pass. Authenticated browser/visual PDF import verification is unavailable and remains pending; no real Session was used.
 - **Dependency note:** Added exact dependency `pdfjs-dist@5.4.624` to retain a Node runtime floor of Node 22.3 (or 20.16), avoiding the higher Node 22 patch-level requirement of newer releases. `npm audit` currently reports 18 advisories across other application dependencies; the reported package list does not include `pdfjs-dist`, and no broad dependency remediation was performed.
-- **Git/safety:** Work is on focused branch `feature/session-material-pdf-import`, created from synchronized `main` at `102f4dbc8faf72b4ff9900699eda7a7528d6549b`. Preserve unrelated dirty `AGENTS.md` and `.env.example` changes and all eight existing stashes. No merge, deployment, database operation, or real-content import is authorized/performed. Commit and push status is completed in the task handoff.
+- **Git/safety:** Work is on focused branch `feature/session-material-pdf-import`, created from synchronized `main` at `102f4dbc8faf72b4ff9900699eda7a7528d6549b`. Implementation commit `fbde796` has been pushed; this closeout documentation update is committed/pushed on the same branch. Preserve unrelated dirty `AGENTS.md` and `.env.example` changes and all eight existing stashes. No merge, deployment, database operation, or real-content import was performed.
 
 ## Rich Text Builder Preview Formatting (December 1, 2026)
 
