@@ -69,6 +69,7 @@ describe("Session Material PDF import endpoint", () => {
       stage: "document_open",
       code: "PDF_ENCRYPTED",
       causeName: "PasswordException",
+      causeCode: "OTHER",
     })}`);
     expect(JSON.stringify(log.mock.calls)).not.toContain("synthetic-private-document-marker");
     log.mockRestore();

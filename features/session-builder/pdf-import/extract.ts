@@ -4,7 +4,7 @@ import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { PDFDocumentLoadingTask } from "pdfjs-dist/types/src/display/api";
 import type { PdfImportAnalysis } from "./types";
 import { normalizedPdfText } from "./model";
-import { PdfImportFailure, pdfImportCauseName, pdfImportErrorCode, type PdfImportStage } from "./errors";
+import { PdfImportFailure, pdfImportCauseCode, pdfImportCauseName, pdfImportErrorCode, type PdfImportStage } from "./errors";
 
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
 const MAX_PDF_PAGES = 100;
@@ -228,7 +228,7 @@ export async function extractSessionMaterialPdf(input: Uint8Array): Promise<PdfI
     const message = error instanceof Error && /^(PDF_FILE_TOO_LARGE|INVALID_PDF|PDF_TOO_MANY_PAGES|PDF_TEXT_TOO_LARGE|PDF_NO_EXTRACTABLE_TEXT:)/.test(error.message)
       ? error.message
       : code;
-    throw new PdfImportFailure(code, stage, pdfImportCauseName(error), message);
+    throw new PdfImportFailure(code, stage, pdfImportCauseName(error), message, pdfImportCauseCode(error));
   } finally {
     if (loadingTask) await loadingTask.destroy();
   }

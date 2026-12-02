@@ -19,6 +19,8 @@ export type PdfImportErrorCode =
   | "PDF_ENCRYPTED"
   | "PDF_PARSE_FAILED";
 
+export type PdfImportCauseCode = "PDFJS_WORKER_MODULE_NOT_FOUND" | "PDFJS_WORKER_SETUP_FAILED" | "OTHER";
+
 export class PdfImportFailure extends Error {
   readonly name = "PdfImportFailure";
 
@@ -27,9 +29,17 @@ export class PdfImportFailure extends Error {
     readonly stage: PdfImportStage,
     readonly causeName: string,
     message: string = code,
+    readonly causeCode: PdfImportCauseCode = "OTHER",
   ) {
     super(message);
   }
+}
+
+export function pdfImportCauseCode(error: unknown): PdfImportCauseCode {
+  const message = error instanceof Error ? error.message : "";
+  if (!/setting up fake worker failed/i.test(message)) return "OTHER";
+  if (/ERR_MODULE_NOT_FOUND|Cannot find module|Cannot find package/i.test(message)) return "PDFJS_WORKER_MODULE_NOT_FOUND";
+  return "PDFJS_WORKER_SETUP_FAILED";
 }
 
 export function pdfImportCauseName(error: unknown) {

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { extractSessionMaterialPdf, safePdfLink } from "./extract";
+import { pdfImportCauseCode } from "./errors";
 import { combineImportedPages, normalizedPdfText, splitImportedPage } from "./model";
 
 async function createTextPdf() {
@@ -57,6 +58,14 @@ async function createEncryptedPdf() {
 }
 
 describe("Session Material PDF extraction", () => {
+  it("classifies the bundled PDF.js worker-resolution failure without logging parser details", () => {
+    expect(pdfImportCauseCode(new Error('Setting up fake worker failed: "Cannot find module \'./pdf.worker.mjs\' imported from an internal bundle".')))
+      .toBe("PDFJS_WORKER_MODULE_NOT_FOUND");
+    expect(pdfImportCauseCode(new Error("Setting up fake worker failed: worker initialization rejected")))
+      .toBe("PDFJS_WORKER_SETUP_FAILED");
+    expect(pdfImportCauseCode(new Error("PDF content parser failure"))).toBe("OTHER");
+  });
+
   it("detects logical headings across physical pages and converts text, lists, marks, and safe links to existing ProseMirror nodes", async () => {
     const bytes = await createTextPdf();
     const analysis = await extractSessionMaterialPdf(bytes);
