@@ -1,4 +1,5 @@
 import PDFDocument from "pdfkit";
+import { readFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -76,6 +77,44 @@ async function createCrossPageListPdf() {
   document.addPage();
   document.text("continues on physical page two.", 71, 90);
   document.text("•", 56, 120); document.text("A second original bullet starts on page two.", 71, 120);
+  document.end();
+  return new Uint8Array(await finished);
+}
+
+async function createDecoratedResourcesPdf(options: { title?: string; pages?: number } = {}) {
+  const document = new PDFDocument({ size: "LETTER", margin: 10 });
+  const chunks: Buffer[] = [];
+  document.on("data", (chunk: Buffer) => chunks.push(chunk));
+  const finished = new Promise<Buffer>((resolve, reject) => {
+    document.on("end", () => resolve(Buffer.concat(chunks)));
+    document.on("error", reject);
+  });
+  const title = options.title === undefined ? "Praying Together as a Couple" : options.title;
+  for (let page = 1; page <= (options.pages ?? 3); page++) {
+    if (page > 1) document.addPage();
+    if (title) {
+      document.font("Helvetica-Bold").fontSize(14);
+      document.text(title, (612 - document.widthOfString(title)) / 2 + (page === 2 ? 4 : 0), 38);
+    }
+    document.font("Helvetica").fontSize(8).text(`DEE & MIKE MURPHY RELATIONAL ARTS COUNSELING PAGE ${page + 8}`, 72, 738);
+    if (page === 1) {
+      document.font("Helvetica-Bold").fontSize(12).text("Benefits:", 72, 100);
+      document.font("Helvetica").fontSize(12).text("• Couples who pray together grow in unity.", 72, 120);
+      document.font("Helvetica-Bold").fontSize(13).text("Common excuses couples use who do not pray together regularly:", 72, 170);
+      document.font("Helvetica").fontSize(12).text("This exact sentence legitimately repeats in the article.", 72, 210);
+    } else if (page === 2) {
+      document.font("Helvetica").fontSize(12).text("This exact sentence legitimately repeats in the article.", 72, 210);
+      document.font("Helvetica-Bold").fontSize(12).text("More resources:", 72, 280);
+      document.font("Helvetica").fontSize(12).text("•", 72, 300);
+      document.text("https://www.focusonthefamily.ca/content/praying-for-your-spouse-the-good-the-bad-and-", 90, 300);
+      document.text("the-barriers", 90, 315);
+      document.text("•", 72, 340);
+      document.text("https://www.focusonthefamily.ca/content/when-married-couples-pray", 90, 340);
+      document.text("•", 72, 360);
+      document.text("https://marriageaftergod.com/marriage-prayers/", 90, 360);
+      document.font("Helvetica").fontSize(7).text("This link to external marriage resources has been found to be helpful and gospel centered, however, Resonate Marriage Ministry is not responsible for, nor controls the external content.", 72, 390);
+    }
+  }
   document.end();
   return new Uint8Array(await finished);
 }
@@ -184,6 +223,74 @@ describe("Session Material PDF extraction", () => {
     expect(first?.content).toHaveLength(2);
     expect(nodeText(first?.content && (first.content as unknown[])[0])).toBe("This original bullet begins on page one and continues on physical page two.");
     expect(analysis.pages.some((page) => page.sourcePages.includes(2))).toBe(true);
+  });
+
+  it("uses a repeated centered title, removes recurring page decorations, and retains article content", async () => {
+    const analysis = await extractSessionMaterialPdf(await createDecoratedResourcesPdf());
+    expect(analysis.pageCount).toBe(3);
+    expect(analysis.pages[0]?.title).toBe("Praying Together as a Couple");
+    const imported = JSON.stringify(analysis.pages.map((page) => page.content));
+    expect(imported).not.toContain("DEE & MIKE MURPHY");
+    expect(imported).not.toMatch(/PAGE\s+\d+/i);
+    expect(imported).not.toContain("Praying Together as a Couple");
+    expect(imported).toContain("Benefits:");
+    expect(imported).toContain("Common excuses couples use who do not pray together regularly:");
+    expect(imported.match(/This exact sentence legitimately repeats in the article\./g)).toHaveLength(2);
+  });
+
+  it("converts bullet items and joins wrapped resource URLs without spaces", async () => {
+    const analysis = await extractSessionMaterialPdf(await createDecoratedResourcesPdf());
+    const content = JSON.stringify(analysis.pages);
+    const urls = [
+      "https://www.focusonthefamily.ca/content/praying-for-your-spouse-the-good-the-bad-and-the-barriers",
+      "https://www.focusonthefamily.ca/content/when-married-couples-pray",
+      "https://marriageaftergod.com/marriage-prayers/",
+    ];
+    const lists = analysis.pages.flatMap((page) => nodesOfType(page.content, "bulletList"));
+    const resourceList = lists.find((list) => JSON.stringify(list).includes("focusonthefamily.ca"));
+    const resourceItems = (resourceList?.content as unknown[]).map(nodeText);
+    expect(resourceItems).toEqual(urls);
+    for (const url of urls) expect(resourceItems.join(" ")).toContain(url);
+    expect(content).not.toContain("•");
+    expect(content).toContain("This link to external marriage resources has been found to be helpful");
+  });
+
+  it("keeps an editable fallback title and review warning when title detection is uncertain", async () => {
+    const analysis = await extractSessionMaterialPdf(await createDecoratedResourcesPdf({ title: "", pages: 1 }));
+    expect(analysis.pages[0]?.title).toBe("Imported material");
+    expect(analysis.pages[0]?.warnings).toContain("A document title could not be identified confidently; review or rename the proposed page title.");
+  });
+
+  it.skipIf(!process.env.PDF_IMPORT_EXACT_FILE)("verifies the supplied couple prayer PDF without saving it", async () => {
+    const path = process.env.PDF_IMPORT_EXACT_FILE;
+    if (!path) return;
+    const analysis = await extractSessionMaterialPdf(new Uint8Array(await readFile(path)));
+    expect(analysis.pageCount).toBe(3);
+    expect(analysis.pages).toHaveLength(1);
+    expect(analysis.pages[0]?.title).toBe("Praying Together as a Couple");
+    expect(analysis.pages[0]?.sourcePages).toEqual([1, 2, 3]);
+    const content = JSON.stringify(analysis.pages);
+    const editableBody = JSON.stringify(analysis.pages.map((page) => page.content));
+    expect(content).not.toContain("DEE & MIKE MURPHY");
+    expect(content).not.toMatch(/PAGE\s+\d+/i);
+    expect(editableBody).not.toContain("Praying Together as a Couple");
+    expect(content).toContain("Benefits:");
+    expect(content).toContain("Common excuses couples use who do not pray together regularly:");
+    expect(content).toContain("This link to external marriage resources has been found to be helpful");
+    expect(content).toContain("https://www.focusonthefamily.ca/content/praying-for-your-spouse-the-good-the-bad-and-the-barriers");
+    expect(content).toContain("https://www.focusonthefamily.ca/content/when-married-couples-pray");
+    expect(content).toContain("https://marriageaftergod.com/marriage-prayers/");
+    expect(content).not.toContain("\uF0B7");
+    expect(content).not.toContain("\u25A1");
+    const lists = analysis.pages.flatMap((page) => nodesOfType(page.content, "bulletList"));
+    const benefits = lists.find((list) => nodeText(list).startsWith("Studies show that praying together daily"));
+    expect((benefits?.content as unknown[]).map(nodeText)).toHaveLength(5);
+    const resources = lists.find((list) => nodeText(list).startsWith("https://www.focusonthefamily.ca/content/praying-for-your-spouse"));
+    expect((resources?.content as unknown[]).map(nodeText)).toEqual([
+      "https://www.focusonthefamily.ca/content/praying-for-your-spouse-the-good-the-bad-and-the-barriers",
+      "https://www.focusonthefamily.ca/content/when-married-couples-pray",
+      "https://marriageaftergod.com/marriage-prayers/",
+    ]);
   });
 
   it("reports scanned/image-only documents instead of importing blank content", async () => {

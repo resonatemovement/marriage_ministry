@@ -12,7 +12,7 @@ const MAX_EXTRACTED_CHARACTERS = 1_000_000;
 
 type PdfTextItem = { str: string; transform: number[]; width: number; height: number; fontName: string; hasEOL?: boolean };
 type LineRun = { text: string; marks?: Array<{ type: string; attrs?: Record<string, unknown> }> };
-type TextLine = { y: number; x: number; height: number; pageHeight: number; runs: LineRun[]; text: string; size: number; bold: boolean; italic: boolean; sourcePage: number; columnLike?: boolean };
+type TextLine = { y: number; x: number; width: number; height: number; pageHeight: number; pageWidth: number; runs: LineRun[]; text: string; size: number; bold: boolean; italic: boolean; sourcePage: number; columnLike?: boolean };
 type PdfAnnotation = { subtype?: string; url?: string; unsafeUrl?: string; rect?: number[] };
 type ParsedBlock = { node: Record<string, unknown>; sourcePages: number[]; heading?: { text: string; level: number } };
 type ListMarker = { kind: "bullet" | "ordered"; text: string; indent: number };
@@ -39,7 +39,7 @@ function annotationFor(item: PdfTextItem, annotations: PdfAnnotation[]) {
   return null;
 }
 
-function makeLine(items: PdfTextItem[], styles: Record<string, { fontFamily?: string }>, fontNames: Map<string, string>, annotations: PdfAnnotation[], sourcePage: number, pageHeight: number): TextLine {
+function makeLine(items: PdfTextItem[], styles: Record<string, { fontFamily?: string }>, fontNames: Map<string, string>, annotations: PdfAnnotation[], sourcePage: number, pageHeight: number, pageWidth: number): TextLine {
   const sorted = [...items].sort((a, b) => (a.transform[4] ?? 0) - (b.transform[4] ?? 0));
   const runs: LineRun[] = [];
   let previousItem: PdfTextItem | undefined;
@@ -62,7 +62,9 @@ function makeLine(items: PdfTextItem[], styles: Record<string, { fontFamily?: st
     previousItem = item;
   }
   const text = normalizedPdfText(runs.map((run) => run.text).join(""));
-  return { y: Math.max(...sorted.map((item) => item.transform[5] ?? 0)), x: sorted[0]?.transform[4] ?? 0, pageHeight,
+  const x = sorted[0]?.transform[4] ?? 0;
+  const right = Math.max(...sorted.map((item) => (item.transform[4] ?? 0) + Math.max(item.width, 0)));
+  return { y: Math.max(...sorted.map((item) => item.transform[5] ?? 0)), x, width: Math.max(0, right - x), pageHeight, pageWidth,
     height: Math.max(...sorted.map((item) => Math.abs(item.height) || Math.hypot(item.transform[0] ?? 0, item.transform[1] ?? 0) || 10)), runs,
     text, size: Math.max(...sorted.map((item) => Math.hypot(item.transform[0] ?? 0, item.transform[1] ?? 0))), bold: runs.some((run) => run.marks?.some((mark) => mark.type === "bold")),
     italic: runs.some((run) => run.marks?.some((mark) => mark.type === "italic")), sourcePage, columnLike };
@@ -80,7 +82,7 @@ async function fontNamesForPage(page: { commonObjs: { get: (id: string, callback
   return names;
 }
 
-function linesFromItems(items: PdfTextItem[], styles: Record<string, { fontFamily?: string }>, fontNames: Map<string, string>, annotations: PdfAnnotation[], sourcePage: number, pageHeight: number) {
+function linesFromItems(items: PdfTextItem[], styles: Record<string, { fontFamily?: string }>, fontNames: Map<string, string>, annotations: PdfAnnotation[], sourcePage: number, pageHeight: number, pageWidth: number) {
   const sorted = items.filter((item) => normalizedPdfText(item.str)).sort((a, b) => (b.transform[5] ?? 0) - (a.transform[5] ?? 0) || (a.transform[4] ?? 0) - (b.transform[4] ?? 0));
   const groups: PdfTextItem[][] = [];
   for (const item of sorted) {
@@ -88,11 +90,13 @@ function linesFromItems(items: PdfTextItem[], styles: Record<string, { fontFamil
     const group = groups.find((candidate) => Math.abs((candidate[0]?.transform[5] ?? y) - y) <= Math.max(2, Math.abs(item.height) * 0.35));
     if (group) group.push(item); else groups.push([item]);
   }
-  return groups.map((group) => makeLine(group, styles, fontNames, annotations, sourcePage, pageHeight)).filter((line) => line.text);
+  return groups.map((group) => makeLine(group, styles, fontNames, annotations, sourcePage, pageHeight, pageWidth)).filter((line) => line.text);
 }
 
 function listMarker(line: TextLine): ListMarker | null {
-  const bullet = /^\s*[•●▪◦*-]\s+/.exec(line.text);
+  // PDF.js exposes the supplied handout's bullet as U+F0B7. Other private-use
+  // glyphs are left untouched unless their meaning is known.
+  const bullet = /^\s*[•●▪◦*\uF0B7-]\s+/.exec(line.text);
   if (bullet) return { kind: "bullet", text: bullet[0], indent: line.x };
   const ordered = /^\s*(?:\d+[.)]|[a-zA-Z][.)])\s+/.exec(line.text);
   return ordered ? { kind: "ordered", text: ordered[0], indent: line.x } : null;
@@ -114,7 +118,9 @@ function appendLineRuns(target: LineRun[], source: LineRun[]) {
   if (!next.length) return;
   const previousText = target.at(-1)?.text ?? "";
   const nextText = next[0]?.text ?? "";
-  if (previousText && !/\s$/.test(previousText) && !/^[,.;:!?%)\]}]/.test(nextText)) target.push({ text: " " });
+  const previousIsWrappedUrl = /https?:\/\/[^\s]*$/i.test(previousText);
+  const nextContinuesUrl = /^[a-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+/i.test(nextText);
+  if (previousText && !/\s$/.test(previousText) && !/^[,.;:!?%)\]}]/.test(nextText) && !(previousIsWrappedUrl && nextContinuesUrl)) target.push({ text: " " });
   target.push(...next.map((run) => ({ ...run, marks: run.marks ? [...run.marks] : undefined })));
 }
 
@@ -144,10 +150,62 @@ function listNode(entries: ListEntry[]): Record<string, unknown> {
 
 function mainHeading(line: TextLine, medianSize: number, gapBefore: number, gapAfter: number) {
   const short = line.text.length <= 110 && line.text.split(/\s+/).length <= 16;
-  const visuallySeparated = gapBefore > Math.max(line.height * 0.8, 8) && gapAfter > Math.max(line.height * 0.45, 5)
+  const visuallySeparated = gapBefore > Math.max(line.height * 0.55, 6) && gapAfter >= 0
     || gapBefore === Infinity && gapAfter > 0;
-  const distinctlyLarger = line.size >= medianSize * 1.3;
-  return short && distinctlyLarger && visuallySeparated;
+  const distinctStyle = line.size >= medianSize * 1.3 || line.bold && line.size >= medianSize * 0.95;
+  return short && distinctStyle && visuallySeparated;
+}
+
+type DocumentTitle = { text: string; line: TextLine };
+
+function decorationKey(line: TextLine) {
+  const band = line.y <= line.pageHeight * 0.1 ? "bottom" : line.y >= line.pageHeight * 0.9 ? "top" : null;
+  if (!band) return null;
+  const text = line.text.toLocaleLowerCase().replace(/\bpage\s+\d+\s*$/i, "page #").replace(/^\d{1,4}$/, "#");
+  return `${band}:${normalizedPdfText(text)}`;
+}
+
+function isCentered(line: TextLine) {
+  return Math.abs(line.x + line.width / 2 - line.pageWidth / 2) <= line.pageWidth * 0.15;
+}
+
+function detectPageDecorations(lines: TextLine[]): { lines: Set<TextLine>; title?: DocumentTitle } {
+  const occurrences = new Map<string, TextLine[]>();
+  for (const line of lines) {
+    const key = decorationKey(line);
+    if (!key) continue;
+    occurrences.set(key, [...(occurrences.get(key) ?? []), line]);
+  }
+  const repeated = [...occurrences.values()].filter((matches) => {
+    const uniquePages = new Set(matches.map((line) => line.sourcePage));
+    const xSpread = Math.max(...matches.map((line) => line.x)) - Math.min(...matches.map((line) => line.x));
+    const ySpread = Math.max(...matches.map((line) => line.y)) - Math.min(...matches.map((line) => line.y));
+    const maxPositionDrift = Math.max(24, (matches[0]?.pageWidth ?? 612) * 0.05);
+    return uniquePages.size >= 2 && xSpread <= maxPositionDrift && ySpread <= Math.max(18, (matches[0]?.height ?? 12) * 1.5);
+  });
+  const decorations = new Set(repeated.flat());
+  const titleCandidates = repeated.flatMap((matches) => {
+    const line = matches.find((entry) => entry.y >= entry.pageHeight * 0.9 && entry.bold && isCentered(entry));
+    if (!line) return [];
+    const words = line.text.trim().split(/\s+/);
+    if (line.text.length > 110 || words.length < 2 || words.length > 16 || /\bpage\s+\d+\s*$/i.test(line.text) || line.text === line.text.toLocaleUpperCase()) return [];
+    return [{ text: line.text.trim(), line, count: new Set(matches.map((entry) => entry.sourcePage)).size }];
+  }).sort((a, b) => b.count - a.count || b.line.size - a.line.size);
+  let title = titleCandidates[0];
+
+  // Some documents print the title only once. Accept a centered, bold title at
+  // the top of the first page, but only when no repeated running title exists.
+  if (!title) {
+    title = lines.filter((line) => line.sourcePage === 1 && line.y >= line.pageHeight * 0.9 && line.bold && isCentered(line))
+      .filter((line) => {
+        const words = line.text.trim().split(/\s+/);
+        return line.text.length <= 110 && words.length >= 2 && words.length <= 16 && line.text !== line.text.toLocaleUpperCase();
+      })
+      .sort((a, b) => b.y - a.y || b.size - a.size)
+      .map((line) => ({ text: line.text.trim(), line, count: 1 }))[0];
+  }
+
+  return { lines: decorations, ...(title ? { title: { text: title.text, line: title.line } } : {}) };
 }
 
 function numberedHeading(line: TextLine, medianSize: number) {
@@ -227,21 +285,25 @@ function collectBlocksWithHeadings(lines: TextLine[], medianSize: number): Parse
   return blocks;
 }
 
-function sectionPages(blocks: ParsedBlock[], pageWarnings: Map<number, string[]>) {
+function sectionPages(blocks: ParsedBlock[], pageWarnings: Map<number, string[]>, documentTitle?: string) {
   const sections: PdfImportAnalysis["pages"] = [];
-  let title = "";
+  let title = documentTitle ?? "";
   let body: Array<Record<string, unknown>> = [];
   let sourcePages = new Set<number>();
   function flush() {
     if (!title && !body.length) return;
     const displayTitle = title || (sections.length ? `Imported Section ${sections.length + 1}` : "Imported material");
     const warnings = [...new Set([...sourcePages].flatMap((page) => pageWarnings.get(page) ?? []))];
+    if (!documentTitle && !sections.length) warnings.push("A document title could not be identified confidently; review or rename the proposed page title.");
     if (!body.length) warnings.push("This detected section has a title but no body text; add content before publishing.");
     sections.push({ id: crypto.randomUUID(), title: displayTitle, sourcePages: [...sourcePages].sort((a, b) => a - b), content: { type: "doc", content: body }, warnings, needsReview: warnings.length > 0 });
     title = ""; body = []; sourcePages = new Set();
   }
   for (const block of blocks) {
-    if (block.heading?.level === 2) { flush(); title = block.heading.text; }
+    if (block.heading?.level === 2) {
+      if (documentTitle && !body.length && !sourcePages.size && !sections.length) body.push({ type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: block.heading.text }] });
+      else { flush(); title = block.heading.text; }
+    }
     else if (block.heading) body.push({ type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: block.heading.text }] });
     else body.push(block.node);
     block.sourcePages.forEach((page) => sourcePages.add(page));
@@ -279,7 +341,8 @@ export async function extractSessionMaterialPdf(input: Uint8Array): Promise<PdfI
       const fontNames = await fontNamesForPage(page, items);
       stage = "layout_reconstruction";
       const pageHeight = (page.view[3] ?? 792) - (page.view[1] ?? 0);
-      const pageLines = linesFromItems(items, textContent.styles as Record<string, { fontFamily?: string }>, fontNames, annotations as PdfAnnotation[], pageNumber, pageHeight);
+      const pageWidth = (page.view[2] ?? 612) - (page.view[0] ?? 0);
+      const pageLines = linesFromItems(items, textContent.styles as Record<string, { fontFamily?: string }>, fontNames, annotations as PdfAnnotation[], pageNumber, pageHeight, pageWidth);
       characters += pageLines.reduce((count, line) => count + line.text.length, 0);
       if (characters > MAX_EXTRACTED_CHARACTERS) throw new Error("PDF_TEXT_TOO_LARGE");
       if (!pageLines.length) scannedPages.push(pageNumber);
@@ -295,8 +358,10 @@ export async function extractSessionMaterialPdf(input: Uint8Array): Promise<PdfI
     const sizes = allLines.map((line) => line.size).filter((size) => size > 0).sort((a, b) => a - b);
     const medianSize = sizes[Math.floor(sizes.length / 2)] ?? 12;
     stage = "logical_section_detection";
-    const blocks = collectBlocksWithHeadings(allLines, medianSize);
-    const pages = sectionPages(blocks, pageWarnings);
+    const pageDecorations = detectPageDecorations(allLines);
+    const importLines = allLines.filter((line) => !pageDecorations.lines.has(line) && line !== pageDecorations.title?.line);
+    const blocks = collectBlocksWithHeadings(importLines, medianSize);
+    const pages = sectionPages(blocks, pageWarnings, pageDecorations.title?.text);
     const warnings = [...new Set(["Section boundaries are inferred from text size and spacing; review the proposed organization and formatting before adding it.", ...pages.flatMap((page) => page.warnings)])];
     return { pageCount: pdf.numPages, pages, warnings };
   } catch (error) {
