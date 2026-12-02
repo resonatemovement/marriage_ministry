@@ -1,6 +1,6 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 1, 2026
-Current working branch: `feature/session-material-pdf-import` (PDF.js runtime correction commit `d16787b` is pushed to `origin/feature/session-material-pdf-import`; validation and runtime evidence are recorded below). The unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
+Current working branch: `feature/session-material-pdf-import` (PDF.js runtime correction `d16787b` and bullet reconstruction fix `4329be4` are pushed to `origin/feature/session-material-pdf-import`; final validation and exact-PDF evidence are recorded below). The unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
 Repository: resonatemovement/marriage_ministry
 
 ## PDF Import Bullet and Numbered-List Reconstruction (December 1, 2026)
