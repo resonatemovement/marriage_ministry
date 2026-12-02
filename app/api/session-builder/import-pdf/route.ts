@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   try {
     bytes = new Uint8Array(await file.arrayBuffer());
   } catch (error) {
-    console.error("[session-material-pdf-import] failed", { stage: "upload_read", code: "PDF_PARSE_FAILED", causeName: pdfImportCauseName(error) });
+    console.error(`[session-material-pdf-import] failed ${JSON.stringify({ stage: "upload_read", code: "PDF_PARSE_FAILED", causeName: pdfImportCauseName(error) })}`);
     return NextResponse.json({ error: "The uploaded PDF could not be read. Choose the file again and retry." }, { status: 422, headers: { "Cache-Control": "private, no-store" } });
   }
   try {
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     const diagnostic = error instanceof PdfImportFailure
       ? { stage: error.stage, code: error.code, causeName: error.causeName }
       : { stage: "request_processing", code: "PDF_PARSE_FAILED", causeName: pdfImportCauseName(error) };
-    console.error("[session-material-pdf-import] failed", diagnostic);
+    console.error(`[session-material-pdf-import] failed ${JSON.stringify(diagnostic)}`);
     if (reason === "PDF_FILE_TOO_LARGE") return NextResponse.json({ error: "This PDF is too large. Choose a PDF smaller than 15 MB." }, { status: 413 });
     if (reason === "PDF_TOO_MANY_PAGES") return NextResponse.json({ error: "This PDF has more than 100 pages. Split it into smaller files and try again." }, { status: 413 });
     if (reason === "PDF_TEXT_TOO_LARGE") return NextResponse.json({ error: "This PDF contains too much text to safely analyze in one import." }, { status: 413 });

@@ -64,11 +64,12 @@ describe("Session Material PDF import endpoint", () => {
 
     expect(response.status).toBe(422);
     expect((await response.json()).error).toMatch(/password-protected/i);
-    expect(log).toHaveBeenCalledWith("[session-material-pdf-import] failed", {
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0]?.[0]).toBe(`[session-material-pdf-import] failed ${JSON.stringify({
       stage: "document_open",
       code: "PDF_ENCRYPTED",
       causeName: "PasswordException",
-    });
+    })}`);
     expect(JSON.stringify(log.mock.calls)).not.toContain("synthetic-private-document-marker");
     log.mockRestore();
   });
