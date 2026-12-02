@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PdfImportFailure } from "@/features/session-builder/pdf-import/errors";
 
 const { requireAccess, extract } = vi.hoisted(() => ({ requireAccess: vi.fn(), extract: vi.fn() }));
 vi.mock("@/features/session-builder/access", () => ({ requireSessionBuilderAccess: requireAccess }));
@@ -31,12 +32,63 @@ describe("Session Material PDF import endpoint", () => {
   });
 
   it("rejects oversized input and reports scanned PDFs without pretending text was extracted", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const oversized = new File([new Uint8Array(15 * 1024 * 1024 + 1)], "large.pdf", { type: "application/pdf" });
     expect((await POST(upload(oversized))).status).toBe(413);
-    extract.mockRejectedValueOnce(new Error("PDF_NO_EXTRACTABLE_TEXT:1,3"));
+    extract.mockRejectedValueOnce(new PdfImportFailure("PDF_NO_EXTRACTABLE_TEXT", "layout_reconstruction", "Error", "PDF_NO_EXTRACTABLE_TEXT:1,3"));
     const response = await POST(upload());
     expect(response.status).toBe(422);
     expect((await response.json()).error).toContain("scanned or image-only PDF");
     expect(requireAccess).toHaveBeenCalledTimes(2);
+    log.mockRestore();
+  });
+
+  it("rejects a known non-PDF MIME type before reading or parsing it", async () => {
+    const file = new File(["synthetic non-pdf"], "notes.txt", { type: "text/plain" });
+    const response = await POST(upload(file));
+    expect(response.status).toBe(415);
+    expect((await response.json()).error).toMatch(/not marked as a PDF/i);
+    expect(extract).not.toHaveBeenCalled();
+  });
+
+  it("returns actionable encryption guidance and logs only sanitized failure metadata", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    extract.mockRejectedValueOnce(new PdfImportFailure(
+      "PDF_ENCRYPTED",
+      "document_open",
+      "PasswordException",
+      "synthetic-private-document-marker",
+    ));
+
+    const response = await POST(upload());
+
+    expect(response.status).toBe(422);
+    expect((await response.json()).error).toMatch(/password-protected/i);
+    expect(log).toHaveBeenCalledWith("[session-material-pdf-import] failed", {
+      stage: "document_open",
+      code: "PDF_ENCRYPTED",
+      causeName: "PasswordException",
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("synthetic-private-document-marker");
+    log.mockRestore();
+  });
+
+  it("returns a safe actionable message for malformed PDFs without exposing parser details", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    extract.mockRejectedValueOnce(new PdfImportFailure(
+      "INVALID_PDF",
+      "document_open",
+      "InvalidPDFException",
+      "synthetic-parser-details",
+    ));
+
+    const response = await POST(upload());
+    const payload = await response.json();
+
+    expect(response.status).toBe(422);
+    expect(payload.error).toMatch(/re-save it as a standard text-based PDF/i);
+    expect(JSON.stringify(payload)).not.toContain("synthetic-parser-details");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("synthetic-parser-details");
+    log.mockRestore();
   });
 });

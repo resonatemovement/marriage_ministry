@@ -47,6 +47,15 @@ async function createBlankPdf(pageCount: number) {
   return new Uint8Array(await finished);
 }
 
+async function createEncryptedPdf() {
+  const document = new PDFDocument({ userPassword: "fixture-password" });
+  const chunks: Buffer[] = [];
+  document.on("data", (chunk: Buffer) => chunks.push(chunk));
+  const finished = new Promise<Buffer>((resolve) => document.on("end", () => resolve(Buffer.concat(chunks))));
+  document.text("Encrypted fixture content"); document.end();
+  return new Uint8Array(await finished);
+}
+
 describe("Session Material PDF extraction", () => {
   it("detects logical headings across physical pages and converts text, lists, marks, and safe links to existing ProseMirror nodes", async () => {
     const bytes = await createTextPdf();
@@ -78,6 +87,14 @@ describe("Session Material PDF extraction", () => {
     await expect(extractSessionMaterialPdf(new Uint8Array([1, 2, 3]))).rejects.toThrow("INVALID_PDF");
     await expect(extractSessionMaterialPdf(new Uint8Array(15 * 1024 * 1024 + 1))).rejects.toThrow("PDF_FILE_TOO_LARGE");
     await expect(extractSessionMaterialPdf(await createBlankPdf(101))).rejects.toThrow("PDF_TOO_MANY_PAGES");
+  });
+
+  it("classifies password-protected PDFs with a safe stage and actionable error code", async () => {
+    await expect(extractSessionMaterialPdf(await createEncryptedPdf())).rejects.toMatchObject({
+      code: "PDF_ENCRYPTED",
+      stage: "document_open",
+      causeName: "PasswordException",
+    });
   });
 
   it("keeps only safe HTTP(S) destinations from PDF link annotations", () => {

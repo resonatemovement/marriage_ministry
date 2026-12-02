@@ -4,6 +4,7 @@ import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { PDFDocumentLoadingTask } from "pdfjs-dist/types/src/display/api";
 import type { PdfImportAnalysis } from "./types";
 import { normalizedPdfText } from "./model";
+import { PdfImportFailure, pdfImportCauseName, pdfImportErrorCode, type PdfImportStage } from "./errors";
 
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
 const MAX_PDF_PAGES = 100;
@@ -178,19 +179,29 @@ export async function extractSessionMaterialPdf(input: Uint8Array): Promise<PdfI
   if (input.byteLength > MAX_PDF_BYTES) throw new Error("PDF_FILE_TOO_LARGE");
   if (input.byteLength < 8 || new TextDecoder().decode(input.slice(0, 5)) !== "%PDF-") throw new Error("INVALID_PDF");
   let loadingTask: PDFDocumentLoadingTask | null = null;
+  let stage: PdfImportStage = "document_open";
   try {
     loadingTask = getDocument({ data: input, useSystemFonts: true, stopAtErrors: true });
     const pdf = await loadingTask.promise;
+    stage = "document_metadata";
     if (pdf.numPages > MAX_PDF_PAGES) throw new Error("PDF_TOO_MANY_PAGES");
     const allLines: TextLine[] = [];
     const pageWarnings = new Map<number, string[]>();
     const scannedPages: number[] = [];
     let characters = 0;
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      stage = "page_load";
       const page = await pdf.getPage(pageNumber);
-      const [textContent, annotations, operators] = await Promise.all([page.getTextContent(), page.getAnnotations(), page.getOperatorList()]);
+      stage = "text_extraction";
+      const textContent = await page.getTextContent();
+      stage = "annotation_extraction";
+      const annotations = await page.getAnnotations();
+      stage = "operator_analysis";
+      const operators = await page.getOperatorList();
       const items = textContent.items.filter((item) => "str" in item && typeof item.str === "string" && Array.isArray(item.transform)).map((item) => item as PdfTextItem);
+      stage = "font_metadata";
       const fontNames = await fontNamesForPage(page, items);
+      stage = "layout_reconstruction";
       const pageLines = linesFromItems(items, textContent.styles as Record<string, { fontFamily?: string }>, fontNames, annotations as PdfAnnotation[], pageNumber);
       characters += pageLines.reduce((count, line) => count + line.text.length, 0);
       if (characters > MAX_EXTRACTED_CHARACTERS) throw new Error("PDF_TEXT_TOO_LARGE");
@@ -206,13 +217,18 @@ export async function extractSessionMaterialPdf(input: Uint8Array): Promise<PdfI
     if (scannedPages.length) throw new Error(`PDF_NO_EXTRACTABLE_TEXT:${scannedPages.join(",")}`);
     const sizes = allLines.map((line) => line.size).filter((size) => size > 0).sort((a, b) => a - b);
     const medianSize = sizes[Math.floor(sizes.length / 2)] ?? 12;
+    stage = "logical_section_detection";
     const blocks = collectBlocksWithHeadings(allLines, medianSize);
     const pages = sectionPages(blocks, pageWarnings);
     const warnings = [...new Set(["Section boundaries are inferred from text size and spacing; review the proposed organization and formatting before adding it.", ...pages.flatMap((page) => page.warnings)])];
     return { pageCount: pdf.numPages, pages, warnings };
   } catch (error) {
-    if (error instanceof Error && /^(PDF_FILE_TOO_LARGE|INVALID_PDF|PDF_TOO_MANY_PAGES|PDF_TEXT_TOO_LARGE|PDF_NO_EXTRACTABLE_TEXT:)/.test(error.message)) throw error;
-    throw new Error("PDF_PARSE_FAILED");
+    if (error instanceof PdfImportFailure) throw error;
+    const code = pdfImportErrorCode(error);
+    const message = error instanceof Error && /^(PDF_FILE_TOO_LARGE|INVALID_PDF|PDF_TOO_MANY_PAGES|PDF_TEXT_TOO_LARGE|PDF_NO_EXTRACTABLE_TEXT:)/.test(error.message)
+      ? error.message
+      : code;
+    throw new PdfImportFailure(code, stage, pdfImportCauseName(error), message);
   } finally {
     if (loadingTask) await loadingTask.destroy();
   }
