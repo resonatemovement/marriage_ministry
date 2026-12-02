@@ -37,6 +37,7 @@ describe("RichTextEditor extension configuration", () => {
     const schema = getSchema(richTextEditorExtensions());
     const doc = schema.nodeFromJSON({ type: "doc", content: [{ type: "paragraph", attrs: { textSize: "small" }, content: [{ type: "text", text: "A secondary note", marks: [{ type: "bold" }] }] }] });
     expect(doc.toJSON()).toMatchObject({ content: [{ type: "paragraph", attrs: { textSize: "small" }, content: [{ text: "A secondary note", marks: [{ type: "bold" }] }] }] });
+    expect(schema.nodes.paragraph.spec.toDOM?.(doc.firstChild!)).toEqual(["p", { "data-text-size": "small" }, 0]);
   });
 
   it("supports the authored formatting nodes and retains safe-link URI validation", () => {
@@ -80,5 +81,15 @@ describe("RichTextEditor extension configuration", () => {
     expect(compactMarkup).not.toContain("min-h-40");
     expect(defaultMarkup).toContain("min-h-40");
     expect(editorMarkup).toContain("min-h-40");
+  });
+
+  it("targets TipTap's actual paragraph element for Small Text in the shared read-only preview", () => {
+    const content = { type: "doc", content: [{ type: "paragraph", attrs: { textSize: "small" }, content: [{ type: "text", text: "A short disclaimer" }] }, { type: "paragraph", content: [{ type: "text", text: "Ordinary body text" }] }] };
+    const markup = renderToStaticMarkup(createElement(RichTextReadOnly, { content }));
+
+    expect(markup).toContain("[&amp;_p[data-text-size=small]]:text-[13px]");
+    expect(markup).toContain("[&amp;_p[data-text-size=small]]:leading-relaxed");
+    expect(markup).not.toContain("[&amp;_.tiptap_p[data-text-size=small]]");
+    expect(markup).not.toContain("[&amp;_p]:text-[13px]");
   });
 });
