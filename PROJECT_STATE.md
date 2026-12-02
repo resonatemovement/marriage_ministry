@@ -1,6 +1,6 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 1, 2026
-Current working branch: `feature/session-material-pdf-import` (the latest pushed baseline is `715aca6`; the PDF.js runtime correction and this verification are pending commit/push). The unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
+Current working branch: `feature/session-material-pdf-import` (PDF.js runtime correction commit `d16787b` is pushed to `origin/feature/session-material-pdf-import`; validation and runtime evidence are recorded below). The unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
 Repository: resonatemovement/marriage_ministry
 
 ## Session Material PDF Import with Logical Section Detection (December 1, 2026)
@@ -21,7 +21,7 @@ Repository: resonatemovement/marriage_ministry
 - **Exact-file/runtime evidence:** With the exact supplied PDF, the failed compiled Next/Turbopack module was reproduced and the absent `pdf.worker.mjs` identified. After the correction, the production route trace contains both `pdfjs-dist/legacy/build/pdf.mjs` and `pdf.worker.mjs`; the externalized Node PDF.js runtime opens all 3 pages. The compiled Next dev extractor was exercised in a controlled equivalent with an explicit worker URL and returned a structurally valid proposed review payload for all 3 source pages (1 proposed section, 2 warnings); that verifies the application's extraction/proposal logic, while the final production route's authenticated HTTP/browser flow remains pending.
 - **Conversion limitation:** The known proposal still has one section, 98 paragraphs, 21 bullet lists, 7 safe links, no detected headings, and 2 warnings. Section-boundary/heading quality remains explicitly deferred and was not broadened in this fix.
 - **Validation:** Focused PDF extraction/route tests pass **14/14 across 2 files**; full Vitest passes **1,647/1,647 across 282 files**. TypeScript, ESLint, the production build, and `git diff --check` pass. Output-trace inspection verified the worker is included.
-- **Safety/Git/next action:** No migration, database write, Session Material change, published content, Couple data, import confirmation, or draft save occurred; the supplied PDF remains outside Git. All eight stashes and unrelated dirty `AGENTS.md` / `.env.example` remain preserved. The focused correction and this state update are ready to commit/push on `feature/session-material-pdf-import`; no merge/deployment was done.
+- **Safety/Git/next action:** No migration, database write, Session Material change, published content, Couple data, import confirmation, or draft save occurred; the supplied PDF remains outside Git. All eight stashes and unrelated dirty `AGENTS.md` / `.env.example` remain preserved. Runtime correction `d16787b` is committed and pushed; this final documentation status is being committed/pushed separately. No merge/deployment was done.
 
 ## Rich Text Builder Preview Formatting (December 1, 2026)
 
