@@ -103,6 +103,31 @@ async function createParagraphPdf() {
   return new Uint8Array(await finished);
 }
 
+async function createBoldHeadingRegressionPdf() {
+  const document = new PDFDocument({ size: "LETTER", margin: 40 });
+  const chunks: Buffer[] = [];
+  document.on("data", (chunk: Buffer) => chunks.push(chunk));
+  const finished = new Promise<Buffer>((resolve, reject) => {
+    document.on("end", () => resolve(Buffer.concat(chunks)));
+    document.on("error", reject);
+  });
+  document.font("Helvetica").fontSize(12).text("This paragraph begins with a normal sentence and", 56, 80);
+  document.text("continues on its next physical line without a paragraph break.", 56, 94);
+  document.font("Helvetica-Bold").text("FIRST, listen to the sermon and take notes.", 56, 125);
+  document.text("SECOND, read over the questions and mark topics to discuss.", 56, 155);
+  document.font("Helvetica-Bold").text("https://tinyurl.com/ResonateMarriageSermon", 56, 195);
+  document.font("Helvetica");
+  document.text("This paragraph opens with ", 56, 235, { continued: true });
+  document.font("Helvetica-Bold").text("a bold phrase", { continued: true });
+  document.font("Helvetica").text(" and closes in the same paragraph.");
+  document.font("Helvetica-Bold").fontSize(20).text("Actual Section Heading", 56, 300);
+  document.font("Helvetica").fontSize(12).text("The section body follows the real heading.", 56, 335);
+  document.font("Helvetica-Bold").fontSize(16).text("Subsection Heading", 56, 375);
+  document.font("Helvetica").fontSize(12).text("The subsection body follows its heading.", 56, 400);
+  document.end();
+  return new Uint8Array(await finished);
+}
+
 async function createDecoratedResourcesPdf(options: { title?: string; pages?: number } = {}) {
   const document = new PDFDocument({ size: "LETTER", margin: 10 });
   const chunks: Buffer[] = [];
@@ -196,6 +221,29 @@ describe("Session Material PDF extraction", () => {
     expect(paragraphs.map(nodeText)).toContain("This is a distinct paragraph.");
     expect(nodeText(disclaimer)).toBe("This short disclaimer is intentionally small and must remain one paragraph.");
     expect(disclaimer?.attrs).toEqual({ textSize: "small" });
+  });
+
+  it("keeps bold instructions and URLs as body content while preserving genuine heading structure", async () => {
+    const analysis = await extractSessionMaterialPdf(await createBoldHeadingRegressionPdf());
+    const body = analysis.pages.flatMap((page) => nodesOfType(page.content, "paragraph"));
+    const headings = analysis.pages.flatMap((page) => nodesOfType(page.content, "heading"));
+    const reconstructed = body.map(nodeText);
+    expect(reconstructed).toContain("This paragraph begins with a normal sentence and continues on its next physical line without a paragraph break.");
+    expect(reconstructed).toContain("FIRST, listen to the sermon and take notes.");
+    expect(reconstructed).toContain("SECOND, read over the questions and mark topics to discuss.");
+    expect(reconstructed).toContain("https://tinyurl.com/ResonateMarriageSermon");
+    expect(analysis.pages.map((page) => page.title)).toContain("Actual Section Heading");
+    expect(headings.map(nodeText)).toContain("Subsection Heading");
+    expect(headings.map(nodeText)).not.toContain("https://tinyurl.com/ResonateMarriageSermon");
+    expect(headings.map(nodeText)).not.toContain("FIRST, listen to the sermon and take notes.");
+    expect(headings.map(nodeText)).not.toContain("SECOND, read over the questions and mark topics to discuss.");
+    for (const phrase of ["FIRST, listen to the sermon and take notes.", "SECOND, read over the questions and mark topics to discuss.", "https://tinyurl.com/ResonateMarriageSermon"]) {
+      const marked = analysis.pages.flatMap((page) => nodesOfType(page.content, "text")).find((node) => node.text === phrase);
+      expect(marked?.marks).toEqual(expect.arrayContaining([expect.objectContaining({ type: "bold" })]));
+    }
+    const mixedParagraph = body.find((paragraph) => nodeText(paragraph).includes("This paragraph opens with"));
+    expect(nodeText(mixedParagraph)).toBe("This paragraph opens with a bold phrase and closes in the same paragraph.");
+    expect(nodesOfType(mixedParagraph, "text").some((node) => (node.marks as Array<{type:string}> | undefined)?.some((mark) => mark.type === "bold"))).toBe(true);
   });
 
   it("classifies the bundled PDF.js worker-resolution failure without logging parser details", () => {
@@ -343,6 +391,30 @@ describe("Session Material PDF extraction", () => {
       "https://www.focusonthefamily.ca/content/when-married-couples-pray",
       "https://marriageaftergod.com/marriage-prayers/",
     ]);
+  });
+
+  it.skipIf(!process.env.PDF_IMPORT_GOSPEL_MARRIAGE_FILE)("preserves paragraph and emphasis structure in the supplied Gospel Marriage handout without importing it", async () => {
+    const path = process.env.PDF_IMPORT_GOSPEL_MARRIAGE_FILE;
+    if (!path) return;
+    const analysis = await extractSessionMaterialPdf(new Uint8Array(await readFile(path)));
+    expect(analysis.pageCount).toBe(2);
+    expect(analysis.pages[0]?.title).toBe("Marriage: A Gospel Re-Enactment");
+    const paragraphs = analysis.pages.flatMap((page) => nodesOfType(page.content, "paragraph"));
+    const paragraphText = paragraphs.map(nodeText);
+    const headings = analysis.pages.flatMap((page) => nodesOfType(page.content, "heading"));
+    const headingText = headings.map(nodeText);
+    expect(paragraphText.some((text) => text.includes("https://tinyurl.com/ResonateMarriageSermon") && text.includes("Sermon As you listen"))).toBe(true);
+    for (const instruction of ["FIRST", "SECOND", "THIRD", "LAST"]) {
+      expect(paragraphText.some((text) => text.startsWith(`${instruction},`))).toBe(true);
+      expect(headingText.some((text) => text.startsWith(`${instruction},`))).toBe(false);
+    }
+    expect(headingText).toContain("Questions for Reflection/Discussion");
+    expect(headingText.some((text) => text.includes("tinyurl.com"))).toBe(false);
+    const urlParagraph = paragraphs.find((paragraph) => nodeText(paragraph).includes("https://tinyurl.com/ResonateMarriageSermon"));
+    expect(nodesOfType(urlParagraph, "text").some((node) => (node.marks as Array<{ type: string }> | undefined)?.some((mark) => mark.type === "bold"))).toBe(true);
+    const instructionParagraph = paragraphs.find((paragraph) => nodeText(paragraph).startsWith("SECOND,"));
+    expect(nodesOfType(instructionParagraph, "text").some((node) => (node.marks as Array<{ type: string }> | undefined)?.some((mark) => mark.type === "bold"))).toBe(true);
+    expect(nodesOfType(analysis.pages[0]?.content, "bulletList").length).toBeGreaterThan(0);
   });
 
   it("reports scanned/image-only documents instead of importing blank content", async () => {

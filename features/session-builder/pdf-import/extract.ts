@@ -125,7 +125,10 @@ function appendLineRuns(target: LineRun[], source: LineRun[]) {
   if (!next.length) return;
   const previousText = target.at(-1)?.text ?? "";
   const nextText = next[0]?.text ?? "";
-  const previousIsWrappedUrl = /https?:\/\/[^\s]*$/i.test(previousText);
+  const previousRun = target.at(-1);
+  const previousIsLinkedUrl = previousRun?.marks?.some((mark) => mark.type === "link");
+  const previousIsWrappedUrl = /https?:\/\/[^\s]*[-/?&=#]$/i.test(previousText)
+    || previousIsLinkedUrl && /[-/?&=#]$/.test(previousText);
   const nextContinuesUrl = /^[a-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+/i.test(nextText);
   if (previousText && !/\s$/.test(previousText) && !/^[,.;:!?%)\]}]/.test(nextText) && !(previousIsWrappedUrl && nextContinuesUrl)) target.push({ text: " " });
   target.push(...next.map((run) => ({ ...run, marks: run.marks ? [...run.marks] : undefined })));
@@ -156,11 +159,22 @@ function listNode(entries: ListEntry[]): Record<string, unknown> {
 }
 
 function mainHeading(line: TextLine, medianSize: number, gapBefore: number, gapAfter: number) {
-  const short = line.text.length <= 110 && line.text.split(/\s+/).length <= 16;
+  const text = line.text.trim();
+  const short = text.length <= 110 && text.split(/\s+/).length <= 16;
+  const url = /(?:https?:\/\/|www\.)\S+/i.test(text);
+  const instruction = /^(?:first|second|third|last)\b/i.test(text);
+  if (url || instruction) return false;
   const visuallySeparated = gapBefore > Math.max(line.height * 0.55, 6) && gapAfter >= 0
     || gapBefore === Infinity && gapAfter > 0;
-  const distinctStyle = line.size >= medianSize * 1.3 || line.bold && line.size >= medianSize * 0.95;
+  const distinctStyle = line.size >= medianSize * 1.3
+    || line.bold && line.size >= medianSize * 1.05 && visuallySeparated
+    || line.bold && isCentered(line) && line.size >= medianSize * 1.05
+    || line.bold && /:\s*$/.test(text) && line.size >= medianSize * 0.95;
   return short && distinctStyle && visuallySeparated;
+}
+
+function startsInstruction(line: TextLine) {
+  return /^(?:first|second|third|last)\b/i.test(line.text.trim());
 }
 
 type DocumentTitle = { text: string; line: TextLine };
@@ -219,7 +233,7 @@ function numberedHeading(line: TextLine, medianSize: number) {
   const marker = listMarker(line);
   if (marker?.kind !== "ordered") return false;
   const title = line.text.slice(marker.text.length).trim();
-  return title.length <= 90 && title.split(/\s+/).length <= 12 && (line.bold || line.size >= medianSize * 1.25);
+  return title.length <= 90 && title.split(/\s+/).length <= 12 && line.size >= medianSize * 1.3;
 }
 
 function collectBlocksWithHeadings(lines: TextLine[], medianSize: number): ParsedBlock[] {
@@ -281,7 +295,7 @@ function collectBlocksWithHeadings(lines: TextLine[], medianSize: number): Parse
       const gap = samePage ? current.y - following.y - current.height : 0;
       const nextLine = lines[i + 2]?.sourcePage === following.sourcePage ? lines[i + 2] : undefined;
       const nextGap = nextLine ? following.y - nextLine.y - following.height : Infinity;
-      if (mainHeading(following, medianSize, samePage ? gap : Infinity, nextGap) || listMarker(following)
+      if (startsInstruction(following) || mainHeading(following, medianSize, samePage ? gap : Infinity, nextGap) || listMarker(following)
         || samePage && gap > Math.max(current.height * 0.8, 8)) break;
       paragraph.push(following); i++;
     }
