@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronRight, ExternalLink, FileAudio, FileImage, FileText, FileVideo, GripVertical, MoreHorizontal, Plus } from "lucide-react";
+import { ChevronRight, ExternalLink, FileAudio, FileImage, FileText, FileVideo, GripVertical, MoreHorizontal, Plus, X } from "lucide-react";
 import { DndContext, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useId, useState } from "react";
+import { Dialog } from "radix-ui";
+import { useId, useRef, useState } from "react";
 import Image from "next/image";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -205,18 +206,45 @@ function MaterialRow({ block, index, count, keys, archived, canManageRecommendat
 }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: block.key, disabled: archived || !dragEnabled });
   const [confirming, setConfirming] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deletePending, setDeletePending] = useState(false);
+  const [previewExpanded, setPreviewExpanded] = useState(false);
+  const deleteStarted = useRef(false);
   const [moveDialogOpen, setMoveDialogOpen] = useState(false);
   const [moveDialogKey, setMoveDialogKey] = useState(0);
   const style = { transform: CSS.Transform.toString(transform), transition };
   function moveBy(direction: -1 | 1) { const target = keys[index + direction]; if (target) move(block.key, target); }
   const pageHeading = `Page ${index + 1}: ${block.title.trim() || "Untitled Page"}`;
+  function beginDelete() {
+    if (block.blockType === "rich_text") {
+      setPreviewExpanded(false);
+      setDeleteConfirmation("");
+      setDeletePending(false);
+      deleteStarted.current = false;
+      setDeleteDialogOpen(true);
+      return;
+    }
+    setConfirming(true);
+  }
+  function closeDeleteDialog(open: boolean) {
+    setDeleteDialogOpen(open);
+    if (!open) setDeleteConfirmation("");
+  }
+  function confirmPageDelete() {
+    if (block.blockType !== "rich_text" || deleteConfirmation !== "DELETE" || deleteStarted.current) return;
+    deleteStarted.current = true;
+    setDeletePending(true);
+    remove();
+    closeDeleteDialog(false);
+  }
   const includeControl = <label className="flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap text-sm font-medium text-text-primary">
     <Checkbox checked={block.isRecommended === true} onCheckedChange={(checked) => toggleRecommended(checked === true)} disabled={archived || !canManageRecommendations} />
     Include by Default
   </label>;
   const actionControls = archived ? null : confirming ? <div className="flex flex-wrap items-center justify-end gap-2"><span className="text-sm text-text-muted">Remove this block?</span><button type="button" onClick={() => setConfirming(false)} className="min-h-9 rounded-md px-2 text-sm font-semibold hover:bg-surface-muted">Cancel</button><button type="button" onClick={remove} className="min-h-9 rounded-md px-2 text-sm font-semibold text-danger-strong hover:bg-surface-muted">{block.blockType === "library_resource" ? "Remove from Session" : "Remove"}</button></div> : <div className="flex shrink-0 items-center gap-1">
     {block.blockType === "library_resource" ? <a href={`/resource-library/${block.resourceId}/open`} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-md px-2 py-2 text-sm font-semibold text-brand-primary hover:bg-surface-muted">Open Resource</a> : <button type="button" onClick={edit} className="shrink-0 rounded-md px-3 py-2 text-sm font-semibold text-brand-primary hover:bg-surface-muted">Edit</button>}
-    <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label="Material actions" className="grid size-9 place-items-center rounded-md text-text-muted hover:bg-surface-muted"><MoreHorizontal className="size-4" /></button></DropdownMenuTrigger><DropdownMenuContent align="end">{block.blockType === "library_resource" ? <DropdownMenuItem onSelect={replace}>Replace Selection</DropdownMenuItem> : null}<DropdownMenuItem onSelect={duplicate}>Duplicate</DropdownMenuItem><DropdownMenuItem disabled={index === 0} onSelect={() => moveBy(-1)}>Move Up</DropdownMenuItem><DropdownMenuItem disabled={index === count - 1} onSelect={() => moveBy(1)}>Move Down</DropdownMenuItem>{moveContext.sourceSession ? <DropdownMenuSeparator /> : null}{moveContext.sourceSession ? <MoveToSessionMenuItem onOpen={() => { setMoveDialogKey((key) => key + 1); setMoveDialogOpen(true); }} /> : null}<DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>{block.blockType === "library_resource" ? "Remove from Session" : "Delete"}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+    <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label="Material actions" className="grid size-9 place-items-center rounded-md text-text-muted hover:bg-surface-muted"><MoreHorizontal className="size-4" /></button></DropdownMenuTrigger><DropdownMenuContent align="end">{block.blockType === "library_resource" ? <DropdownMenuItem onSelect={replace}>Replace Selection</DropdownMenuItem> : null}<DropdownMenuItem onSelect={duplicate}>Duplicate</DropdownMenuItem><DropdownMenuItem disabled={index === 0} onSelect={() => moveBy(-1)}>Move Up</DropdownMenuItem><DropdownMenuItem disabled={index === count - 1} onSelect={() => moveBy(1)}>Move Down</DropdownMenuItem>{moveContext.sourceSession ? <DropdownMenuSeparator /> : null}{moveContext.sourceSession ? <MoveToSessionMenuItem onOpen={() => { setMoveDialogKey((key) => key + 1); setMoveDialogOpen(true); }} /> : null}<DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={beginDelete}>{block.blockType === "library_resource" ? "Remove from Session" : "Delete"}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
     {dragEnabled ? <button type="button" {...attributes} {...listeners} aria-label="Drag to reorder" className="grid size-9 shrink-0 touch-none place-items-center rounded-md text-text-muted hover:bg-surface-muted"><GripVertical className="size-4" aria-hidden="true" /></button> : null}
   </div>;
   return <div ref={setNodeRef} style={style} className="grid min-w-0 gap-2">
@@ -226,7 +254,7 @@ function MaterialRow({ block, index, count, keys, archived, canManageRecommendat
     </header> : <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-3">{includeControl}{actionControls}</div>}
     <div className="min-w-0 rounded-md border border-border bg-white p-4">{block.blockType === "rich_text" ? <>
       <p className="text-xs font-semibold uppercase tracking-wide text-brand-secondary">Page</p>
-      <RichTextSummary content={block.richTextContent} title={block.title} emptyText="Empty Page" showTitle={false} />
+      <RichTextSummary content={block.richTextContent} title={block.title} emptyText="Empty Page" showTitle={false} expanded={previewExpanded} onExpandedChange={setPreviewExpanded} />
     </> : block.blockType === "library_resource" ? <div className="flex items-center gap-3">
       {block.resourceCategory === "image" && block.resource?.previewUrl ? <Image unoptimized src={block.resource.previewUrl} alt="" width={56} height={56} className="size-14 shrink-0 rounded object-cover" />
         : <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded bg-surface-muted text-brand-primary">{block.resourceCategory === "image" ? <FileImage className="size-5" /> : block.resourceCategory === "document" ? <FileText className="size-5" /> : block.resourceCategory === "audio" ? <FileAudio className="size-5" /> : <FileVideo className="size-5" />}</span>}
@@ -244,5 +272,31 @@ function MaterialRow({ block, index, count, keys, archived, canManageRecommendat
       sourceHasUnsavedChanges={moveContext.sourceHasUnsavedChanges}
       sourceBlockedMessage={moveContext.sourceSession.status !== "draft" ? "Session Material can only be moved between Draft Sessions." : "Save or discard unsaved Session Material or Homework changes before moving this item."}
       onMoved={moveContext.refreshAfterMove} /> : null}
+    {block.blockType === "rich_text" ? <Dialog.Root modal open={deleteDialogOpen} onOpenChange={closeDeleteDialog}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content className="fixed inset-x-3 top-1/2 z-50 flex max-h-[90dvh] -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-background shadow-xl sm:left-1/2 sm:right-auto sm:w-[min(450px,calc(100vw-2rem))] sm:-translate-x-1/2">
+          <header className="relative shrink-0 border-b border-border px-5 py-4 pr-14">
+            <Dialog.Title className="font-heading text-lg font-bold text-text-primary">Delete Session Material Page</Dialog.Title>
+            <Dialog.Description className="mt-1 text-sm leading-relaxed text-text-muted">Delete this page and its editable content from the current Session draft.</Dialog.Description>
+            <Dialog.Close aria-label="Close delete Session Material Page dialog" className="absolute right-3 top-3 grid size-9 place-items-center rounded-md text-text-muted hover:bg-surface-muted focus-visible:bg-sidebar-accent"><X className="size-4" aria-hidden="true" /></Dialog.Close>
+          </header>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
+            <div className="min-w-0 rounded-md bg-surface-muted/60 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Page to delete</p>
+              <p className="mt-1 break-words text-sm font-semibold text-text-primary">{block.title.trim() || "Untitled Page"}</p>
+            </div>
+            <p className="text-sm leading-relaxed text-text-muted">This removes the page&apos;s editable content from this draft when you save it. Previously published Session Materials and Couple snapshots remain unchanged.</p>
+            <label className="grid gap-1.5 text-sm font-semibold text-text-primary">Type DELETE to confirm
+              <input autoComplete="off" autoCapitalize="off" spellCheck={false} value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} className="min-h-10 w-full rounded-md border border-border bg-white px-3 py-2 text-base font-normal text-text-primary focus-visible:bg-sidebar-accent sm:text-sm" />
+            </label>
+          </div>
+          <footer className="flex shrink-0 flex-col-reverse justify-end gap-2 border-t border-border p-4 sm:flex-row">
+            <Dialog.Close className="min-h-10 w-full rounded-md border border-border bg-white px-4 py-2 text-sm font-semibold text-text-primary hover:bg-surface-muted focus-visible:bg-sidebar-accent focus-visible:outline-none sm:w-auto">Cancel</Dialog.Close>
+            <button type="button" onClick={confirmPageDelete} disabled={deleteConfirmation !== "DELETE" || deletePending} className="min-h-10 w-full rounded-md bg-danger-strong px-4 py-2 text-sm font-semibold text-white hover:bg-danger-strong/90 focus-visible:bg-danger-strong/80 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">Delete Page</button>
+          </footer>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root> : null}
   </div>;
 }

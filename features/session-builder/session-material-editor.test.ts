@@ -1,4 +1,6 @@
 import { createElement } from "react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -10,6 +12,9 @@ vi.mock("./move-content-actions", () => ({
 
 import { newStagedBlock, type StagedMaterialBlock } from "./editor-model";
 import { SessionMaterialEditor, SessionMaterialForm } from "./session-material-editor";
+
+const materialEditorSource = readFileSync(join(process.cwd(), "features/session-builder/session-material-editor.tsx"), "utf8");
+const richTextSummarySource = readFileSync(join(process.cwd(), "components/shared/rich-text-summary.tsx"), "utf8");
 
 const meaningfulContent = {
   type: "doc",
@@ -98,5 +103,52 @@ describe("Session Material Builder rows", () => {
     expect(markup.match(/aria-label="Material actions"/g)).toHaveLength(2);
     expect(markup).toContain("Watch together");
     expect(markup).toContain("sm:gap-3");
+  });
+
+  it("mounts the PAGE delete dialog outside the ellipsis menu and collapses expanded preview before opening", () => {
+    const menuStart = materialEditorSource.indexOf("<DropdownMenuContent align=\"end\">");
+    const menuEnd = materialEditorSource.indexOf("</DropdownMenuContent>", menuStart);
+    const deleteDialog = materialEditorSource.indexOf("<Dialog.Root modal open={deleteDialogOpen}");
+    const beginDelete = materialEditorSource.slice(materialEditorSource.indexOf("function beginDelete()"), materialEditorSource.indexOf("function closeDeleteDialog"));
+
+    expect(menuStart).toBeGreaterThanOrEqual(0);
+    expect(menuEnd).toBeGreaterThan(menuStart);
+    expect(materialEditorSource.slice(menuStart, menuEnd)).toContain("onSelect={beginDelete}");
+    expect(deleteDialog).toBeGreaterThan(menuEnd);
+    expect(beginDelete.indexOf("setPreviewExpanded(false)")).toBeLessThan(beginDelete.indexOf("setDeleteDialogOpen(true)"));
+    expect(materialEditorSource).toContain("expanded={previewExpanded} onExpandedChange={setPreviewExpanded}");
+    expect(richTextSummarySource).toContain("const isExpanded = expanded ?? internalExpanded;");
+  });
+
+  it("requires exact uppercase DELETE and invokes the existing PAGE removal handler once", () => {
+    const confirmationHandler = materialEditorSource.slice(materialEditorSource.indexOf("function confirmPageDelete()"), materialEditorSource.indexOf("const includeControl"));
+    const dialogStart = materialEditorSource.indexOf("<Dialog.Root modal open={deleteDialogOpen}");
+    const deleteDialog = materialEditorSource.slice(dialogStart, materialEditorSource.indexOf("</Dialog.Root>", dialogStart));
+
+    expect(confirmationHandler).toContain('deleteConfirmation !== "DELETE"');
+    expect(confirmationHandler).toContain("deleteStarted.current");
+    expect(confirmationHandler.match(/\bremove\(\)/g)).toHaveLength(1);
+    expect(deleteDialog).toContain("Delete Session Material Page");
+    expect(deleteDialog).toContain("<Dialog.Root modal open={deleteDialogOpen}");
+    expect(deleteDialog).toContain("{block.title.trim() || \"Untitled Page\"}");
+    expect(deleteDialog).toContain("Type DELETE to confirm");
+    expect(deleteDialog).toContain('disabled={deleteConfirmation !== "DELETE" || deletePending}');
+    expect(deleteDialog).toContain("Previously published Session Materials and Couple snapshots remain unchanged.");
+  });
+
+  it("keeps cancel/close non-destructive and the dialog body scrollable above a stable responsive footer", () => {
+    const closeHandler = materialEditorSource.slice(materialEditorSource.indexOf("function closeDeleteDialog"), materialEditorSource.indexOf("function confirmPageDelete"));
+    const dialogStart = materialEditorSource.indexOf("<Dialog.Root modal open={deleteDialogOpen}");
+    const deleteDialog = materialEditorSource.slice(dialogStart, materialEditorSource.indexOf("</Dialog.Root>", dialogStart));
+
+    expect(closeHandler).not.toContain("remove()");
+    expect(deleteDialog).toContain('aria-label="Close delete Session Material Page dialog"');
+    expect(deleteDialog).toContain("max-h-[90dvh]");
+    expect(deleteDialog).toContain("min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain");
+    expect(deleteDialog).toContain("flex shrink-0 flex-col-reverse justify-end gap-2 border-t border-border");
+    expect(deleteDialog).toContain("sm:w-[min(450px,calc(100vw-2rem))]");
+    expect(deleteDialog).toContain("text-base font-normal text-text-primary focus-visible:bg-sidebar-accent sm:text-sm");
+    expect(deleteDialog).toContain("Cancel</Dialog.Close>");
+    expect(deleteDialog).toContain(">Delete Page</button>");
   });
 });
