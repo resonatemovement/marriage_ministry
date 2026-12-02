@@ -177,6 +177,29 @@ function startsInstruction(line: TextLine) {
   return /^(?:first|second|third|last)\b/i.test(line.text.trim());
 }
 
+function isStandaloneUrl(line: TextLine) {
+  return /^(?:https?:\/\/|www\.)\S+$/i.test(line.text.trim());
+}
+
+function urlLineContinues(previous: TextLine, following: TextLine) {
+  return isStandaloneUrl(previous)
+    && /[-/?&=#]$/.test(previous.text.trim())
+    && /^[a-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+/i.test(following.text.trim());
+}
+
+function isStandaloneBoldLabel(line: TextLine, gapBefore: number, gapAfter: number, medianSize: number) {
+  const text = line.text.trim();
+  const visibleRuns = line.runs.filter((run) => run.text.trim());
+  const isEntirelyBold = visibleRuns.length > 0 && visibleRuns.every((run) => run.marks?.some((mark) => mark.type === "bold"));
+  const hasBreathingRoom = gapBefore > Math.max(2, line.height * 0.2) && gapAfter > Math.max(2, line.height * 0.2);
+  return isEntirelyBold
+    && /:\s*$/.test(text)
+    && text.length <= 80
+    && line.size >= medianSize * 0.8
+    && line.size <= medianSize * 1.25
+    && hasBreathingRoom;
+}
+
 type DocumentTitle = { text: string; line: TextLine };
 
 function decorationKey(line: TextLine) {
@@ -264,6 +287,10 @@ function collectBlocksWithHeadings(lines: TextLine[], medianSize: number): Parse
     if (mainHeading(line, medianSize, gapBefore, gapAfter)) {
       blocks.push({ node: {}, sourcePages: [line.sourcePage], heading: { text: line.text, level: line.size >= medianSize * 1.65 ? 2 : 3 } }); i++; continue;
     }
+    if (isStandaloneBoldLabel(line, gapBefore, gapAfter, medianSize)) {
+      const content = line.runs.map((run) => ({ type: "text", text: run.text, ...(run.marks?.length ? { marks: run.marks } : {}) }));
+      blocks.push({ node: { type: "paragraph", content }, sourcePages: [line.sourcePage] }); i++; continue;
+    }
     const marker = listMarker(line);
     if (marker) {
       const entries: ListEntry[] = [{ marker, lines: [line] }];
@@ -295,8 +322,11 @@ function collectBlocksWithHeadings(lines: TextLine[], medianSize: number): Parse
       const gap = samePage ? current.y - following.y - current.height : 0;
       const nextLine = lines[i + 2]?.sourcePage === following.sourcePage ? lines[i + 2] : undefined;
       const nextGap = nextLine ? following.y - nextLine.y - following.height : Infinity;
-      if (startsInstruction(following) || mainHeading(following, medianSize, samePage ? gap : Infinity, nextGap) || listMarker(following)
-        || samePage && gap > Math.max(current.height * 0.8, 8)) break;
+      const wrappedUrl = urlLineContinues(current, following);
+      if (isStandaloneUrl(following) || isStandaloneBoldLabel(following, samePage ? gap : Infinity, nextGap, medianSize)
+        || startsInstruction(following) || mainHeading(following, medianSize, samePage ? gap : Infinity, nextGap) || listMarker(following)
+        || isStandaloneUrl(current) && !wrappedUrl
+        || samePage && !wrappedUrl && gap > Math.max(current.height * 0.55, 6)) break;
       paragraph.push(following); i++;
     }
     const runs: LineRun[] = [];

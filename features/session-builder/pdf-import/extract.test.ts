@@ -128,6 +128,26 @@ async function createBoldHeadingRegressionPdf() {
   return new Uint8Array(await finished);
 }
 
+async function createParagraphBoundaryPdf() {
+  const document = new PDFDocument({ size: "LETTER", margin: 40 });
+  const chunks: Buffer[] = [];
+  document.on("data", (chunk: Buffer) => chunks.push(chunk));
+  const finished = new Promise<Buffer>((resolve, reject) => {
+    document.on("end", () => resolve(Buffer.concat(chunks)));
+    document.on("error", reject);
+  });
+  document.font("Helvetica-Oblique").fontSize(12).text("An introductory paragraph ends before the next section.", 56, 100);
+  document.font("Helvetica-Bold").fontSize(12).text("Next Steps:", 56, 116);
+  document.font("Helvetica").fontSize(12).text("FIRST, listen to this instruction.", 56, 132);
+  document.text("Listen to the sermon at", 56, 170);
+  document.font("Helvetica-Bold").text("https://example.com/sermon", 56, 190, { link: "https://example.com/sermon" });
+  document.font("Helvetica").text("As you listen, take notes.", 56, 210);
+  document.font("Helvetica-Bold").fontSize(20).text("Real Section Heading", 56, 260);
+  document.font("Helvetica").fontSize(12).text("The section body follows.", 56, 290);
+  document.end();
+  return new Uint8Array(await finished);
+}
+
 async function createDecoratedResourcesPdf(options: { title?: string; pages?: number } = {}) {
   const document = new PDFDocument({ size: "LETTER", margin: 10 });
   const chunks: Buffer[] = [];
@@ -244,6 +264,33 @@ describe("Session Material PDF extraction", () => {
     const mixedParagraph = body.find((paragraph) => nodeText(paragraph).includes("This paragraph opens with"));
     expect(nodeText(mixedParagraph)).toBe("This paragraph opens with a bold phrase and closes in the same paragraph.");
     expect(nodesOfType(mixedParagraph, "text").some((node) => (node.marks as Array<{type:string}> | undefined)?.some((mark) => mark.type === "bold"))).toBe(true);
+  });
+
+  it("uses spacing and typography changes to separate bold labels and standalone URLs without heading body text", async () => {
+    const analysis = await extractSessionMaterialPdf(await createParagraphBoundaryPdf());
+    const paragraphs = analysis.pages.flatMap((page) => nodesOfType(page.content, "paragraph"));
+    const paragraphText = paragraphs.map(nodeText);
+    const headings = analysis.pages.flatMap((page) => nodesOfType(page.content, "heading"));
+
+    expect(paragraphText).toContain("An introductory paragraph ends before the next section.");
+    expect(paragraphText).toContain("Next Steps:");
+    expect(paragraphText).toContain("FIRST, listen to this instruction.");
+    expect(paragraphText).toContain("Listen to the sermon at");
+    expect(paragraphText).toContain("https://example.com/sermon");
+    expect(paragraphText).toContain("As you listen, take notes.");
+    expect(analysis.pages.map((page) => page.title)).toContain("Real Section Heading");
+    expect(headings.map(nodeText)).not.toContain("Next Steps:");
+    expect(headings.map(nodeText)).not.toContain("FIRST, listen to this instruction.");
+
+    const label = paragraphs.find((paragraph) => nodeText(paragraph) === "Next Steps:");
+    expect(label?.type).toBe("paragraph");
+    expect(label?.attrs).toBeUndefined();
+    expect(nodesOfType(label, "text").filter((node) => String(node.text ?? "").trim()).every((node) => (node.marks as Array<{ type: string }> | undefined)?.some((mark) => mark.type === "bold"))).toBe(true);
+
+    const url = paragraphs.find((paragraph) => nodeText(paragraph) === "https://example.com/sermon");
+    const urlText = nodesOfType(url, "text");
+    expect(urlText.some((node) => (node.marks as Array<{ type: string }> | undefined)?.some((mark) => mark.type === "bold"))).toBe(true);
+    expect(urlText.some((node) => (node.marks as Array<{ type: string; attrs?: { href?: string } }> | undefined)?.some((mark) => mark.type === "link" && mark.attrs?.href === "https://example.com/sermon"))).toBe(true);
   });
 
   it("classifies the bundled PDF.js worker-resolution failure without logging parser details", () => {
@@ -403,7 +450,14 @@ describe("Session Material PDF extraction", () => {
     const paragraphText = paragraphs.map(nodeText);
     const headings = analysis.pages.flatMap((page) => nodesOfType(page.content, "heading"));
     const headingText = headings.map(nodeText);
-    expect(paragraphText.some((text) => text.includes("https://tinyurl.com/ResonateMarriageSermon") && text.includes("Sermon As you listen"))).toBe(true);
+    expect(paragraphText).toContain("What To Do:");
+    expect(paragraphText).toContain("https://tinyurl.com/ResonateMarriageSermon");
+    expect(paragraphText).toContain("As you listen, take some notes. You can listen with your partner or individually.");
+    expect(paragraphText.filter((text) => text === "What To Do:")).toHaveLength(1);
+    expect(paragraphText.filter((text) => text === "https://tinyurl.com/ResonateMarriageSermon")).toHaveLength(1);
+    expect(paragraphText.filter((text) => text.startsWith("As you listen")).length).toBe(1);
+    expect(paragraphText.find((text) => text.includes("https://tinyurl.com/ResonateMarriageSermon"))).not.toContain("As you listen");
+    expect(paragraphText.find((text) => text.includes("As you listen"))).not.toContain("https://tinyurl.com/ResonateMarriageSermon");
     for (const instruction of ["FIRST", "SECOND", "THIRD", "LAST"]) {
       expect(paragraphText.some((text) => text.startsWith(`${instruction},`))).toBe(true);
       expect(headingText.some((text) => text.startsWith(`${instruction},`))).toBe(false);
@@ -411,9 +465,23 @@ describe("Session Material PDF extraction", () => {
     expect(headingText).toContain("Questions for Reflection/Discussion");
     expect(headingText.some((text) => text.includes("tinyurl.com"))).toBe(false);
     const urlParagraph = paragraphs.find((paragraph) => nodeText(paragraph).includes("https://tinyurl.com/ResonateMarriageSermon"));
+    expect(nodeText(urlParagraph)).toBe("https://tinyurl.com/ResonateMarriageSermon");
     expect(nodesOfType(urlParagraph, "text").some((node) => (node.marks as Array<{ type: string }> | undefined)?.some((mark) => mark.type === "bold"))).toBe(true);
+    const introductory = paragraphs.find((paragraph) => nodeText(paragraph).startsWith("This study guide"));
+    expect(nodeText(introductory)).toBe("This study guide is an essential part of your pre-engagement/pre-marital process. Please follow the instructions carefully, and be sure to ask your Lay Counselor Couple if you have any questions!");
+    expect(nodesOfType(introductory, "text").filter((node) => String(node.text ?? "").trim()).every((node) => (node.marks as Array<{ type: string }> | undefined)?.some((mark) => mark.type === "italic"))).toBe(true);
+    const whatToDo = paragraphs.find((paragraph) => nodeText(paragraph) === "What To Do:");
+    expect(whatToDo?.type).toBe("paragraph");
+    expect(headingText).not.toContain("What To Do:");
+    expect(nodesOfType(whatToDo, "text").filter((node) => String(node.text ?? "").trim()).every((node) => (node.marks as Array<{ type: string }> | undefined)?.some((mark) => mark.type === "bold"))).toBe(true);
     const instructionParagraph = paragraphs.find((paragraph) => nodeText(paragraph).startsWith("SECOND,"));
     expect(nodesOfType(instructionParagraph, "text").some((node) => (node.marks as Array<{ type: string }> | undefined)?.some((mark) => mark.type === "bold"))).toBe(true);
+    for (const instruction of ["FIRST", "SECOND", "THIRD", "LAST"]) {
+      const paragraph = paragraphs.find((entry) => nodeText(entry).startsWith(`${instruction},`));
+      expect(paragraph?.type).toBe("paragraph");
+      expect(paragraph?.attrs).toBeUndefined();
+      expect(nodesOfType(paragraph, "text").find((node) => new RegExp(`^${instruction},?$`).test(String(node.text ?? "")))?.marks).toEqual(expect.arrayContaining([expect.objectContaining({ type: "bold" })]));
+    }
     expect(nodesOfType(analysis.pages[0]?.content, "bulletList").length).toBeGreaterThan(0);
   });
 
