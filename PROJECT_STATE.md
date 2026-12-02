@@ -1,7 +1,13 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 2, 2026
-Current working branch: `feature/session-material-pdf-import` (PDF import reconstruction, typography, and Small Text preview work; this update records the paragraph/heading correction. The unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.)
+Current working branch: `main` (PDF Import merged; unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.)
 Repository: resonatemovement/marriage_ministry
+
+## PDF Import Merge and Branch Cleanup (December 2, 2026)
+
+- **Merge:** Owner-approved feature branch `feature/session-material-pdf-import` was verified at `b92df15fa72d8414b958900b105b3dc77f71e0c4`, synchronized with origin, and fast-forward merged into `main` from baseline `102f4dbc8faf72b4ff9900699eda7a7528d6549b`. The approved Session Material PAGE deletion confirmation commit `1f921b7` is included. All feature commits are reachable from the merged source SHA. No additional unapproved changes were identified.
+- **Validation:** Exact local PDF regression tests passed **20/20** for `couple prayer.pdf` and `Gospel Marriage.pdf`. Full Vitest passed **1,665 tests; 2 skipped**. Typecheck, ESLint, production build, and `git diff --check` passed. The owner confirmed browser verification of PDF Import, Save Draft, and reopening saved content.
+- **Closeout:** Source merge was pushed to origin; a documentation-only closeout is recorded on `main`. The local and remote feature branches were deleted after merge/push verification. No Supabase changes, migrations, Vercel deployment, or Counselor Material implementation occurred. All eight stashes and unrelated dirty `AGENTS.md` / `.env.example` edits are preserved and excluded.
 
 ## Session Material PAGE Delete Confirmation (December 2, 2026)
 
