@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { extractSessionMaterialPdf, safePdfLink } from "./extract";
+import { extractSessionMaterialPdf, normalizePdfGlyphs, safePdfLink } from "./extract";
 import { pdfImportCauseCode } from "./errors";
 import { combineImportedPages, normalizedPdfText, splitImportedPage } from "./model";
 
@@ -77,6 +77,28 @@ async function createCrossPageListPdf() {
   document.addPage();
   document.text("continues on physical page two.", 71, 90);
   document.text("•", 56, 120); document.text("A second original bullet starts on page two.", 71, 120);
+  document.end();
+  return new Uint8Array(await finished);
+}
+
+async function createParagraphPdf() {
+  const document = new PDFDocument({ size: "LETTER", margin: 40 });
+  const chunks: Buffer[] = [];
+  document.on("data", (chunk: Buffer) => chunks.push(chunk));
+  const finished = new Promise<Buffer>((resolve, reject) => {
+    document.on("end", () => resolve(Buffer.concat(chunks)));
+    document.on("error", reject);
+  });
+  document.font("Helvetica-Bold").fontSize(18).text("External Resources", 56, 60);
+  document.font("Helvetica").fontSize(12)
+    .text("The first physical line continues", 56, 100)
+    .text("as the same paragraph with punctuation,", 56, 114);
+  document.font("Helvetica-Bold").fontSize(12).text("bold text", 56, 128);
+  document.font("Helvetica").fontSize(12).text("and a safe link.", 110, 128, { link: "https://example.com/resource" });
+  document.moveDown();
+  document.font("Helvetica").fontSize(12).text("This is a distinct paragraph.", 56, 178);
+  document.font("Helvetica").fontSize(7).text("This short disclaimer is intentionally", 56, 225)
+    .text("small and must remain one paragraph.", 56, 233);
   document.end();
   return new Uint8Array(await finished);
 }
@@ -155,6 +177,27 @@ async function createEncryptedPdf() {
 }
 
 describe("Session Material PDF extraction", () => {
+  it("maps only the confirmed Wingdings smiley glyph and leaves ambiguous private-use glyphs unchanged", () => {
+    expect(normalizePdfGlyphs("\uF04A", "ABCDEE+Wingdings-Regular")).toBe("☺");
+    expect(normalizePdfGlyphs("\uF04B", "Wingdings-Regular")).toBe("\uF04B");
+    expect(normalizePdfGlyphs("\uF04A", "GillSansMT")).toBe("\uF04A");
+  });
+
+  it("joins wrapped prose into natural paragraphs, preserves real gaps and marks, and identifies confidently small text", async () => {
+    const analysis = await extractSessionMaterialPdf(await createParagraphPdf());
+    const paragraphs = analysis.pages.flatMap((page) => nodesOfType(page.content, "paragraph"));
+    const main = paragraphs.find((paragraph) => nodeText(paragraph).startsWith("The first physical line"));
+    const disclaimer = paragraphs.find((paragraph) => nodeText(paragraph).startsWith("This short disclaimer"));
+    expect(nodeText(main)).toBe("The first physical line continues as the same paragraph with punctuation, bold text and a safe link.");
+    expect(nodesOfType(main, "hardBreak")).toHaveLength(0);
+    const mainTextNodes = nodesOfType(main, "text");
+    expect(mainTextNodes.some((node) => (node.marks as Array<{ type: string }> | undefined)?.some((mark) => mark.type === "bold"))).toBe(true);
+    expect(mainTextNodes.some((node) => (node.marks as Array<{ type: string }> | undefined)?.some((mark) => mark.type === "link"))).toBe(true);
+    expect(paragraphs.map(nodeText)).toContain("This is a distinct paragraph.");
+    expect(nodeText(disclaimer)).toBe("This short disclaimer is intentionally small and must remain one paragraph.");
+    expect(disclaimer?.attrs).toEqual({ textSize: "small" });
+  });
+
   it("classifies the bundled PDF.js worker-resolution failure without logging parser details", () => {
     expect(pdfImportCauseCode(new Error('Setting up fake worker failed: "Cannot find module \'./pdf.worker.mjs\' imported from an internal bundle".')))
       .toBe("PDFJS_WORKER_MODULE_NOT_FOUND");
@@ -282,6 +325,15 @@ describe("Session Material PDF extraction", () => {
     expect(content).toContain("https://marriageaftergod.com/marriage-prayers/");
     expect(content).not.toContain("\uF0B7");
     expect(content).not.toContain("\u25A1");
+    const extractedText = nodesOfType(analysis.pages[0]?.content, "text").map((node) => String(node.text ?? "")).join(" ");
+    expect(extractedText).toContain("careful of the increased intimacy");
+    expect(extractedText).toMatch(/careful of the increased intimacy\s+☺/);
+    const paragraphs = nodesOfType(analysis.pages[0]?.content, "paragraph");
+    const disclaimer = paragraphs.find((paragraph) => nodeText(paragraph).startsWith("This link to external marriage resources"));
+    expect(paragraphs.filter((paragraph) => nodeText(paragraph).startsWith("This link to external marriage resources"))).toHaveLength(1);
+    expect(nodeText(disclaimer)).toBe("This link to external marriage resources has been found to be helpful and gospel centered, however, Resonate Marriage Ministry is not responsible for, nor controls the external content. These links and any of their external links do not constitute a blanket endorsement for either the individuals, or their organizations, or other referenced works.");
+    expect(nodesOfType(disclaimer, "hardBreak")).toHaveLength(0);
+    expect(disclaimer?.attrs).toEqual({ textSize: "small" });
     const lists = analysis.pages.flatMap((page) => nodesOfType(page.content, "bulletList"));
     const benefits = lists.find((list) => nodeText(list).startsWith("Studies show that praying together daily"));
     expect((benefits?.content as unknown[]).map(nodeText)).toHaveLength(5);

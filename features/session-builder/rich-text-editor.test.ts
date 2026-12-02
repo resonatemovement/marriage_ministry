@@ -6,7 +6,8 @@ import { isAllowedUri } from "@tiptap/extension-link";
 
 vi.mock("@tiptap/react", () => ({
   useEditor: () => ({
-    chain: () => ({ focus: () => ({ setParagraph() {}, toggleHeading() {}, toggleBold() {}, toggleBulletList() {}, toggleOrderedList() {}, undo() {}, redo() {} }) }),
+    isActive: () => false,
+    chain: () => ({ focus: () => ({ setParagraph() {}, toggleHeading() {}, toggleBold() {}, updateAttributes() {}, toggleBulletList() {}, toggleOrderedList() {}, undo() {}, redo() {} }) }),
   }),
   EditorContent: ({ className }: { className: string }) => createElement("div", { className }),
 }));
@@ -29,6 +30,13 @@ describe("RichTextEditor extension configuration", () => {
     expect(schema.nodes.orderedList).toBeDefined();
     expect(schema.marks.bold).toBeDefined();
     expect(schema.marks.link?.spec.attrs).toMatchObject({ href: {}, target: {}, rel: {} });
+    expect(schema.nodes.paragraph.spec.attrs).toMatchObject({ textSize: { default: null } });
+  });
+
+  it("serializes and restores the reusable semantic Small Text paragraph style", () => {
+    const schema = getSchema(richTextEditorExtensions());
+    const doc = schema.nodeFromJSON({ type: "doc", content: [{ type: "paragraph", attrs: { textSize: "small" }, content: [{ type: "text", text: "A secondary note", marks: [{ type: "bold" }] }] }] });
+    expect(doc.toJSON()).toMatchObject({ content: [{ type: "paragraph", attrs: { textSize: "small" }, content: [{ text: "A secondary note", marks: [{ type: "bold" }] }] }] });
   });
 
   it("supports the authored formatting nodes and retains safe-link URI validation", () => {
@@ -50,20 +58,24 @@ describe("RichTextEditor extension configuration", () => {
   });
 
   it("keeps the toolbar outside a bounded, internally scrolling editor viewport", () => {
-    const markup = renderToStaticMarkup(createElement(RichTextEditor, { content: {}, onChange: () => undefined }));
+    const markup = renderToStaticMarkup(createElement(RichTextEditor, { content: {}, onChange: () => undefined, enableSmallText: true }));
+    const standardMarkup = renderToStaticMarkup(createElement(RichTextEditor, { content: {}, onChange: () => undefined }));
     expect(richTextEditorViewportClass).toContain("max-h-[min(28rem,45vh)]");
     expect(richTextEditorViewportClass).toContain("overflow-y-auto");
     expect(markup.indexOf("Paragraph")).toBeLessThan(markup.indexOf("max-h-[min(28rem,45vh)]"));
     expect(markup).toContain("sm:max-h-[28rem]");
     expect(markup).toContain("Undo");
     expect(markup).toContain("Redo");
+    expect(markup).toContain("Small Text");
+    expect(markup).toContain("13px");
+    expect(standardMarkup).not.toContain("Small Text");
   });
 
   it("allows compact participant Rich Text while preserving default reader and authoring height", () => {
     const content = { type: "doc", content: [] };
     const compactMarkup = renderToStaticMarkup(createElement(RichTextReadOnly, { content, compact: true }));
     const defaultMarkup = renderToStaticMarkup(createElement(RichTextReadOnly, { content }));
-    const editorMarkup = renderToStaticMarkup(createElement(RichTextEditor, { content, onChange: () => undefined }));
+    const editorMarkup = renderToStaticMarkup(createElement(RichTextEditor, { content, onChange: () => undefined, enableSmallText: true }));
     expect(compactMarkup).toContain("p-4");
     expect(compactMarkup).not.toContain("min-h-40");
     expect(defaultMarkup).toContain("min-h-40");

@@ -185,6 +185,17 @@ describe("unified Session editor model", () => {
     expect(legacyPublished?.blocks[0]).toMatchObject({ key: titledPage.key, persistedId: "saved-id", title: "", richTextContent: richText });
   });
 
+  it("retains the semantic Small Text paragraph style through draft RPC serialization and rehydration", () => {
+    const smallContent = { type: "doc", content: [{ type: "paragraph", attrs: { textSize: "small" }, content: [{ type: "text", text: "Secondary note", marks: [{ type: "italic" }] }] }] };
+    const smallBlock = { ...saved, richTextContent: smallContent };
+    const serialized = materialForRpc([smallBlock]);
+    expect(serialized).toMatchObject([{ rich_text_content: smallContent }]);
+    const persisted = sessionStateFromRpc({ session_id: "session-id", status: "draft", title: "Lesson", is_final: false, blocks: [
+      { id: "saved-id", client_id: null, block_type: "rich_text", position: 0, title: "Intro", rich_text_content: smallContent, url: null, description: null, is_recommended: true },
+    ] }, [smallBlock]);
+    expect(persisted?.blocks[0]?.richTextContent).toEqual(smallContent);
+  });
+
   it("sends the complete ordered state with client IDs only for unsaved blocks", () => {
     const local = { ...newStagedBlock("video_link"), url: " https://example.com/new " };
     expect(materialForRpc([saved, local])).toEqual([

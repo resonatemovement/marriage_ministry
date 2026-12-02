@@ -18,6 +18,13 @@ type ParsedBlock = { node: Record<string, unknown>; sourcePages: number[]; headi
 type ListMarker = { kind: "bullet" | "ordered"; text: string; indent: number };
 type ListEntry = { marker: ListMarker; lines: TextLine[] };
 
+const wingdingsSymbols: Record<number, string> = { 0xf04a: "☺" };
+
+export function normalizePdfGlyphs(text: string, fontName: string) {
+  if (!/wingdings/i.test(fontName)) return text;
+  return [...text].map((character) => wingdingsSymbols[character.codePointAt(0) ?? -1] ?? character).join("");
+}
+
 export function safePdfLink(value: string | undefined) {
   if (!value) return null;
   try { const url = new URL(value); return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null; } catch { return null; }
@@ -45,12 +52,12 @@ function makeLine(items: PdfTextItem[], styles: Record<string, { fontFamily?: st
   let previousItem: PdfTextItem | undefined;
   let columnLike = false;
   for (const item of sorted) {
-    const text = item.str;
+    const font = `${item.fontName} ${fontNames.get(item.fontName) ?? ""} ${styles[item.fontName]?.fontFamily ?? ""}`.toLowerCase();
+    const text = normalizePdfGlyphs(item.str, font);
     if (!text) continue;
     const gap = previousItem ? (item.transform[4] ?? 0) - ((previousItem.transform[4] ?? 0) + previousItem.width) : 0;
     if (previousItem && gap > Math.max(48, Math.hypot(item.transform[0] ?? 0, item.transform[1] ?? 0) * 5)) columnLike = true;
     if (runs.length && gap > Math.max(1.8, Math.abs(item.transform[3] ?? 0) * 0.15) && !runs.at(-1)?.text.endsWith(" ")) runs.push({ text: " " });
-    const font = `${item.fontName} ${fontNames.get(item.fontName) ?? ""} ${styles[item.fontName]?.fontFamily ?? ""}`.toLowerCase();
     const marks: NonNullable<LineRun["marks"]> = [];
     if (/bold|black|heavy|semibold|demi/.test(font)) marks.push({ type: "bold" });
     if (/italic|oblique/.test(font)) marks.push({ type: "italic" });
@@ -278,8 +285,12 @@ function collectBlocksWithHeadings(lines: TextLine[], medianSize: number): Parse
         || samePage && gap > Math.max(current.height * 0.8, 8)) break;
       paragraph.push(following); i++;
     }
-    const content = paragraph.flatMap((entry, index) => [...(index ? [{ type: "hardBreak" }] : []), ...entry.runs.map((run) => ({ type: "text", text: run.text, ...(run.marks?.length ? { marks: run.marks } : {}) }))]);
-    blocks.push({ node: { type: "paragraph", content }, sourcePages: [...new Set(paragraph.map((entry) => entry.sourcePage))] });
+    const runs: LineRun[] = [];
+    paragraph.forEach((entry) => appendLineRuns(runs, entry.runs));
+    const content = runs.map((run) => ({ type: "text", text: run.text, ...(run.marks?.length ? { marks: run.marks } : {}) }));
+    const paragraphSize = paragraph.map((entry) => entry.size).sort((a, b) => a - b)[Math.floor(paragraph.length / 2)] ?? medianSize;
+    const smallText = medianSize >= 10 && paragraphSize < medianSize * 0.82;
+    blocks.push({ node: { type: "paragraph", ...(smallText ? { attrs: { textSize: "small" } } : {}), content }, sourcePages: [...new Set(paragraph.map((entry) => entry.sourcePage))] });
     i++;
   }
   return blocks;

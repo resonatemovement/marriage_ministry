@@ -11,11 +11,14 @@ const page = (id: string, position: number, content: string): SessionMaterialsPd
 });
 
 function decodedPdfText(pdf: Buffer) {
-  const streams = [...pdf.toString("latin1").matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)];
-  const textStreams = streams.flatMap(([, stream]) => {
+  const textStreams = decodedPdfStreams(pdf);
+  return textStreams.flatMap((stream) => [...stream.matchAll(/<([0-9a-f]+)>/gi)].map(([, text]) => Buffer.from(text, "hex").toString("latin1"))).join("");
+}
+
+function decodedPdfStreams(pdf: Buffer) {
+  return [...pdf.toString("latin1").matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].flatMap(([, stream]) => {
     try { return [inflateSync(Buffer.from(stream, "latin1")).toString("latin1")]; } catch { return []; }
   });
-  return textStreams.flatMap((stream) => [...stream.matchAll(/<([0-9a-f]+)>/gi)].map(([, text]) => Buffer.from(text, "hex").toString("latin1"))).join("");
 }
 
 function decodedPageTexts(pdf: Buffer) {
@@ -173,5 +176,26 @@ describe("assigned Session Materials PDF", () => {
       expect(text).toContain(expected);
     }
     expect(bytes.toString("latin1")).toContain("https://example.test/");
+  });
+
+  it("renders semantic Small Text paragraphs at a smaller PDF size while retaining inline formatting", async () => {
+    const block: SessionMaterialsPdfBlock = {
+      ...page("Small note", 1, "unused"),
+      richTextContent: { type: "doc", content: [
+        { type: "paragraph", attrs: { textSize: "small" }, content: [{ type: "text", text: "A small disclaimer", marks: [{ type: "italic" }] }] },
+        { type: "paragraph", content: [{ type: "text", text: "A regular paragraph" }] },
+      ] },
+    };
+    const { bytes } = await buildSessionMaterialsPdf("Session", [block], "https://app.example");
+    const streams = decodedPdfStreams(bytes).join("\n");
+    expect(decodedPdfText(bytes)).toContain("A small disclaimer");
+    expect(streams).toMatch(/8\.5\s+Tf/);
+    expect(streams).toMatch(/10\.5\s+Tf/);
+    expect(bytes.toString("latin1")).toContain("Helvetica-Oblique");
+  });
+
+  it("rejects unsupported paragraph text-size metadata rather than silently changing it", async () => {
+    const malformed = { ...page("Bad style", 1, "unused"), richTextContent: { type: "doc", content: [{ type: "paragraph", attrs: { textSize: "huge" }, content: [{ type: "text", text: "Text" }] }] } };
+    await expect(buildSessionMaterialsPdf("Session", [malformed], "https://app.example")).rejects.toThrow("unsupported paragraph formatting");
   });
 });

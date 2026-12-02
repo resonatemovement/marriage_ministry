@@ -13,6 +13,7 @@ const ink = "#2d2e2c";
 const muted = "#667078";
 const bodyFont = "Helvetica";
 const bodyFontSize = 10.5;
+const smallTextFontSize = 8.5;
 const bodyLineGap = 3;
 const paragraphGap = 8;
 const pageMargins = { top: 58, bottom: 122, left: 58, right: 58 };
@@ -49,6 +50,10 @@ function assertRichTextSupported(node: unknown): void {
   const supportedNodes = new Set(["doc", "paragraph", "heading", "text", "hardBreak", "bulletList", "orderedList", "listItem", "blockquote", "codeBlock", "horizontalRule"]);
   const supportedMarks = new Set(["bold", "italic", "underline", "strike", "code", "link"]);
   if (typeof value.type !== "string" || !supportedNodes.has(value.type)) throw new Error("Session text contains unsupported content");
+  if (value.type === "paragraph") {
+    const textSize = (value.attrs as Record<string, unknown> | undefined)?.textSize;
+    if (textSize !== undefined && textSize !== null && textSize !== "small") throw new Error("Session text contains unsupported paragraph formatting");
+  }
   for (const mark of textMarks(value)) {
     if (!supportedMarks.has(mark.type)) throw new Error("Session text contains unsupported formatting");
     if (mark.type === "link") {
@@ -203,7 +208,7 @@ function renderRichNode(doc: PDFKit.PDFDocument, node: unknown, layout: Layout, 
       renderRichChildren(doc, children, layout);
       return;
     case "paragraph":
-      renderRuns(doc, collectInlineRuns(value), layout, bodyFontSize, ink, layout.paragraphGap ?? paragraphGap);
+      renderRuns(doc, collectInlineRuns(value), layout, (value.attrs as Record<string, unknown> | undefined)?.textSize === "small" ? smallTextFontSize : bodyFontSize, ink, layout.paragraphGap ?? paragraphGap);
       return;
     case "heading": {
       const level = (value.attrs as Record<string, unknown> | undefined)?.level;
