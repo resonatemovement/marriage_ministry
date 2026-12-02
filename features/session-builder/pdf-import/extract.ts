@@ -12,9 +12,11 @@ const MAX_EXTRACTED_CHARACTERS = 1_000_000;
 
 type PdfTextItem = { str: string; transform: number[]; width: number; height: number; fontName: string; hasEOL?: boolean };
 type LineRun = { text: string; marks?: Array<{ type: string; attrs?: Record<string, unknown> }> };
-type TextLine = { y: number; x: number; height: number; runs: LineRun[]; text: string; size: number; bold: boolean; italic: boolean; sourcePage: number; columnLike?: boolean };
+type TextLine = { y: number; x: number; height: number; pageHeight: number; runs: LineRun[]; text: string; size: number; bold: boolean; italic: boolean; sourcePage: number; columnLike?: boolean };
 type PdfAnnotation = { subtype?: string; url?: string; unsafeUrl?: string; rect?: number[] };
 type ParsedBlock = { node: Record<string, unknown>; sourcePages: number[]; heading?: { text: string; level: number } };
+type ListMarker = { kind: "bullet" | "ordered"; text: string; indent: number };
+type ListEntry = { marker: ListMarker; lines: TextLine[] };
 
 export function safePdfLink(value: string | undefined) {
   if (!value) return null;
@@ -37,7 +39,7 @@ function annotationFor(item: PdfTextItem, annotations: PdfAnnotation[]) {
   return null;
 }
 
-function makeLine(items: PdfTextItem[], styles: Record<string, { fontFamily?: string }>, fontNames: Map<string, string>, annotations: PdfAnnotation[], sourcePage: number): TextLine {
+function makeLine(items: PdfTextItem[], styles: Record<string, { fontFamily?: string }>, fontNames: Map<string, string>, annotations: PdfAnnotation[], sourcePage: number, pageHeight: number): TextLine {
   const sorted = [...items].sort((a, b) => (a.transform[4] ?? 0) - (b.transform[4] ?? 0));
   const runs: LineRun[] = [];
   let previousItem: PdfTextItem | undefined;
@@ -60,7 +62,7 @@ function makeLine(items: PdfTextItem[], styles: Record<string, { fontFamily?: st
     previousItem = item;
   }
   const text = normalizedPdfText(runs.map((run) => run.text).join(""));
-  return { y: Math.max(...sorted.map((item) => item.transform[5] ?? 0)), x: sorted[0]?.transform[4] ?? 0,
+  return { y: Math.max(...sorted.map((item) => item.transform[5] ?? 0)), x: sorted[0]?.transform[4] ?? 0, pageHeight,
     height: Math.max(...sorted.map((item) => Math.abs(item.height) || Math.hypot(item.transform[0] ?? 0, item.transform[1] ?? 0) || 10)), runs,
     text, size: Math.max(...sorted.map((item) => Math.hypot(item.transform[0] ?? 0, item.transform[1] ?? 0))), bold: runs.some((run) => run.marks?.some((mark) => mark.type === "bold")),
     italic: runs.some((run) => run.marks?.some((mark) => mark.type === "italic")), sourcePage, columnLike };
@@ -78,7 +80,7 @@ async function fontNamesForPage(page: { commonObjs: { get: (id: string, callback
   return names;
 }
 
-function linesFromItems(items: PdfTextItem[], styles: Record<string, { fontFamily?: string }>, fontNames: Map<string, string>, annotations: PdfAnnotation[], sourcePage: number) {
+function linesFromItems(items: PdfTextItem[], styles: Record<string, { fontFamily?: string }>, fontNames: Map<string, string>, annotations: PdfAnnotation[], sourcePage: number, pageHeight: number) {
   const sorted = items.filter((item) => normalizedPdfText(item.str)).sort((a, b) => (b.transform[5] ?? 0) - (a.transform[5] ?? 0) || (a.transform[4] ?? 0) - (b.transform[4] ?? 0));
   const groups: PdfTextItem[][] = [];
   for (const item of sorted) {
@@ -86,16 +88,58 @@ function linesFromItems(items: PdfTextItem[], styles: Record<string, { fontFamil
     const group = groups.find((candidate) => Math.abs((candidate[0]?.transform[5] ?? y) - y) <= Math.max(2, Math.abs(item.height) * 0.35));
     if (group) group.push(item); else groups.push([item]);
   }
-  return groups.map((group) => makeLine(group, styles, fontNames, annotations, sourcePage)).filter((line) => line.text);
+  return groups.map((group) => makeLine(group, styles, fontNames, annotations, sourcePage, pageHeight)).filter((line) => line.text);
 }
 
-function listNode(lines: TextLine[], ordered: boolean) {
-  const items = lines.map((line) => {
-    const expression = ordered ? /^\s*(?:\d+[.)]|[a-zA-Z][.)])\s+/ : /^\s*[•●▪◦*-]\s+/;
-    const runs = line.runs.map((run, index) => ({ ...run, text: index === 0 ? run.text.replace(expression, "") : run.text }));
-    return { type: "listItem", content: [{ type: "paragraph", content: runs.map((run) => ({ type: "text", text: run.text, ...(run.marks?.length ? { marks: run.marks } : {}) })) }] };
-  });
-  return { type: ordered ? "orderedList" : "bulletList", content: items };
+function listMarker(line: TextLine): ListMarker | null {
+  const bullet = /^\s*[•●▪◦*-]\s+/.exec(line.text);
+  if (bullet) return { kind: "bullet", text: bullet[0], indent: line.x };
+  const ordered = /^\s*(?:\d+[.)]|[a-zA-Z][.)])\s+/.exec(line.text);
+  return ordered ? { kind: "ordered", text: ordered[0], indent: line.x } : null;
+}
+
+function removeMarker(runs: LineRun[], markerLength: number) {
+  let remaining = markerLength;
+  const stripped = runs.map((run) => {
+    const count = Math.min(remaining, run.text.length);
+    remaining -= count;
+    return { ...run, text: run.text.slice(count) };
+  }).filter((run) => run.text.length > 0);
+  if (stripped.length) stripped[0] = { ...stripped[0]!, text: stripped[0]!.text.replace(/^\s+/, "") };
+  return stripped;
+}
+
+function appendLineRuns(target: LineRun[], source: LineRun[]) {
+  const next = source.filter((run) => run.text.length > 0);
+  if (!next.length) return;
+  const previousText = target.at(-1)?.text ?? "";
+  const nextText = next[0]?.text ?? "";
+  if (previousText && !/\s$/.test(previousText) && !/^[,.;:!?%)\]}]/.test(nextText)) target.push({ text: " " });
+  target.push(...next.map((run) => ({ ...run, marks: run.marks ? [...run.marks] : undefined })));
+}
+
+function listNode(entries: ListEntry[]): Record<string, unknown> {
+  const root: { type: string; content: Array<{ type: "listItem"; content: Array<Record<string, unknown>> }> } = {
+    type: entries[0]?.marker.kind === "ordered" ? "orderedList" : "bulletList", content: [],
+  };
+  const stack: Array<{ indent: number; list: typeof root; lastItem?: (typeof root.content)[number] }> = [{ indent: entries[0]?.marker.indent ?? 0, list: root }];
+  for (const entry of entries) {
+    while (stack.length > 1 && entry.marker.indent < stack.at(-1)!.indent - 8) stack.pop();
+    let parent = stack.at(-1)!;
+    if (entry.marker.indent > parent.indent + 8 && parent.lastItem) {
+      const nested = { type: entry.marker.kind === "ordered" ? "orderedList" : "bulletList", content: [] as (typeof root.content) };
+      parent.lastItem.content.push(nested);
+      stack.push({ indent: entry.marker.indent, list: nested });
+      parent = stack.at(-1)!;
+    }
+    const runs: LineRun[] = [];
+    entry.lines.forEach((line, index) => appendLineRuns(runs, index === 0 ? removeMarker(line.runs, entry.marker.text.length) : line.runs));
+    const paragraph = { type: "paragraph", content: runs.map((run) => ({ type: "text", text: run.text, ...(run.marks?.length ? { marks: run.marks } : {}) })) };
+    const item = { type: "listItem" as const, content: [paragraph] as Array<Record<string, unknown>> };
+    parent.list.content.push(item);
+    parent.lastItem = item;
+  }
+  return root;
 }
 
 function mainHeading(line: TextLine, medianSize: number, gapBefore: number, gapAfter: number) {
@@ -106,32 +150,64 @@ function mainHeading(line: TextLine, medianSize: number, gapBefore: number, gapA
   return short && distinctlyLarger && visuallySeparated;
 }
 
+function numberedHeading(line: TextLine, medianSize: number) {
+  const marker = listMarker(line);
+  if (marker?.kind !== "ordered") return false;
+  const title = line.text.slice(marker.text.length).trim();
+  return title.length <= 90 && title.split(/\s+/).length <= 12 && (line.bold || line.size >= medianSize * 1.25);
+}
+
 function collectBlocksWithHeadings(lines: TextLine[], medianSize: number): ParsedBlock[] {
   const blocks: ParsedBlock[] = [];
   const pageLeft = new Map<number, number>();
   for (const line of lines) pageLeft.set(line.sourcePage, Math.min(pageLeft.get(line.sourcePage) ?? line.x, line.x));
-  function indentedList(index: number) {
-    const line = lines[index]; const next = lines[index + 1];
-    return Boolean(next && next.sourcePage === line.sourcePage && Math.abs(line.x - next.x) <= 8
-      && line.x >= (pageLeft.get(line.sourcePage) ?? line.x) + 10 && line.text.length < 150 && next.text.length < 150);
+  function isContinuation(previous: TextLine, line: TextLine, marker: ListMarker, index: number) {
+    const before = lines[index - 1]?.sourcePage === line.sourcePage ? lines[index - 1] : undefined;
+    const after = lines[index + 1]?.sourcePage === line.sourcePage ? lines[index + 1] : undefined;
+    const gapBefore = before ? before.y - line.y - before.height : Infinity;
+    const gapAfter = after ? line.y - after.y - line.height : Infinity;
+    if (listMarker(line) || mainHeading(line, medianSize, gapBefore, gapAfter)) return false;
+    const left = pageLeft.get(line.sourcePage) ?? line.x;
+    if (line.x < left + 8 || line.x > marker.indent + 100 || line.text.length >= 300) return false;
+    if (line.y <= line.pageHeight * 0.07) return false;
+    if (line.sourcePage !== previous.sourcePage) return Math.abs(line.x - (marker.indent + 10)) <= 48;
+    const gap = previous.y - line.y - previous.height;
+    return gap <= Math.max(previous.height * 0.8, 8);
   }
   for (let i = 0; i < lines.length;) {
     const line = lines[i]; const previous = lines[i - 1]?.sourcePage === line.sourcePage ? lines[i - 1] : undefined;
     const next = lines[i + 1]?.sourcePage === line.sourcePage ? lines[i + 1] : undefined;
     const gapBefore = previous ? previous.y - line.y - previous.height : Infinity;
     const gapAfter = next ? line.y - next.y - line.height : Infinity;
+    if (numberedHeading(line, medianSize)) {
+      blocks.push({ node: {}, sourcePages: [line.sourcePage], heading: { text: line.text, level: 3 } }); i++; continue;
+    }
     if (mainHeading(line, medianSize, gapBefore, gapAfter)) {
       blocks.push({ node: {}, sourcePages: [line.sourcePage], heading: { text: line.text, level: line.size >= medianSize * 1.65 ? 2 : 3 } }); i++; continue;
     }
-    const listType = /^\s*[•●▪◦*-]\s+/.test(line.text) ? "bullet" : /^\s*(?:\d+[.)]|[a-zA-Z][.)])\s+/.test(line.text) ? "ordered" : indentedList(i) ? "bullet" : null;
-    if (listType) {
-      const collected = [line];
-      const expression = listType === "bullet" ? /^\s*[•●▪◦*-]\s+/ : /^\s*(?:\d+[.)]|[a-zA-Z][.)])\s+/;
-      const baseX = line.x;
-      while (i + 1 < lines.length && (expression.test(lines[i + 1].text) || listType === "bullet"
-        && lines[i + 1].sourcePage === line.sourcePage && Math.abs(lines[i + 1].x - baseX) <= 8
-        && lines[i + 1].x >= (pageLeft.get(line.sourcePage) ?? baseX) + 10 && lines[i + 1].text.length < 150)) collected.push(lines[++i]);
-      blocks.push({ node: listNode(collected, listType === "ordered"), sourcePages: [...new Set(collected.map((entry) => entry.sourcePage))] }); i++; continue;
+    const marker = listMarker(line);
+    if (marker) {
+      const entries: ListEntry[] = [{ marker, lines: [line] }];
+      let previousLine = line;
+      while (i + 1 < lines.length) {
+        const following = lines[i + 1]!;
+        const followingMarker = listMarker(following);
+        if (followingMarker) {
+          if (numberedHeading(following, medianSize)) break;
+          const baseIndent = entries[0]!.marker.indent;
+          if (followingMarker.kind !== marker.kind && followingMarker.indent <= baseIndent + 8) break;
+          entries.push({ marker: followingMarker, lines: [following] });
+          previousLine = following;
+          i++;
+          continue;
+        }
+        if (!isContinuation(previousLine, following, marker, i + 1)) break;
+        entries.at(-1)!.lines.push(following);
+        previousLine = following;
+        i++;
+      }
+      const collected = entries.flatMap((entry) => entry.lines);
+      blocks.push({ node: listNode(entries), sourcePages: [...new Set(collected.map((entry) => entry.sourcePage))] }); i++; continue;
     }
     const paragraph = [line];
     while (i + 1 < lines.length) {
@@ -140,8 +216,8 @@ function collectBlocksWithHeadings(lines: TextLine[], medianSize: number): Parse
       const gap = samePage ? current.y - following.y - current.height : 0;
       const nextLine = lines[i + 2]?.sourcePage === following.sourcePage ? lines[i + 2] : undefined;
       const nextGap = nextLine ? following.y - nextLine.y - following.height : Infinity;
-      if (mainHeading(following, medianSize, samePage ? gap : Infinity, nextGap) || /^\s*(?:[•●▪◦*-]|\d+[.)])\s+/.test(following.text)
-        || indentedList(i + 1) || samePage && gap > Math.max(current.height * 0.8, 8)) break;
+      if (mainHeading(following, medianSize, samePage ? gap : Infinity, nextGap) || listMarker(following)
+        || samePage && gap > Math.max(current.height * 0.8, 8)) break;
       paragraph.push(following); i++;
     }
     const content = paragraph.flatMap((entry, index) => [...(index ? [{ type: "hardBreak" }] : []), ...entry.runs.map((run) => ({ type: "text", text: run.text, ...(run.marks?.length ? { marks: run.marks } : {}) }))]);
@@ -202,7 +278,8 @@ export async function extractSessionMaterialPdf(input: Uint8Array): Promise<PdfI
       stage = "font_metadata";
       const fontNames = await fontNamesForPage(page, items);
       stage = "layout_reconstruction";
-      const pageLines = linesFromItems(items, textContent.styles as Record<string, { fontFamily?: string }>, fontNames, annotations as PdfAnnotation[], pageNumber);
+      const pageHeight = (page.view[3] ?? 792) - (page.view[1] ?? 0);
+      const pageLines = linesFromItems(items, textContent.styles as Record<string, { fontFamily?: string }>, fontNames, annotations as PdfAnnotation[], pageNumber, pageHeight);
       characters += pageLines.reduce((count, line) => count + line.text.length, 0);
       if (characters > MAX_EXTRACTED_CHARACTERS) throw new Error("PDF_TEXT_TOO_LARGE");
       if (!pageLines.length) scannedPages.push(pageNumber);
