@@ -134,13 +134,24 @@ describe("RichTextEditor extension configuration", () => {
     for (const label of ["Paragraph", "Heading 2", "Heading 3", "Bold", "Text Color", "Bullet List", "Numbered List", "Insert/Edit Link", "Undo", "Redo"]) {
       expect(markup).toContain(`aria-label="${label}"`);
     }
-    expect(markup).toContain('aria-label="Undo" aria-describedby="');
+    expect(markup).toContain('aria-label="Undo"');
     expect(markup).toContain('aria-pressed="false"');
     expect(markup).toContain('disabled=""');
-    expect(markup).toContain('role="tooltip"');
-    expect(markup).toContain("group-hover:block");
+    expect(markup).not.toContain("role=\"tooltip\"");
+    expect(markup).not.toContain("title=\"Paragraph\"");
     expect(richTextColorPalette.map(({ label }) => label)).toEqual(["Ocean", "Deep Ocean", "Forest", "Amber", "Clay"]);
     expect(richTextColorPalette.every(({ value, token }) => isRichTextColor(value) && richTextColorToken(value) === token)).toBe(true);
+  });
+
+  it("renders toolbar tooltips through a portaled, collision-aware primitive", () => {
+    const source = readFileSync(new URL("./rich-text-editor.tsx", import.meta.url), "utf8");
+
+    expect(source).toContain("TooltipPrimitive.Provider");
+    expect(source.match(/<TooltipPrimitive\.Portal>/g)).toHaveLength(2);
+    expect(source).toContain('side="bottom" align="center" sideOffset={8} collisionPadding={8}');
+    expect(source).toContain("<TooltipPrimitive.Trigger asChild>");
+    expect(source).not.toContain("group-hover:block");
+    expect(source).not.toContain("role=\"tooltip\" className={toolbarTooltipClass}");
   });
 
   it("keeps the toolbar outside a bounded, internally scrolling editor viewport", () => {

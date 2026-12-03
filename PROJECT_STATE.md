@@ -3,6 +3,13 @@ Last updated: December 3, 2026
 Current working branch: `feature/counselor-material`; duplicate-publication implementation and its documentation closeout are pushed to origin. Counselor Material implementation and DEV migration remain complete; authenticated browser review remains outstanding. Unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
 Repository: resonatemovement/marriage_ministry
 
+## Rich Text Toolbar Tooltip Clipping (December 3, 2026)
+
+- **Root cause:** Toolbar tooltips were plain absolutely positioned spans inside the editor's rounded `overflow-hidden` shell, so they were clipped at the shell boundary and had no viewport collision handling.
+- **Fix:** Reused the installed Radix Tooltip primitive. Shared icon controls and the Text Color control now render tooltip content through a portal with bottom placement, offset, and collision padding; Radix repositions at viewport edges and opens on hover/focus. Accessible button names, toolbar dimensions/icons, color palette, formatting handlers, keyboard shortcuts, and selection-preserving pointer behavior remain unchanged. The editor shell keeps its existing overflow clipping for its content; the tooltip is no longer its descendant in the rendered DOM.
+- **Validation:** Focused Rich Text editor tests pass **14/14**. Full Vitest passes **1,714 tests across 288 files; 4 skipped**. TypeScript typecheck, ESLint, production build, and `git diff --check` pass. Authenticated browser verification was unavailable/not performed, so individual tooltip visibility at narrow viewport edges and keyboard-focus display remain pending manual browser review.
+- **Git/safety:** Changes are limited to `features/session-builder/rich-text-editor.tsx`, its focused test, and this state entry. No migration, DEV/Production access or data change, deployment, or merge occurred. The task began at `9b4feaa343dc1e1ffb38a41996afe7bf1a0f253e` with the Text Color and icon-toolbar work already pushed; the tooltip fix is awaiting its focused commit/push. Unrelated dirty `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
+
 ## Rich Text Toolbar Icons (December 3, 2026)
 
 - **Toolbar:** Replaced text-only toolbar controls with compact Lucide icons for Paragraph, Heading 2/3, Bold, Text Color, optional Small Text, Bullet/Numbered List, Link, Undo, and Redo. Controls are 36px square, grouped by function, wrap instead of overflowing on narrow screens, and retain the existing editor commands and keyboard shortcuts.
