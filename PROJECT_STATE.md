@@ -1,6 +1,6 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 3, 2026
-Current working branch: `feature/counselor-material`; latest task commit `abc166d` is committed locally and awaits push with this investigation closeout. Counselor Material implementation and DEV migration remain complete. The reported blank PDF page is not reproduced by representative generated PDFs, and authenticated browser review remains unavailable. Unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
+Current working branch: `feature/counselor-material`; latest task commit `fc30f1d` is pushed and matches origin. Counselor Material implementation and DEV migration remain complete. The reported blank PDF page is not reproduced by representative generated PDFs, and authenticated browser review remains unavailable. Unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
 Repository: resonatemovement/marriage_ministry
 
 ## Counselor Material PDF Blank-Page Investigation and Description Update (December 3, 2026)
@@ -11,7 +11,7 @@ Repository: resonatemovement/marriage_ministry
 - **Limitation:** The affected authorized snapshot/PDF was not available in this workspace, and authenticated browser inspection was unavailable. As a result, the actual reported blank page has not been reproduced and its exact root cause is unconfirmed. No PDF generator change is made rather than guessing at pagination semantics. To complete that diagnosis, inspect a redacted PDF produced by the affected Preview/Download request or a synthetic fixture reproducing its exact page/block structure.
 - **Validation:** PDF generation, Counselor Material endpoint, and case detail tests pass **51/51 across 3 files**. Full Vitest passes **1,734 tests across 291 files; 4 skipped**. ESLint, standalone TypeScript typecheck, production build, and `git diff --check` pass.
 - **Runtime evidence:** The local Next.js server on port 3000 is running from `/Users/rodrozin/Sites/marriage_ministry`; authenticated browser review was not available. No actual endpoint PDF from the affected snapshot was obtained.
-- **Safety/Git:** No migration, DEV/Production access or data changes, counseling record changes, or deployment. Description and regression tests are committed as `abc166d` on `feature/counselor-material`; this documentation update remains to commit, then both commits can be pushed. The unrelated dirty `AGENTS.md` and `.env.example` and all eight stashes are preserved. The unresolved PDF reproduction remains a blocker to claiming the bug is fixed.
+- **Safety/Git:** No migration, DEV/Production access or data changes, counseling record changes, or deployment. Description/tests are committed as `abc166d`; this documentation closeout is committed and pushed as `fc30f1d`, which matches origin. The unrelated dirty `AGENTS.md` and `.env.example` and all eight stashes are preserved. The unresolved PDF reproduction remains a blocker to claiming the bug is fixed.
 
 ## Counselor Material Case Tab Entry Simplification (December 3, 2026)
 
