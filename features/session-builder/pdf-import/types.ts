@@ -5,6 +5,8 @@ export type ImportedPdfPage = {
   content: Record<string, unknown>;
   warnings: string[];
   needsReview: boolean;
+  /** Transient marker used only while organizing an imported split section. */
+  generatedContinuationTitle?: string;
 };
 
 export type PdfImportAnalysis = {

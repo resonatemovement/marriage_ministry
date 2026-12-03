@@ -213,7 +213,7 @@ function isCentered(line: TextLine) {
   return Math.abs(line.x + line.width / 2 - line.pageWidth / 2) <= line.pageWidth * 0.15;
 }
 
-function detectPageDecorations(lines: TextLine[]): { lines: Set<TextLine>; title?: DocumentTitle } {
+function detectPageDecorations(lines: TextLine[], medianSize: number): { lines: Set<TextLine>; title?: DocumentTitle } {
   const occurrences = new Map<string, TextLine[]>();
   for (const line of lines) {
     const key = decorationKey(line);
@@ -228,6 +228,15 @@ function detectPageDecorations(lines: TextLine[]): { lines: Set<TextLine>; title
     return uniquePages.size >= 2 && xSpread <= maxPositionDrift && ySpread <= Math.max(18, (matches[0]?.height ?? 12) * 1.5);
   });
   const decorations = new Set(repeated.flat());
+  // A lone page-number footer cannot satisfy the repeated-decoration test.
+  // Require all three independent signals: bottom-page placement, visibly
+  // smaller typography, and an explicit page-number suffix.
+  for (const line of lines) {
+    if (line.y <= line.pageHeight * 0.08
+      && line.size > 0
+      && line.size <= medianSize * 0.82
+      && /\bpage\s+\d{1,4}\s*$/i.test(line.text.trim())) decorations.add(line);
+  }
   const titleCandidates = repeated.flatMap((matches) => {
     const line = matches.find((entry) => entry.y >= entry.pageHeight * 0.9 && entry.bold && isCentered(entry));
     if (!line) return [];
@@ -413,7 +422,7 @@ export async function extractSessionMaterialPdf(input: Uint8Array): Promise<PdfI
     const sizes = allLines.map((line) => line.size).filter((size) => size > 0).sort((a, b) => a - b);
     const medianSize = sizes[Math.floor(sizes.length / 2)] ?? 12;
     stage = "logical_section_detection";
-    const pageDecorations = detectPageDecorations(allLines);
+    const pageDecorations = detectPageDecorations(allLines, medianSize);
     const importLines = allLines.filter((line) => !pageDecorations.lines.has(line) && line !== pageDecorations.title?.line);
     const blocks = collectBlocksWithHeadings(importLines, medianSize);
     const pages = sectionPages(blocks, pageWarnings, pageDecorations.title?.text);

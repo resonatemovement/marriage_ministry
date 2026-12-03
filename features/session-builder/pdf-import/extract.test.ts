@@ -7,6 +7,8 @@ vi.mock("server-only", () => ({}));
 import { extractSessionMaterialPdf, normalizePdfGlyphs, safePdfLink } from "./extract";
 import { pdfImportCauseCode } from "./errors";
 import { combineImportedPages, normalizedPdfText, splitImportedPage } from "./model";
+import { createPdfImportReviewHistory, pdfImportReviewReducer, type PdfImportReviewState } from "./review-history";
+import type { ImportedPdfPage } from "./types";
 
 async function createTextPdf() {
   const document = new PDFDocument({ margin: 56 });
@@ -182,6 +184,21 @@ async function createDecoratedResourcesPdf(options: { title?: string; pages?: nu
       document.font("Helvetica").fontSize(7).text("This link to external marriage resources has been found to be helpful and gospel centered, however, Resonate Marriage Ministry is not responsible for, nor controls the external content.", 72, 390);
     }
   }
+  document.end();
+  return new Uint8Array(await finished);
+}
+
+async function createSinglePageFooterPdf() {
+  const document = new PDFDocument({ size: "LETTER", margin: 40 });
+  const chunks: Buffer[] = [];
+  document.on("data", (chunk: Buffer) => chunks.push(chunk));
+  const finished = new Promise<Buffer>((resolve, reject) => {
+    document.on("end", () => resolve(Buffer.concat(chunks)));
+    document.on("error", reject);
+  });
+  document.font("Helvetica").fontSize(12).text("The source paragraph is preserved.", 72, 100);
+  document.text("Please review PAGE 4 before the next meeting.", 72, 700);
+  document.fontSize(8).text("GENERIC RESEARCH MATERIAL PAGE 4", 72, 738);
   document.end();
   return new Uint8Array(await finished);
 }
@@ -376,6 +393,24 @@ describe("Session Material PDF extraction", () => {
     expect(imported.match(/This exact sentence legitimately repeats in the article\./g)).toHaveLength(2);
   });
 
+  it("removes a recognizable single-page footer using position, small type, and page-number evidence", async () => {
+    const analysis = await extractSessionMaterialPdf(await createSinglePageFooterPdf());
+    const content = JSON.stringify(analysis.pages);
+    expect(content).toContain("The source paragraph is preserved.");
+    expect(content).toContain("Please review PAGE 4 before the next meeting.");
+    expect(content).not.toContain("GENERIC RESEARCH MATERIAL PAGE 4");
+  });
+
+  it.skipIf(!process.env.PDF_IMPORT_SESSION_OVERVIEW_FILE)("removes the supplied Session 1 Overview footer without saving or changing the source PDF", async () => {
+    const path = process.env.PDF_IMPORT_SESSION_OVERVIEW_FILE;
+    if (!path) return;
+    const analysis = await extractSessionMaterialPdf(new Uint8Array(await readFile(path)));
+    expect(analysis.pageCount).toBe(1);
+    const text = analysis.pages.flatMap((page) => nodesOfType(page.content, "text")).map((node) => String(node.text ?? "")).join(" ");
+    expect(text).not.toMatch(/DEE\s+.*MIKE\s+MURPHY.*PAGE\s+4/i);
+    expect(text.length).toBeGreaterThan(0);
+  });
+
   it("converts bullet items and joins wrapped resource URLs without spaces", async () => {
     const analysis = await extractSessionMaterialPdf(await createDecoratedResourcesPdf());
     const content = JSON.stringify(analysis.pages);
@@ -535,7 +570,81 @@ describe("PDF import organization controls", () => {
     expect(combined.sourcePages).toEqual([1, 2, 3]);
   });
 
+  it("does not turn an automatically generated continuation title into document content when recombining", () => {
+    const split = splitImportedPage(page, 1)!;
+    const combined = combineImportedPages(split[0], split[1]);
+    expect(combined.content.content).toEqual(page.content.content);
+    expect(JSON.stringify(combined.content)).not.toContain("continued");
+  });
+
+  it("preserves a genuine title containing the word continued when combining authored sections", () => {
+    const authored = { ...page, id: "next", title: "Session Notes (continued)" };
+    const combined = combineImportedPages(page, authored);
+    expect(JSON.stringify(combined.content)).toContain("Session Notes (continued)");
+  });
+
   it("normalizes extraction whitespace without changing authored words", () => {
     expect(normalizedPdfText("  Words\u00a0   stay intact.  ")).toBe("Words stay intact.");
+  });
+});
+
+describe("PDF import review undo and redo", () => {
+  const makeState = (pages: ImportedPdfPage[], selectedId = pages[0]?.id ?? null): PdfImportReviewState => ({ pages, selectedId, splitAfter: "" });
+  const pageA: ImportedPdfPage = { id: "a", title: "First", sourcePages: [1], content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "One" }] }, { type: "paragraph", content: [{ type: "text", text: "Two" }] }] }, warnings: [], needsReview: false };
+  const pageB: ImportedPdfPage = { ...pageA, id: "b", title: "Second", sourcePages: [2] };
+
+  it("undoes and redoes a split while restoring the selected section", () => {
+    const initial = makeState([pageA]);
+    const split = splitImportedPage(pageA, 1)!;
+    let state = createPdfImportReviewHistory(initial);
+    state = pdfImportReviewReducer(state, { type: "change", next: makeState(split, split[1].id) });
+    state = pdfImportReviewReducer(state, { type: "undo" });
+    expect(state.present).toEqual(initial);
+    expect(state.future).toHaveLength(1);
+    state = pdfImportReviewReducer(state, { type: "redo" });
+    expect(state.present).toEqual(makeState(split, split[1].id));
+  });
+
+  it("supports consecutive reorder and combine operations with multiple undo and redo steps", () => {
+    let state = createPdfImportReviewHistory(makeState([pageA, pageB]));
+    state = pdfImportReviewReducer(state, { type: "change", next: makeState([pageB, pageA], "a") });
+    const combined = combineImportedPages(pageA, pageB);
+    state = pdfImportReviewReducer(state, { type: "change", next: makeState([combined]) });
+    state = pdfImportReviewReducer(state, { type: "undo" });
+    expect(state.present.pages.map((page) => page.id)).toEqual(["b", "a"]);
+    state = pdfImportReviewReducer(state, { type: "undo" });
+    expect(state.present.pages.map((page) => page.id)).toEqual(["a", "b"]);
+    state = pdfImportReviewReducer(state, { type: "redo" });
+    expect(state.present.pages.map((page) => page.id)).toEqual(["b", "a"]);
+    state = pdfImportReviewReducer(state, { type: "redo" });
+    expect(state.present.pages).toHaveLength(1);
+    expect(state.present.pages[0]?.content.content).toEqual(combined.content.content);
+  });
+
+  it("undoes a rename as one operation and clears redo after a new edit", () => {
+    const initial = makeState([pageA]);
+    let state = createPdfImportReviewHistory(initial);
+    state = pdfImportReviewReducer(state, { type: "edit-title", pageId: "a", title: "Renamed" });
+    state = pdfImportReviewReducer(state, { type: "commit-title", previous: initial });
+    expect(state.present.pages[0]?.title).toBe("Renamed");
+    state = pdfImportReviewReducer(state, { type: "undo" });
+    expect(state.present.pages[0]?.title).toBe("First");
+    state = pdfImportReviewReducer(state, { type: "edit-title", pageId: "a", title: "New title" });
+    expect(state.future).toHaveLength(0);
+    state = pdfImportReviewReducer(state, { type: "redo" });
+    expect(state.present.pages[0]?.title).toBe("New title");
+  });
+
+  it("supports one-section review, preserves selection on ordering changes, and clears history on close", () => {
+    let state = createPdfImportReviewHistory(makeState([pageA]));
+    expect(state.past).toHaveLength(0);
+    state = pdfImportReviewReducer(state, { type: "change", next: { ...makeState([pageA]), splitAfter: "1" } });
+    state = pdfImportReviewReducer(state, { type: "undo" });
+    expect(state.present.splitAfter).toBe("");
+    state = pdfImportReviewReducer(state, { type: "change", next: makeState([pageB, pageA], "a") });
+    expect(state.present.selectedId).toBe("a");
+    state = pdfImportReviewReducer(state, { type: "reset", next: makeState([]) });
+    expect(state.past).toHaveLength(0);
+    expect(state.future).toHaveLength(0);
   });
 });

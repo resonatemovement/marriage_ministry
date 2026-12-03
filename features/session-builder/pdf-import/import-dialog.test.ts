@@ -1,0 +1,33 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const dialog = readFileSync(join(process.cwd(), "features/session-builder/pdf-import/import-dialog.tsx"), "utf8");
+const sessionMaterialEditor = readFileSync(join(process.cwd(), "features/session-builder/session-material-editor.tsx"), "utf8");
+const counselorMaterialEditor = readFileSync(join(process.cwd(), "features/session-builder/counselor-material-editor.tsx"), "utf8");
+
+describe("shared PDF Import review integration", () => {
+  it("exposes accessible Undo and Redo actions and disables them when their histories are empty", () => {
+    expect(dialog).toContain('aria-label="Undo PDF import review change"');
+    expect(dialog).toContain('aria-label="Redo PDF import review change"');
+    expect(dialog).toContain('disabled={!history.past.length}');
+    expect(dialog).toContain('disabled={!history.future.length}');
+    expect(dialog).toContain('dispatch({ type: "undo" })');
+    expect(dialog).toContain('dispatch({ type: "redo" })');
+  });
+
+  it("tracks all approved editing operations and discards review history on close", () => {
+    expect(dialog).toContain('type: "change", next: { ...history.present, pages: next }');
+    expect(dialog).toContain('type: "change", next: { pages: next, selectedId: split[1].id, splitAfter: "" }');
+    expect(dialog).toContain('type: "change", next: { pages: [...pages.slice(0, selectedIndex), combined');
+    expect(dialog).toContain('type: "commit-title", previous: renameStart.current');
+    expect(dialog).toContain('type: "reset", next: { pages: [], selectedId: null, splitAfter: "" }');
+  });
+
+  it("is reused by both Session Material and Counselor Material editors", () => {
+    expect(sessionMaterialEditor).toContain('from "./pdf-import/import-dialog"');
+    expect(counselorMaterialEditor).toContain('from "./pdf-import/import-dialog"');
+    expect(sessionMaterialEditor).toContain("<SessionMaterialPdfImport");
+    expect(counselorMaterialEditor).toContain("<SessionMaterialPdfImport");
+  });
+});
