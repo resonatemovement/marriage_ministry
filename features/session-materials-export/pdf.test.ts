@@ -40,6 +40,44 @@ function decodedPageTexts(pdf: Buffer) {
 }
 
 describe("assigned Session Materials PDF", () => {
+  it("does not create a blank trailing page for a single short Counselor Material document", async () => {
+    const { bytes } = await buildCounselorMaterialPdf([
+      { id: "short", title: "Short guidance", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "One concise counseling instruction." }] }] } },
+    ], "https://app.example");
+
+    const pageTexts = decodedPageTexts(bytes);
+    expect(pageTexts).toHaveLength(1);
+    expect(pageTexts[0]).toContain("One concise counseling instruction.");
+  });
+
+  it("does not leave an extra page when a long document ends near a page boundary", async () => {
+    const { bytes } = await buildCounselorMaterialPdf([
+      { id: "boundary", title: "Boundary guidance", richTextContent: { type: "doc", content: [
+        { type: "paragraph", content: [{ type: "text", text: "Counselor guidance at the page boundary. ".repeat(125) }] },
+        { type: "paragraph" },
+      ] } },
+    ], "https://app.example");
+
+    const pageTexts = decodedPageTexts(bytes);
+    expect(pageTexts.length).toBeGreaterThan(1);
+    expect(pageTexts.every((text) => text.includes("Counselor guidance at the page boundary."))).toBe(true);
+  });
+
+  it("gives each of three Counselor Material documents one content-bearing page without blank separators", async () => {
+    const docs = ["First counselor topic", "Second counselor topic", "Third counselor topic"].map((topic, index) => ({
+      id: `topic-${index + 1}`,
+      title: topic,
+      richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `${topic} discussion guidance.` }] }] },
+    }));
+    const { bytes } = await buildCounselorMaterialPdf(docs, "https://app.example");
+    const pageTexts = decodedPageTexts(bytes);
+
+    expect(pageTexts).toHaveLength(3);
+    expect(pageTexts[0]).toContain("First counselor topic discussion guidance.");
+    expect(pageTexts[1]).toContain("Second counselor topic discussion guidance.");
+    expect(pageTexts[2]).toContain("Third counselor topic discussion guidance.");
+  });
+
   it("builds a separate Counselor Material PDF with ordered document page breaks and Rich Text colors", async () => {
     const pages = [
       { id: "counselor-first", title: "Counselor opening", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Private counselor guidance. ".repeat(240), marks: [{ type: "textColor", attrs: { color: "forest" } }] }] }] } },

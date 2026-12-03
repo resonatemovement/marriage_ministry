@@ -41,7 +41,7 @@ export function CounselorMaterialTabContent({ caseSessionId, pages }: { caseSess
   return <section aria-labelledby="counselor-material-heading" className="flex min-w-0 flex-col items-start gap-3">
     <div className="min-w-0">
       <h2 id="counselor-material-heading" className="font-heading text-lg font-bold text-text-primary">Counselor Material</h2>
-      <p className="mt-1 text-sm text-text-muted">Private session guidance and resources for authorized counseling staff.</p>
+      <p className="mt-1 text-sm text-text-muted">Private session guidance and resources for counselors.</p>
     </div>
     {caseSessionId && pages?.length
       ? <CounselorMaterialCaseViewer caseSessionId={caseSessionId} pages={pages} />

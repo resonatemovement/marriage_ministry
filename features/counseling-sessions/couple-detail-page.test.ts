@@ -338,7 +338,7 @@ describe("Counseling couple detail foundation", () => {
     }));
 
     expect(markup).toContain("Counselor Material");
-    expect(markup).toContain("Private session guidance and resources for authorized counseling staff.");
+    expect(markup).toContain("Private session guidance and resources for counselors.");
     expect(markup).toContain("View Counselor Material");
     expect(markup).not.toContain("captured when");
     expect(markup).not.toContain("Later publications");
@@ -347,7 +347,7 @@ describe("Counseling couple detail foundation", () => {
   it("shows an understandable empty state without the viewer action when no snapshot exists", () => {
     const markup = renderToStaticMarkup(createElement(CounselorMaterialTabContent, { caseSessionId: "case-session", pages: null }));
 
-    expect(markup).toContain("Private session guidance and resources for authorized counseling staff.");
+    expect(markup).toContain("Private session guidance and resources for counselors.");
     expect(markup).toContain("No Counselor Material is available for this Session.");
     expect(markup).not.toContain("View Counselor Material");
     expect(markup).not.toContain("snapshot");
