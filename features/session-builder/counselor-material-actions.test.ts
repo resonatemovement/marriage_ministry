@@ -14,9 +14,9 @@ import { getCounselorMaterialDraft, saveCounselorMaterialDraft } from "./counsel
 describe("Counselor Material Admin actions", () => {
   it("allows Admin/Super Admin and uses only the separate Counselor Material RPCs", async () => {
     requireSessionBuilderAccess.mockResolvedValue({ identity: { roles: ["admin"] } });
-    rpc.mockResolvedValue({ data: { draftId: null, draftVersionNumber: null, publishedVersionNumber: null, pages: [] }, error: null });
+    rpc.mockResolvedValue({ data: { draftId: null, draftVersionNumber: null, publishedVersionNumber: null, pages: [], publishedPages: [] }, error: null });
 
-    await expect(getCounselorMaterialDraft("session-id")).resolves.toMatchObject({ pages: [], publishedVersionNumber: null });
+    await expect(getCounselorMaterialDraft("session-id")).resolves.toMatchObject({ pages: [], publishedPages: [], publishedVersionNumber: null });
     expect(rpc).toHaveBeenCalledWith("get_counselor_material_draft", { target_session_id: "session-id" });
   });
 
@@ -31,11 +31,20 @@ describe("Counselor Material Admin actions", () => {
 
   it("sends only the expected draft, pages, and publish intent to the protected save RPC", async () => {
     requireSessionBuilderAccess.mockResolvedValue({ identity: { roles: ["super_admin"] } });
-    rpc.mockResolvedValue({ data: { draftId: "draft-id", draftVersionNumber: 1, publishedVersionNumber: null, pages: [] }, error: null });
+    rpc.mockResolvedValue({ data: { draftId: "draft-id", draftVersionNumber: 1, publishedVersionNumber: null, pages: [], publishedPages: [] }, error: null });
 
     await saveCounselorMaterialDraft("session-id", "draft-id", [], false);
     expect(rpc).toHaveBeenCalledWith("save_counselor_material_draft", {
       target_session_id: "session-id", target_expected_draft_id: "draft-id", target_pages: [], publish_draft: false,
+    });
+  });
+
+  it("returns the no-unpublished-changes RPC rejection as a clear validation response", async () => {
+    requireSessionBuilderAccess.mockResolvedValue({ identity: { roles: ["admin"] } });
+    rpc.mockResolvedValue({ data: null, error: { message: "Counselor Material has no unpublished changes." } });
+
+    await expect(saveCounselorMaterialDraft("session-id", "draft-id", [], true)).resolves.toEqual({
+      error: "Counselor Material has no unpublished changes.", errorKind: "validation",
     });
   });
 });

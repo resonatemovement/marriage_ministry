@@ -25,17 +25,23 @@ function parseState(value: unknown): CounselorMaterialState | null {
   if (!data || data.draftId !== null && typeof data.draftId !== "string"
     || data.draftVersionNumber !== null && typeof data.draftVersionNumber !== "number"
     || data.publishedVersionNumber !== null && typeof data.publishedVersionNumber !== "number"
-    || !Array.isArray(data.pages)) return null;
-  const pages: CounselorMaterialPage[] = [];
-  for (const value of data.pages) {
-    const page = record(value);
-    if (!page || typeof page.id !== "string" || typeof page.title !== "string") return null;
-    const richTextContent = record(page.richTextContent);
-    if (!richTextContent || richTextContent.type !== "doc" || !Array.isArray(richTextContent.content)) return null;
-    pages.push({ id: page.id, title: page.title, richTextContent });
+    || !Array.isArray(data.pages) || !Array.isArray(data.publishedPages)) return null;
+  function parsePages(values: unknown[]): CounselorMaterialPage[] | null {
+    const pages: CounselorMaterialPage[] = [];
+    for (const value of values) {
+      const page = record(value);
+      if (!page || typeof page.id !== "string" || typeof page.title !== "string") return null;
+      const richTextContent = record(page.richTextContent);
+      if (!richTextContent || richTextContent.type !== "doc" || !Array.isArray(richTextContent.content)) return null;
+      pages.push({ id: page.id, title: page.title, richTextContent });
+    }
+    return pages;
   }
+  const pages = parsePages(data.pages);
+  const publishedPages = parsePages(data.publishedPages);
+  if (!pages || !publishedPages) return null;
   return { draftId: data.draftId as string | null, draftVersionNumber: data.draftVersionNumber as number | null,
-    publishedVersionNumber: data.publishedVersionNumber as number | null, pages };
+    publishedVersionNumber: data.publishedVersionNumber as number | null, pages, publishedPages };
 }
 
 export async function getCounselorMaterialDraft(sessionId: string): Promise<CounselorMaterialState> {
@@ -72,6 +78,7 @@ export async function saveCounselorMaterialDraft(sessionId: string, expectedDraf
       "Counselor Material pages must be a valid list",
       "Counselor Material page IDs must be unique",
       "Counselor Material Draft changed. Reload before saving.",
+      "Counselor Material has no unpublished changes.",
     ]);
     if (typeof message === "string" && expectedErrors.has(message)) return { error: message, errorKind: "validation" };
     console.error("Counselor Material save failed.", { sessionId, publish, code: record(error)?.code });

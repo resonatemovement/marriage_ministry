@@ -25,7 +25,7 @@ import { sessionLifecycleBadgeClass, sessionStatusLabel } from "./model";
 import { SessionBuilderMoveProvider } from "./move-context";
 import { sessionBuilderDirtyMarkerKey, sessionBuilderMoveEventKey, SESSION_BUILDER_DIRTY_MARKER_TTL_MS } from "./dirty-registry";
 import { CounselorMaterialEditor } from "./counselor-material-editor";
-import { counselorMaterialIsDirty, counselorMaterialPublishError, emptyCounselorMaterialState, type CounselorMaterialState } from "./counselor-material-model";
+import { counselorMaterialHasUnpublishedChanges, counselorMaterialIsDirty, counselorMaterialPublishError, emptyCounselorMaterialState, type CounselorMaterialState } from "./counselor-material-model";
 import { saveCounselorMaterialDraft } from "./counselor-material-actions";
 
 export function SessionEditor({ session, sessions = [], blocks = [], activeWorkspace = "material", homework, canManageRecommendations = false, counselorMaterial = emptyCounselorMaterialState, canManageCounselorMaterial = false }: {
@@ -68,11 +68,12 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
   const pendingDestinationRef = useRef<string | null>(null);
   const bypassDestinationRef = useRef<string | null>(null);
   const tabIdRef = useRef<string | null>(null);
-  const [syncedSessionRevision, setSyncedSessionRevision] = useState(() => `${session?.id ?? ""}:${session?.updatedAt ?? ""}`);
+  const [syncedSessionRevision, setSyncedSessionRevision] = useState(() => `${session?.id ?? ""}:${session?.updatedAt ?? ""}:${counselorMaterial.draftId ?? ""}:${counselorMaterial.publishedVersionNumber ?? ""}`);
   const dirty = editorStateIsDirty(editor, baseline);
   const counselorDirty = counselorMaterialIsDirty(counselorEditor, counselorBaseline);
+  const counselorHasUnpublishedChanges = counselorMaterialHasUnpublishedChanges(counselorEditor);
   const pageDirty = sessionEditorPageIsDirty(dirty, homeworkDirty) || counselorDirty;
-  const currentSessionRevision = `${session?.id ?? ""}:${session?.updatedAt ?? ""}`;
+  const currentSessionRevision = `${session?.id ?? ""}:${session?.updatedAt ?? ""}:${counselorMaterial.draftId ?? ""}:${counselorMaterial.publishedVersionNumber ?? ""}`;
   if (session && !pageDirty && syncedSessionRevision !== currentSessionRevision) {
     const next = initialSessionEditorState(session, blocks);
     setEditor(next);
@@ -346,9 +347,10 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
         <button type="button" onClick={() => save("save")} disabled={pending || !counselorDirty} className="min-h-10 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primary/90 disabled:opacity-60">
           {pending ? "Saving..." : counselorEditor.draftId ? "Save Changes" : "Save Draft"}
         </button>
-        <button type="button" onClick={() => save("publish_changes")} disabled={pending || Boolean(counselorMaterialPublishError(counselorEditor))} className="min-h-10 rounded-md border border-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary transition hover:bg-surface-muted disabled:opacity-60">
+        <button type="button" onClick={() => save("publish_changes")} aria-describedby={!counselorHasUnpublishedChanges ? "counselor-material-publish-help" : undefined} disabled={pending || Boolean(counselorMaterialPublishError(counselorEditor)) || !counselorHasUnpublishedChanges} className="min-h-10 rounded-md border border-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary transition hover:bg-surface-muted disabled:opacity-60">
           {counselorEditor.publishedVersionNumber === null ? "Publish Counselor Material" : "Publish New Version"}
         </button>
+        {!counselorHasUnpublishedChanges ? <p id="counselor-material-publish-help" role="status" className="basis-full text-right text-xs text-text-muted">No unpublished changes.</p> : null}
         {publishActionError ? <p role="status" className="basis-full text-right text-xs text-text-muted">{publishActionError}</p> : null}
       </> : !archived ? <>
         <button type="button" onClick={() => save("save")} disabled={pending || !homeworkCanCommit || Boolean((dirty || firstSave) && saveError) || (!firstSave && !pageDirty)} className="min-h-10 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primary/90 disabled:opacity-60">

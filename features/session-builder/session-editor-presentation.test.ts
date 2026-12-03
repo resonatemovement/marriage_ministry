@@ -10,6 +10,11 @@ vi.mock("./resource-actions", () => ({ findSessionResources: vi.fn(), refreshSes
 vi.mock("./move-content-actions", () => ({ getHomeworkMoveDestination: vi.fn(), moveSessionBuilderContent: vi.fn() }));
 
 import { SessionEditor } from "./session-editor";
+import { emptyCounselorMaterialState, type CounselorMaterialPage } from "./counselor-material-model";
+
+const counselorPage = (id: string, text: string): CounselorMaterialPage => ({ id, title: "Counselor page", richTextContent: {
+  type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+} });
 
 describe("unified Session editor presentation", () => {
   it("places one shared Preview control beside the workspace tabs and keeps section actions contextual", () => {
@@ -114,6 +119,33 @@ describe("unified Session editor presentation", () => {
     expect(markup).toContain("Save Changes");
     expect(markup).toContain("Discard Changes");
     expect(markup).not.toContain("Publish Session");
+  });
+
+  it("keeps Counselor Material publishing available for initial and changed content, but explains an unchanged version", () => {
+    const session = { id: "session-id", sequenceNumber: 2, curriculumNumber: 2, title: "Session", status: "published" as const, isFinal: false, updatedAt: "" };
+    const publishedPages = [counselorPage("page-id", "Published content")];
+    const unchanged = renderToStaticMarkup(createElement(SessionEditor, {
+      session, activeWorkspace: "counselor-material", canManageCounselorMaterial: true,
+      counselorMaterial: { ...emptyCounselorMaterialState, draftId: "draft-id", draftVersionNumber: 2,
+        publishedVersionNumber: 1, pages: publishedPages, publishedPages },
+    }));
+    expect(unchanged).toMatch(/<button[^>]*disabled=""[^>]*>Publish New Version<\/button>/);
+    expect(unchanged).toContain("No unpublished changes.");
+    expect(unchanged).toContain('aria-describedby="counselor-material-publish-help"');
+
+    const changed = renderToStaticMarkup(createElement(SessionEditor, {
+      session, activeWorkspace: "counselor-material", canManageCounselorMaterial: true,
+      counselorMaterial: { ...emptyCounselorMaterialState, draftId: "draft-id", draftVersionNumber: 2,
+        publishedVersionNumber: 1, pages: [counselorPage("page-id", "Updated content")], publishedPages },
+    }));
+    expect(changed).toMatch(/<button[^>]*>Publish New Version<\/button>/);
+    expect(changed).not.toContain("No unpublished changes.");
+
+    const initial = renderToStaticMarkup(createElement(SessionEditor, {
+      session, activeWorkspace: "counselor-material", canManageCounselorMaterial: true,
+      counselorMaterial: { ...emptyCounselorMaterialState, pages: publishedPages },
+    }));
+    expect(initial).toMatch(/<button[^>]*>Publish Counselor Material<\/button>/);
   });
 
   it("renders compact Session navigation with the current selection and bounded arrows", () => {

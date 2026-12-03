@@ -44,8 +44,6 @@ begin
       and tgname = 'snapshot_counselor_material_on_case_session_activation'
       and not tgisinternal
   );
-  assert (select count(*) = 0 from public.session_counselor_material_versions);
-  assert (select count(*) = 0 from public.case_session_counselor_material_snapshots);
 
   select p.id into admin_id
   from public.profiles p join public.profile_roles r on r.profile_id = p.id
@@ -71,8 +69,14 @@ begin
   where c.closed_at is null and c.status = 'matched' and c.id <> test_case_id
     and not exists (select 1 from public.case_sessions cs where cs.counseling_case_id = c.id)
   order by c.id limit 1;
-  select id into session_a_id from public.sessions where status <> 'archived' order by sequence_number limit 1;
-  select id into session_b_id from public.sessions where status <> 'archived' and id <> session_a_id order by sequence_number limit 1;
+  select session.id into session_a_id from public.sessions session
+  where session.status <> 'archived'
+    and not exists (select 1 from public.session_counselor_material_versions version where version.session_id = session.id)
+  order by session.sequence_number limit 1;
+  select session.id into session_b_id from public.sessions session
+  where session.status <> 'archived' and session.id <> session_a_id
+    and not exists (select 1 from public.session_counselor_material_versions version where version.session_id = session.id)
+  order by session.sequence_number limit 1;
   select id into revision_id from public.homework_assignment_revisions order by id limit 1;
   assert admin_id is not null, 'No active non-Couple Admin is available for rollback verification';
   assert test_case_id is not null and no_material_case_id is not null, 'Two matched DEV cases without Sessions are required';
@@ -87,6 +91,33 @@ begin
     ))
   ));
   draft_state := public.save_counselor_material_draft(session_a_id, null, page_json, true);
+  assert draft_state -> 'publishedPages' = page_json,
+    'Publication response did not expose its saved published baseline';
+  draft_state := public.get_counselor_material_draft(session_a_id);
+  assert draft_state -> 'publishedPages' = page_json,
+    'Draft query did not expose the latest published comparison baseline';
+  assert (select count(*) = 2 from public.session_counselor_material_versions where session_id = session_a_id),
+    'Initial publication did not create exactly one published version and one draft';
+
+  -- A no-change Save Draft followed by a direct no-op publish attempt must not
+  -- create another publication or mutate version history.
+  draft_state := public.save_counselor_material_draft(
+    session_a_id, (draft_state ->> 'draftId')::uuid, draft_state -> 'pages', false
+  );
+  begin
+    perform public.save_counselor_material_draft(
+      session_a_id, (draft_state ->> 'draftId')::uuid, draft_state -> 'pages', true
+    );
+    raise exception 'Identical Counselor Material publication unexpectedly succeeded';
+  exception when others then
+    get stacked diagnostics error_message = message_text;
+    assert error_message = 'Counselor Material has no unpublished changes.',
+      'No-op publication returned an unexpected error';
+  end;
+  assert (select count(*) = 2 from public.session_counselor_material_versions where session_id = session_a_id),
+    'No-op publication changed version history';
+  assert (select count(*) = 1 from public.session_counselor_material_versions where session_id = session_a_id and status = 'published'),
+    'No-op publication created another published version';
   select assignment.assigned_group_id into assigned_group_id from public.case_assignments assignment
   where assignment.counseling_case_id = test_case_id and assignment.assignment_type = 'counselor' and assignment.ended_at is null;
   select m.profile_id into assigned_counselor_id
@@ -130,6 +161,10 @@ begin
     ))
   ));
   draft_state := public.save_counselor_material_draft(session_a_id, (draft_state ->> 'draftId')::uuid, page_json, true);
+  assert (select count(*) = 3 from public.session_counselor_material_versions where session_id = session_a_id),
+    'A meaningful edit did not create exactly one additional published version and draft';
+  assert (select count(*) = 2 from public.session_counselor_material_versions where session_id = session_a_id and status = 'published'),
+    'A meaningful edit did not publish exactly one additional version';
   select pages into snapshot from public.case_session_counselor_material_snapshots where case_session_id = test_case_session_id;
   assert snapshot -> 0 ->> 'title' = 'Rollback-only Counselor Material'
     and snapshot -> 0 -> 'richTextContent' @> '{"content":[{"content":[{"text":"Snapshot version one"}]}]}',
