@@ -3,7 +3,7 @@ import { vi } from "vitest";
 import { inflateSync } from "node:zlib";
 import sharp from "sharp";
 vi.mock("server-only", () => ({}));
-import { buildSessionMaterialsPdf } from "./pdf";
+import { buildCounselorMaterialPdf, buildSessionMaterialsPdf } from "./pdf";
 import { isPrintableSessionMaterialPdfBlock, sessionSnapshotOrder, type SessionMaterialsPdfBlock } from "./model";
 
 const page = (id: string, position: number, content: string): SessionMaterialsPdfBlock => ({
@@ -40,6 +40,24 @@ function decodedPageTexts(pdf: Buffer) {
 }
 
 describe("assigned Session Materials PDF", () => {
+  it("builds a separate Counselor Material PDF with ordered document page breaks and Rich Text colors", async () => {
+    const pages = [
+      { id: "counselor-first", title: "Counselor opening", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Private counselor guidance. ".repeat(240), marks: [{ type: "textColor", attrs: { color: "forest" } }] }] }] } },
+      { id: "counselor-second", title: "Counselor reflection", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Private reflection prompt" }] }] } },
+    ];
+    const { bytes, filename } = await buildCounselorMaterialPdf(pages, "https://app.example");
+    const pageTexts = decodedPageTexts(bytes);
+    const secondDocumentPage = pageTexts.findIndex((text) => text.includes("Private reflection prompt"));
+
+    expect(filename).toBe("Counselor Material.pdf");
+    expect(pageTexts[0]).toContain("Counselor opening");
+    expect(pageTexts[secondDocumentPage]).toContain("Counselor reflection");
+    expect(secondDocumentPage).toBeGreaterThan(1);
+    expect(pageTexts.slice(0, secondDocumentPage).every((text) => !text.includes("Counselor reflection"))).toBe(true);
+    expect(decodedPdfText(bytes)).toContain("Private counselor guidance");
+    expect(bytes.toString("latin1")).toContain("Counselor Material");
+  });
+
   it("starts each printable top-level document on a new page while allowing a document to span pages", async () => {
     const first = {
       ...page("Document One", 1, "unused"),

@@ -5,5 +5,7 @@ export function userCanManageCounselorMaterial(roles: readonly string[]) {
 }
 
 export function shouldLoadCounselorMaterialSnapshot(roles: readonly string[], workspace: string, caseSessionStatus: string | undefined) {
-  return !roles.includes("couple") && counselorWorkspaces.has(workspace) && caseSessionStatus === "active";
+  const canViewInWorkspace = counselorWorkspaces.has(workspace)
+    || (workspace === "admin" && roles.some((role) => role === "admin" || role === "super_admin"));
+  return !roles.includes("couple") && canViewInWorkspace && caseSessionStatus === "active";
 }

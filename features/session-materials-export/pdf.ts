@@ -278,8 +278,8 @@ async function logoPng() {
   return sharp(svg).resize({ width: 150 }).png().toBuffer();
 }
 
-export async function buildSessionMaterialsPdf(title: string, blocks: readonly SessionMaterialsPdfBlock[], baseUrl: string): Promise<{ bytes: Buffer; filename: string }> {
-  const doc = new PDFDocument({ size: "LETTER", margins: pageMargins, bufferPages: true, info: { Title: title, Author: "Resonate Marriage Ministry", Subject: "Session Materials" } });
+export async function buildSessionMaterialsPdf(title: string, blocks: readonly SessionMaterialsPdfBlock[], baseUrl: string, options: { subject?: string; filename?: string } = {}): Promise<{ bytes: Buffer; filename: string }> {
+  const doc = new PDFDocument({ size: "LETTER", margins: pageMargins, bufferPages: true, info: { Title: title, Author: "Resonate Marriage Ministry", Subject: options.subject ?? "Session Materials" } });
   const chunks: Buffer[] = [];
   const output = new Promise<Buffer>((resolve, reject) => {
     doc.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -389,5 +389,27 @@ export async function buildSessionMaterialsPdf(title: string, blocks: readonly S
     doc.page.margins.bottom = contentBottomMargin;
   }
   doc.end();
-  return { bytes: await output, filename: sanitizeSessionPdfFilename(title) };
+  return { bytes: await output, filename: sanitizeSessionPdfFilename(options.filename ?? title) };
+}
+
+export async function buildCounselorMaterialPdf(pages: readonly { id: string; title: string; richTextContent: unknown }[], baseUrl: string) {
+  const blocks: SessionMaterialsPdfBlock[] = pages.map((page, position) => ({
+    id: page.id,
+    position,
+    blockType: "rich_text",
+    title: page.title,
+    richTextContent: page.richTextContent,
+    url: null,
+    description: null,
+    resourceId: null,
+    resourceVersionId: null,
+    resourceCategory: null,
+    image: null,
+    imageWidth: null,
+    imageHeight: null,
+  }));
+  return buildSessionMaterialsPdf("Counselor Material", blocks, baseUrl, {
+    subject: "Counselor Material",
+    filename: "Counselor Material",
+  });
 }

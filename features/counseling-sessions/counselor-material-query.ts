@@ -33,3 +33,15 @@ export async function getCaseSessionCounselorMaterialSnapshot(caseSessionId: str
   }
   return { sourceVersionId: snapshot.sourceVersionId, capturedAt: snapshot.capturedAt, pages };
 }
+
+/** Uses the same authenticated, case-scoped RPC as the counselor page. */
+export async function getAuthorizedCounselorMaterialPdfPages(caseSessionId: string): Promise<CounselorMaterialPage[] | null> {
+  try {
+    const snapshot = await getCaseSessionCounselorMaterialSnapshot(caseSessionId);
+    return snapshot?.pages.length ? snapshot.pages : null;
+  } catch {
+    // Treat authorization and lookup failures identically so this endpoint cannot
+    // reveal whether a case-session or private snapshot exists.
+    return null;
+  }
+}

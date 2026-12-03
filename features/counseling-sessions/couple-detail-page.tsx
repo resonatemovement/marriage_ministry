@@ -25,6 +25,7 @@ import { orderCouplePartners } from "@/features/people/partner-order";
 import { CaseDetailTabs } from "./case-detail-tabs";
 import { HomeworkSessionBrowser } from "./homework-session-browser";
 import { CounselorMaterialPagesView } from "@/features/session-builder/counselor-material-editor";
+import { CounselorMaterialCaseViewer } from "@/features/counseling-sessions/counselor-material-viewer";
 import type { CounselorMaterialPage } from "@/features/session-builder/counselor-material-model";
 
 function PartnerPhotos({ card }: { card: CounselingSessionCard }) {
@@ -117,8 +118,8 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
       : assessmentManagement.assessments.length === 0 ? <p className="text-sm text-text-muted">No Assessment schedules are available.</p>
         : <CounselorAssessmentSchedulingSettings caseId={card.caseId} assessments={assessmentManagement.assessments} sessions={assessmentManagement.sessions} preferences={assessmentManagement.preferences} canManageSchedule={canManageAssessmentSchedule} canManagePreference={canManageAssessmentPreference} completedSessionIds={card.materialSessions.filter(({ status }) => status === "completed").map(({ sessionId }) => sessionId)} />;
   const counselorMaterialTab = counselorMaterialSnapshot === undefined ? undefined : <div className="grid gap-4">
-    <Card className="p-5"><h2 className="text-xs font-semibold uppercase tracking-wide text-brand-secondary">Counselor Material</h2><p className="mt-2 text-sm text-text-muted">Private resources captured when this Session was activated. Later publications do not change this case-session snapshot.</p></Card>
-    <CounselorMaterialPagesView pages={counselorMaterialSnapshot?.pages ?? []} />
+    <Card className="p-5"><h2 className="text-xs font-semibold uppercase tracking-wide text-brand-secondary">Counselor Material</h2><p className="mt-2 text-sm text-text-muted">{card.state.caseSession ? `Private resources captured when ${card.state.caseSession.title} was activated.` : "Private resources captured for this active Session."} Later publications do not change this case-session snapshot.</p></Card>
+    {counselorMaterialSnapshot && card.state.caseSession ? <CounselorMaterialCaseViewer caseSessionId={card.state.caseSession.id} pages={counselorMaterialSnapshot.pages} /> : <CounselorMaterialPagesView pages={[]} />}
   </div>;
 
   return <main className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10">

@@ -9,10 +9,13 @@ describe("Counselor Material page-payload boundary", () => {
     expect(shouldLoadCounselorMaterialSnapshot([workspace], workspace, undefined)).toBe(false);
   });
 
-  it("does not serialize private material into Couple or unrelated workspace payloads, including multi-role identities", () => {
+  it("loads only permitted staff snapshots and never serializes private material to Couple identities", () => {
     expect(shouldLoadCounselorMaterialSnapshot(["couple"], "counselor", "active")).toBe(false);
     expect(shouldLoadCounselorMaterialSnapshot(["couple", "admin"], "counselor", "active")).toBe(false);
-    expect(shouldLoadCounselorMaterialSnapshot(["admin"], "admin", "active")).toBe(false);
+    expect(shouldLoadCounselorMaterialSnapshot(["admin"], "admin", "active")).toBe(true);
+    expect(shouldLoadCounselorMaterialSnapshot(["super_admin"], "admin", "active")).toBe(true);
+    expect(shouldLoadCounselorMaterialSnapshot(["admin", "couple"], "admin", "active")).toBe(false);
+    expect(shouldLoadCounselorMaterialSnapshot(["counselor"], "admin", "active")).toBe(false);
     expect(shouldLoadCounselorMaterialSnapshot(["counselor"], "couple", "active")).toBe(false);
   });
 
