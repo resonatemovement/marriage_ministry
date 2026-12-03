@@ -24,7 +24,6 @@ import { assessmentBlocksSessionAdvancement, type CounselorAssessment, type Coun
 import { orderCouplePartners } from "@/features/people/partner-order";
 import { CaseDetailTabs } from "./case-detail-tabs";
 import { HomeworkSessionBrowser } from "./homework-session-browser";
-import { CounselorMaterialPagesView } from "@/features/session-builder/counselor-material-editor";
 import { CounselorMaterialCaseViewer } from "@/features/counseling-sessions/counselor-material-viewer";
 import type { CounselorMaterialPage } from "@/features/session-builder/counselor-material-model";
 
@@ -37,6 +36,18 @@ function PrepareEnrichCard({ caseId, document }: { caseId: string; document: Pre
 }
 
 type MeetingNotificationRow = MeetingNotificationDelivery;
+
+export function CounselorMaterialTabContent({ caseSessionId, pages }: { caseSessionId: string | null; pages: CounselorMaterialPage[] | null }) {
+  return <section aria-labelledby="counselor-material-heading" className="flex min-w-0 flex-col items-start gap-3">
+    <div className="min-w-0">
+      <h2 id="counselor-material-heading" className="font-heading text-lg font-bold text-text-primary">Counselor Material</h2>
+      <p className="mt-1 text-sm text-text-muted">Private session guidance and resources for authorized counseling staff.</p>
+    </div>
+    {caseSessionId && pages?.length
+      ? <CounselorMaterialCaseViewer caseSessionId={caseSessionId} pages={pages} />
+      : <p className="text-sm text-text-muted">No Counselor Material is available for this Session.</p>}
+  </section>;
+}
 
 export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessmentManagement = null, assessmentPartnerOrder = [], canManageAssessmentSchedule = false, canManageAssessmentPreference = false, canReadAssessmentResults = false, isAdmin = false, canReopenHomework = false, canResetCounselingJourney = false, meetingNotifications = [], showCoupleContactLink = true, counselorMaterialSnapshot }: { card: CounselingSessionCard; prepareEnrich?: PrepareEnrichDocument | null; assessmentManagement?: { assessments: CounselorAssessment[]; sessions: CounselorAssessmentSession[]; preferences: Record<string, string> } | null; assessmentPartnerOrder?: { id: string; name: string; gender: "male" | "female" | null }[]; canManageAssessmentSchedule?: boolean; canManageAssessmentPreference?: boolean; canReadAssessmentResults?: boolean; isAdmin?: boolean; canReopenHomework?: boolean; canResetCounselingJourney?: boolean; meetingNotifications?: MeetingNotificationRow[]; showCoupleContactLink?: boolean; counselorMaterialSnapshot?: { sourceVersionId: string; capturedAt: string; pages: CounselorMaterialPage[] } | null }) {
   const presentation = counselingSessionPresentation(card.state);
@@ -117,10 +128,7 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
     : !canManageAssessmentSchedule ? <p className="text-sm text-text-muted">Assessment scheduling settings are not available in this workspace.</p>
       : assessmentManagement.assessments.length === 0 ? <p className="text-sm text-text-muted">No Assessment schedules are available.</p>
         : <CounselorAssessmentSchedulingSettings caseId={card.caseId} assessments={assessmentManagement.assessments} sessions={assessmentManagement.sessions} preferences={assessmentManagement.preferences} canManageSchedule={canManageAssessmentSchedule} canManagePreference={canManageAssessmentPreference} completedSessionIds={card.materialSessions.filter(({ status }) => status === "completed").map(({ sessionId }) => sessionId)} />;
-  const counselorMaterialTab = counselorMaterialSnapshot === undefined ? undefined : <div className="grid gap-4">
-    <Card className="p-5"><h2 className="text-xs font-semibold uppercase tracking-wide text-brand-secondary">Counselor Material</h2><p className="mt-2 text-sm text-text-muted">{card.state.caseSession ? `Private resources captured when ${card.state.caseSession.title} was activated.` : "Private resources captured for this active Session."} Later publications do not change this case-session snapshot.</p></Card>
-    {counselorMaterialSnapshot && card.state.caseSession ? <CounselorMaterialCaseViewer caseSessionId={card.state.caseSession.id} pages={counselorMaterialSnapshot.pages} /> : <CounselorMaterialPagesView pages={[]} />}
-  </div>;
+  const counselorMaterialTab = counselorMaterialSnapshot === undefined ? undefined : <CounselorMaterialTabContent caseSessionId={card.state.caseSession?.id ?? null} pages={counselorMaterialSnapshot?.pages ?? null} />;
 
   return <main className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10">
     <MeetingRealtime caseId={card.caseId} />

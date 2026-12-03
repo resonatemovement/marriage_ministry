@@ -21,6 +21,7 @@ describe("Counselor Material modal viewer", () => {
   it("keeps the case tab as a clear entry point until the dedicated modal is opened", () => {
     const markup = renderToStaticMarkup(createElement(CounselorMaterialCaseViewer, { caseSessionId: "case-session-id", pages }));
     expect(markup).toContain("View Counselor Material");
+    expect(markup).toMatch(/class="[^"]*w-full[^"]*sm:w-fit[^"]*"/);
     expect(markup).not.toContain('data-read-only-content=');
     expect(source).toContain("Dialog.Content");
     expect(source).toContain("Dialog.Title");

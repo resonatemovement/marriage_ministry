@@ -66,7 +66,7 @@ export function CounselorMaterialCaseViewer({ caseSessionId, pages }: { caseSess
 
   return <Dialog.Root open={open} onOpenChange={setOpen}>
     <Dialog.Trigger asChild>
-      <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primary/90 focus-visible:bg-brand-primary/90 focus-visible:outline-none">
+      <button type="button" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primary/90 focus-visible:bg-brand-primary/90 focus-visible:outline-none sm:w-fit">
         <Eye className="size-4" aria-hidden="true" />View Counselor Material
       </button>
     </Dialog.Trigger>

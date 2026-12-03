@@ -11,7 +11,7 @@ vi.mock("./case-lifecycle-realtime", () => ({ CaseLifecycleRealtime: ({ caseId }
 vi.mock("./meeting-notification-realtime", () => ({ MeetingNotificationRealtime: ({ meetingId }: { meetingId: string }) => createElement("i", { "data-notification-meeting": meetingId }) }));
 vi.mock("@/features/session-materials-export/export-session-materials-button", () => ({ ExportSessionMaterialsButton: ({ caseSessionId, sessionLabel }: { caseSessionId: string; sessionLabel?: string }) => createElement("div", { "data-export-session": caseSessionId }, createElement("button", { "aria-label": sessionLabel ? `Preview PDF for ${sessionLabel}` : undefined }, "Preview PDF"), createElement("button", { "aria-label": sessionLabel ? `Download PDF for ${sessionLabel}` : undefined }, "Download PDF")) }));
 
-import { CounselingCoupleDetailPage } from "./couple-detail-page";
+import { CounselorMaterialTabContent, CounselingCoupleDetailPage } from "./couple-detail-page";
 import type { CounselorAssessment } from "@/features/assessments/counselor-management-model";
 
 vi.mock("./homework-reopen-actions", () => ({ reopenParticipantHomework: vi.fn() }));
@@ -329,5 +329,28 @@ describe("Counseling couple detail foundation", () => {
     expect(markup).not.toContain("Couple Version");
     expect(markup).not.toContain("Upload");
     expect(markup).not.toContain("Replace");
+  });
+
+  it("shows the concise Counselor Material introduction and existing viewer only when supplied a snapshot", () => {
+    const markup = renderToStaticMarkup(createElement(CounselorMaterialTabContent, {
+      caseSessionId: "case-session",
+      pages: [{ id: "page-1", title: "Guidance", richTextContent: { type: "doc", content: [{ type: "paragraph" }] } }],
+    }));
+
+    expect(markup).toContain("Counselor Material");
+    expect(markup).toContain("Private session guidance and resources for authorized counseling staff.");
+    expect(markup).toContain("View Counselor Material");
+    expect(markup).not.toContain("captured when");
+    expect(markup).not.toContain("Later publications");
+  });
+
+  it("shows an understandable empty state without the viewer action when no snapshot exists", () => {
+    const markup = renderToStaticMarkup(createElement(CounselorMaterialTabContent, { caseSessionId: "case-session", pages: null }));
+
+    expect(markup).toContain("Private session guidance and resources for authorized counseling staff.");
+    expect(markup).toContain("No Counselor Material is available for this Session.");
+    expect(markup).not.toContain("View Counselor Material");
+    expect(markup).not.toContain("snapshot");
+    expect(markup).not.toContain("published when this Session was activated");
   });
 });
