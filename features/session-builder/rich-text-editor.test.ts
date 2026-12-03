@@ -7,7 +7,8 @@ vi.mock("@tiptap/react", () => ({
   useEditor: () => ({
     isActive: () => false,
     getAttributes: () => ({}),
-    state: { selection: { from: 1, to: 1 } },
+    state: { selection: { from: 1, to: 1, empty: false } },
+    can: () => ({ undo: () => false, redo: () => false }),
     chain: () => ({ focus() { return this; }, setTextSelection() { return this; }, setMark() { return this; }, unsetMark() { return this; }, setParagraph() {}, toggleHeading() {}, toggleBold() {}, updateAttributes() {}, toggleBulletList() {}, toggleOrderedList() {}, undo() {}, redo() {} }),
   }),
   EditorContent: ({ className }: { className: string }) => createElement("div", { className }),
@@ -103,6 +104,13 @@ describe("RichTextEditor extension configuration", () => {
     editor.destroy();
   });
 
+  it("does not apply color when the selection is empty", () => {
+    const editor = new Editor({ extensions: richTextEditorExtensions(), content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "No implicit color" }] }] } });
+    expect(applyRichTextColorToSelection(editor, { from: 1, to: 1 }, "ocean")).toBe(false);
+    expect(JSON.stringify(editor.getJSON())).not.toContain("textColor");
+    editor.destroy();
+  });
+
   it("records color-only formatting transactions in the existing Undo/Redo history", () => {
     const schema = getSchema(richTextEditorExtensions());
     const doc = schema.nodeFromJSON({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Color only" }] }] });
@@ -122,6 +130,15 @@ describe("RichTextEditor extension configuration", () => {
   it("uses the approved theme palette, named swatches, and accessible Text Color control", () => {
     const markup = renderToStaticMarkup(createElement(RichTextEditor, { content: {}, onChange: () => undefined }));
     expect(markup).toContain('aria-label="Text Color"');
+    expect(markup).toContain('role="group" aria-label="Rich Text formatting controls"');
+    for (const label of ["Paragraph", "Heading 2", "Heading 3", "Bold", "Text Color", "Bullet List", "Numbered List", "Insert/Edit Link", "Undo", "Redo"]) {
+      expect(markup).toContain(`aria-label="${label}"`);
+    }
+    expect(markup).toContain('aria-label="Undo" aria-describedby="');
+    expect(markup).toContain('aria-pressed="false"');
+    expect(markup).toContain('disabled=""');
+    expect(markup).toContain('role="tooltip"');
+    expect(markup).toContain("group-hover:block");
     expect(richTextColorPalette.map(({ label }) => label)).toEqual(["Ocean", "Deep Ocean", "Forest", "Amber", "Clay"]);
     expect(richTextColorPalette.every(({ value, token }) => isRichTextColor(value) && richTextColorToken(value) === token)).toBe(true);
   });
