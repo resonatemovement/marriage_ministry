@@ -54,4 +54,19 @@ describe("Counselor Material authoring model", () => {
     expect(counselorMaterialHasUnpublishedChanges({ ...changedBody, pages: publishedPages })).toBe(false);
     expect(counselorMaterialHasUnpublishedChanges({ ...emptyCounselorMaterialState, pages: publishedPages })).toBe(true);
   });
+
+  it("treats a color-only Rich Text change as publishable and a restored published color as unchanged", () => {
+    const publishedPage: CounselorMaterialPage = {
+      ...page("published", "Page", "Text"),
+      richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Text" }] }] },
+    };
+    const coloredPage: CounselorMaterialPage = {
+      ...publishedPage,
+      richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Text", marks: [{ type: "textColor", attrs: { color: "ocean" } }] }] }] },
+    };
+    const baseline = { ...emptyCounselorMaterialState, publishedVersionNumber: 1, pages: [publishedPage], publishedPages: [publishedPage] };
+
+    expect(counselorMaterialHasUnpublishedChanges({ ...baseline, pages: [coloredPage] })).toBe(true);
+    expect(counselorMaterialHasUnpublishedChanges({ ...baseline, pages: [publishedPage] })).toBe(false);
+  });
 });

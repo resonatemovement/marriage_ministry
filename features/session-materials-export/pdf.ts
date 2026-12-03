@@ -5,6 +5,7 @@ import sharp from "sharp";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { resourceOpenUrl, safeHttpUrl, sanitizeSessionPdfFilename, type SessionMaterialsPdfBlock } from "./model";
+import { isRichTextColor, richTextColorHex } from "@/features/session-builder/rich-text-colors";
 
 const navy = "#0d2349";
 const primary = "#41748d";
@@ -48,7 +49,7 @@ function assertRichTextSupported(node: unknown): void {
   if (!node || typeof node !== "object") throw new Error("Session text is malformed");
   const value = node as RichNode;
   const supportedNodes = new Set(["doc", "paragraph", "heading", "text", "hardBreak", "bulletList", "orderedList", "listItem", "blockquote", "codeBlock", "horizontalRule"]);
-  const supportedMarks = new Set(["bold", "italic", "underline", "strike", "code", "link"]);
+  const supportedMarks = new Set(["bold", "italic", "underline", "strike", "code", "link", "textColor"]);
   if (typeof value.type !== "string" || !supportedNodes.has(value.type)) throw new Error("Session text contains unsupported content");
   if (value.type === "paragraph") {
     const textSize = (value.attrs as Record<string, unknown> | undefined)?.textSize;
@@ -61,6 +62,7 @@ function assertRichTextSupported(node: unknown): void {
       const hasHref = href !== undefined && href !== null && !(typeof href === "string" && href.trim() === "");
       if (hasHref && (typeof href !== "string" || !safeHttpUrl(href))) throw new Error("Session text contains an invalid link");
     }
+    if (mark.type === "textColor" && !isRichTextColor(mark.attrs?.color)) throw new Error("Session text contains an unsupported text color");
   }
   childrenOf(value).forEach(assertRichTextSupported);
 }
@@ -125,7 +127,8 @@ function renderRuns(doc: PDFKit.PDFDocument, runs: RichRun[], layout: Layout, fo
   } else {
     runs.forEach((run, index) => {
       const options = textOptions(run, index < runs.length - 1);
-      doc.font(inlineFont(run.marks)).fontSize(fontSize).fillColor(color);
+      const runColor = richTextColorHex(run.marks.find((mark) => mark.type === "textColor")?.attrs?.color) ?? color;
+      doc.font(inlineFont(run.marks)).fontSize(fontSize).fillColor(runColor);
       if (index === 0) doc.text(run.text, layout.left, startY, options);
       else doc.text(run.text, options);
     });

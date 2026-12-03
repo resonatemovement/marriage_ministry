@@ -86,6 +86,26 @@
   border-color: var(--border);
 }
 
+[data-text-color="ocean"] {
+  color: var(--brand-primary);
+}
+
+[data-text-color="deep-ocean"] {
+  color: var(--info-strong);
+}
+
+[data-text-color="forest"] {
+  color: var(--success-strong);
+}
+
+[data-text-color="amber"] {
+  color: var(--warning-strong);
+}
+
+[data-text-color="clay"] {
+  color: var(--danger-strong);
+}
+
 html {
   scroll-behavior: smooth;
 }

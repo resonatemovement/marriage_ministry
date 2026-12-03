@@ -194,6 +194,24 @@ describe("assigned Session Materials PDF", () => {
     expect(bytes.toString("latin1")).toContain("Helvetica-Oblique");
   });
 
+  it("renders allowlisted Rich Text colors in PDFs and rejects unsupported color values", async () => {
+    const colored = {
+      ...page("Colored text", 1, "unused"),
+      richTextContent: { type: "doc", content: [{ type: "paragraph", content: [
+        { type: "text", text: "Ocean bold", marks: [{ type: "textColor", attrs: { color: "ocean" } }, { type: "bold" }] },
+        { type: "text", text: " default ink" },
+      ] }] },
+    };
+    const { bytes } = await buildSessionMaterialsPdf("Session", [colored], "https://app.example");
+    const streams = decodedPdfStreams(bytes).join("\n");
+    expect(decodedPdfText(bytes)).toContain("Ocean bold");
+    expect(decodedPdfText(bytes)).toContain("default ink");
+    expect(streams).toMatch(/0\.2549019607843137\s+0\.4549019607843137\s+0\.5529411764705883\s+scn/);
+
+    const unsupported = { ...colored, richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Unsafe", marks: [{ type: "textColor", attrs: { color: "#fff" } }] }] }] } };
+    await expect(buildSessionMaterialsPdf("Session", [unsupported], "https://app.example")).rejects.toThrow("unsupported text color");
+  });
+
   it("rejects unsupported paragraph text-size metadata rather than silently changing it", async () => {
     const malformed = { ...page("Bad style", 1, "unused"), richTextContent: { type: "doc", content: [{ type: "paragraph", attrs: { textSize: "huge" }, content: [{ type: "text", text: "Text" }] }] } };
     await expect(buildSessionMaterialsPdf("Session", [malformed], "https://app.example")).rejects.toThrow("unsupported paragraph formatting");

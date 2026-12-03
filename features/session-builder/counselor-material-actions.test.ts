@@ -39,6 +39,21 @@ describe("Counselor Material Admin actions", () => {
     });
   });
 
+  it("preserves allowlisted color marks through Counselor Material draft save and returned state", async () => {
+    requireSessionBuilderAccess.mockResolvedValue({ identity: { roles: ["admin"] } });
+    const richTextContent = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Counselor guidance", marks: [
+      { type: "textColor", attrs: { color: "clay" } }, { type: "italic" },
+    ] }] }] };
+    const page = { id: "page-id", title: "Guidance", richTextContent };
+    rpc.mockResolvedValue({ data: { draftId: "draft-id", draftVersionNumber: 1, publishedVersionNumber: null, pages: [page], publishedPages: [] }, error: null });
+
+    await expect(saveCounselorMaterialDraft("session-id", null, [page], false)).resolves.toMatchObject({ state: { pages: [page] } });
+    expect(rpc).toHaveBeenCalledWith("save_counselor_material_draft", {
+      target_session_id: "session-id", target_expected_draft_id: null,
+      target_pages: [{ id: "page-id", title: "Guidance", richTextContent }], publish_draft: false,
+    });
+  });
+
   it("returns the no-unpublished-changes RPC rejection as a clear validation response", async () => {
     requireSessionBuilderAccess.mockResolvedValue({ identity: { roles: ["admin"] } });
     rpc.mockResolvedValue({ data: null, error: { message: "Counselor Material has no unpublished changes." } });

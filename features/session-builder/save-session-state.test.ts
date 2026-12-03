@@ -67,6 +67,25 @@ describe("atomic Session and Homework RPC adapter", () => {
     expect(result).toMatchObject({ sessionState: { status: "published", title: "Updated Session", isFinal: true }, homework: { versionId: null, status: null, blocks: [] } });
   });
 
+  it("preserves allowlisted Rich Text color marks in the Session Material save and published payload", async () => {
+    const coloredContent = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Important phrase", marks: [
+      { type: "textColor", attrs: { color: "forest" } }, { type: "bold" },
+    ] }] }] };
+    const page = { key: "local:colored-page", persistedId: null, blockType: "rich_text" as const, title: "Colored page", richTextContent: coloredContent, url: "", description: "" };
+    rpc.mockResolvedValue({ data: {
+      session: { session_id: "session-id", status: "published", title: "Session", is_final: false, blocks: [] },
+      homework: { version_id: null, status: null, version_number: null, blocks: [] },
+    }, error: null });
+
+    await saveSessionBuilderState({ ...session, blocks: [page] }, emptyHomework, {
+      intent: "publish", saveSession: true, saveHomework: false, publishHomework: false,
+    });
+
+    expect(rpc).toHaveBeenCalledWith("save_session_homework_authoring_state_with_pages", expect.objectContaining({
+      target_material: [{ client_id: page.key, block_type: "rich_text", title: page.title, rich_text_content: coloredContent, url: null, description: null, is_recommended: false }],
+    }));
+  });
+
   it("persists a cleared Homework Rich Text title as null and restores it from the RPC response", async () => {
     const body = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Saved body" }] }] };
     const block = newHomeworkBlock("rich_text", 0);

@@ -1,18 +1,25 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { getSchema } from "@tiptap/core";
 import { isAllowedUri } from "@tiptap/extension-link";
 
 vi.mock("@tiptap/react", () => ({
   useEditor: () => ({
     isActive: () => false,
-    chain: () => ({ focus: () => ({ setParagraph() {}, toggleHeading() {}, toggleBold() {}, updateAttributes() {}, toggleBulletList() {}, toggleOrderedList() {}, undo() {}, redo() {} }) }),
+    getAttributes: () => ({}),
+    state: { selection: { from: 1, to: 1 } },
+    chain: () => ({ focus() { return this; }, setTextSelection() { return this; }, setMark() { return this; }, unsetMark() { return this; }, setParagraph() {}, toggleHeading() {}, toggleBold() {}, updateAttributes() {}, toggleBulletList() {}, toggleOrderedList() {}, undo() {}, redo() {} }),
   }),
   EditorContent: ({ className }: { className: string }) => createElement("div", { className }),
 }));
 
-import { RichTextEditor, RichTextReadOnly, richTextEditorExtensions, richTextEditorViewportClass } from "./rich-text-editor";
+import { Editor, getSchema } from "@tiptap/core";
+import { EditorState, TextSelection } from "@tiptap/pm/state";
+import { history, redo, undo } from "@tiptap/pm/history";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { applyRichTextColorToSelection, RichTextEditor, RichTextReadOnly, richTextEditorExtensions, richTextEditorViewportClass } from "./rich-text-editor";
+import { isRichTextColor, richTextColorPalette, richTextColorToken } from "./rich-text-colors";
 
 describe("RichTextEditor extension configuration", () => {
   it("registers Link once through the explicitly configured extension", () => {
@@ -29,6 +36,7 @@ describe("RichTextEditor extension configuration", () => {
     expect(schema.nodes.bulletList).toBeDefined();
     expect(schema.nodes.orderedList).toBeDefined();
     expect(schema.marks.bold).toBeDefined();
+    expect(schema.marks.textColor).toBeDefined();
     expect(schema.marks.link?.spec.attrs).toMatchObject({ href: {}, target: {}, rel: {} });
     expect(schema.nodes.paragraph.spec.attrs).toMatchObject({ textSize: { default: null } });
   });
@@ -56,6 +64,66 @@ describe("RichTextEditor extension configuration", () => {
     expect(isAllowedUri(undefined)).toBeTruthy();
     expect(isAllowedUri("")).toBeTruthy();
     expect(isAllowedUri(" ")).toBeFalsy();
+  });
+
+  it("serializes allowlisted text colors alongside other marks and rejects unsupported values", () => {
+    const schema = getSchema(richTextEditorExtensions());
+    const doc = schema.nodeFromJSON({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ocean bold link", marks: [
+      { type: "textColor", attrs: { color: "ocean" } }, { type: "bold" }, { type: "link", attrs: { href: "https://example.com", target: "_blank" } },
+    ] }] }] });
+    expect(doc.toJSON().content?.[0]?.content?.[0]?.marks).toEqual(expect.arrayContaining([
+      { type: "textColor", attrs: { color: "ocean" } }, { type: "bold" },
+    ]));
+    expect(doc.toJSON().content?.[0]?.content?.[0]?.marks?.some((mark: { type: string }) => mark.type === "link")).toBe(true);
+    const colorMark = schema.marks.textColor.create({ color: "ocean" });
+    expect(schema.marks.textColor.spec.toDOM?.(colorMark, false)).toEqual(["span", { "data-text-color": "ocean" }, 0]);
+    expect(() => schema.nodeFromJSON({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Unsafe", marks: [{ type: "textColor", attrs: { color: "#ffffff; background:url(javascript:alert(1))" } }] }] }] })).toThrow("Unsupported Rich Text color");
+    expect(isRichTextColor("ocean")).toBe(true);
+    expect(isRichTextColor("#ffffff")).toBe(false);
+  });
+
+  it("keeps color marks backed by theme tokens for the shared editor and read-only renderers", () => {
+    const stylesheet = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+    for (const color of richTextColorPalette) {
+      expect(stylesheet).toContain(`[data-text-color="${color.value}"]`);
+      expect(stylesheet).toContain(`color: var(${color.token})`);
+    }
+    expect(richTextEditorExtensions().some((extension) => extension.name === "textColor")).toBe(true);
+  });
+
+  it("applies and removes a color only on the selected range", () => {
+    const editor = new Editor({ extensions: richTextEditorExtensions(), content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Color only" }] }] } });
+    applyRichTextColorToSelection(editor, { from: 1, to: 6 }, "ocean");
+    expect(editor.getJSON().content?.[0]?.content).toEqual([
+      { type: "text", text: "Color", marks: [{ type: "textColor", attrs: { color: "ocean" } }] },
+      { type: "text", text: " only" },
+    ]);
+    applyRichTextColorToSelection(editor, { from: 1, to: 6 }, null);
+    expect(JSON.stringify(editor.getJSON())).not.toContain("textColor");
+    editor.destroy();
+  });
+
+  it("records color-only formatting transactions in the existing Undo/Redo history", () => {
+    const schema = getSchema(richTextEditorExtensions());
+    const doc = schema.nodeFromJSON({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Color only" }] }] });
+    let state = EditorState.create({ schema, doc, plugins: [history()] });
+    const selection = TextSelection.create(state.doc, 1, 6);
+    const color = schema.marks.textColor.create({ color: "ocean" });
+    state = state.apply(state.tr.setSelection(selection).addMark(1, 6, color));
+    expect(state.doc.textContent).toBe("Color only");
+    expect(state.doc.toJSON().content?.[0]?.content?.[0]?.marks).toContainEqual({ type: "textColor", attrs: { color: "ocean" } });
+
+    expect(undo(state, (transaction) => { state = state.apply(transaction); })).toBe(true);
+    expect(JSON.stringify(state.doc.toJSON())).not.toContain("textColor");
+    expect(redo(state, (transaction) => { state = state.apply(transaction); })).toBe(true);
+    expect(JSON.stringify(state.doc.toJSON())).toContain('"color":"ocean"');
+  });
+
+  it("uses the approved theme palette, named swatches, and accessible Text Color control", () => {
+    const markup = renderToStaticMarkup(createElement(RichTextEditor, { content: {}, onChange: () => undefined }));
+    expect(markup).toContain('aria-label="Text Color"');
+    expect(richTextColorPalette.map(({ label }) => label)).toEqual(["Ocean", "Deep Ocean", "Forest", "Amber", "Clay"]);
+    expect(richTextColorPalette.every(({ value, token }) => isRichTextColor(value) && richTextColorToken(value) === token)).toBe(true);
   });
 
   it("keeps the toolbar outside a bounded, internally scrolling editor viewport", () => {
