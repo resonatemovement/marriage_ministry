@@ -1,7 +1,16 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 3, 2026
-Current working branch: `feature/counselor-material`; duplicate-publication implementation and its documentation closeout are pushed to origin. Counselor Material implementation and DEV migration remain complete; authenticated browser review remains outstanding. Unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
+Current working branch: `feature/counselor-material`; counselor viewer modal layout correction is in progress on top of synchronized origin. Counselor Material implementation and DEV migration remain complete; authenticated browser review of this correction remains outstanding. Unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
 Repository: resonatemovement/marriage_ministry
+
+## Counselor Material Viewer Modal Layout Correction (December 3, 2026)
+
+- **Root cause:** The desktop dialog combined `sm:inset-4` (setting both right/bottom offsets) with a centered left/top position, explicit width/height, and translations. The mixed anchoring produced an over-constrained positioning box; the previous modal width was also capped at 1080px while content controls shared one crowded grid row.
+- **Correction:** Desktop/tablet now use explicit centered positioning (`left/top: 50%` with negative half translations), viewport-derived width with a 1200px maximum, and height constrained by viewport and 900px maximum. Removed competing inset offsets. The modal clips overflow at its outer boundary; the reading pane alone scrolls with `min-height: 0`, `min-width: 0`, and horizontal overflow containment.
+- **Internal layout:** Header and page navigation remain fixed-size regions; PDF actions have a dedicated persistent footer. At intermediate widths, navigation and actions can occupy separate rows; desktop uses a wider 90vw layout. Mobile retains a safe-area-aware full-screen viewer with wrapping PDF actions.
+- **Preserved behavior:** Page selection and scroll reset, immutable snapshots, Rich Text/Text Color rendering, secure PDF endpoints, authorization, and PDF generation are unchanged. No database changes or counseling-record modifications.
+- **Validation:** Focused viewer tests pass **3/3**. Full suite passes **1,729 tests across 291 files; 4 skipped**. ESLint, standalone typecheck, production build, and `git diff --check` pass. Authenticated browser viewport review remains required; automated tests do not establish actual visual centering at desktop/tablet/mobile sizes.
+- **Git:** Implementation and documentation are ready to commit on `feature/counselor-material`; branch was synchronized with origin before changes. Preserve unrelated dirty `AGENTS.md` and `.env.example` and all eight stashes. No merge or deployment.
 
 ## Counselor Material Viewer Redesign (December 3, 2026)
 

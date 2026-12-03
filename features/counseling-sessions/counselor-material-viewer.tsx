@@ -72,7 +72,7 @@ export function CounselorMaterialCaseViewer({ caseSessionId, pages }: { caseSess
     </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55" />
-      <Dialog.Content aria-describedby="counselor-material-viewer-description" className="fixed inset-0 z-50 flex min-h-0 flex-col bg-background pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] shadow-xl sm:inset-4 sm:left-1/2 sm:top-1/2 sm:h-[min(900px,calc(100dvh-2rem))] sm:w-[min(1080px,calc(100vw-2rem))] sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-xl sm:p-0">
+      <Dialog.Content aria-describedby="counselor-material-viewer-description" className="fixed inset-0 z-50 flex min-h-0 min-w-0 flex-col overflow-hidden bg-background pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] shadow-xl sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-[calc(100dvh-2rem)] sm:max-h-[900px] sm:w-[calc(100vw-2rem)] sm:max-w-[1200px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl md:w-[90vw]">
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-4 py-4 sm:px-6">
           <div className="min-w-0">
             <Dialog.Title className="font-heading text-lg font-bold text-text-primary sm:text-xl">Counselor Material</Dialog.Title>
@@ -81,7 +81,7 @@ export function CounselorMaterialCaseViewer({ caseSessionId, pages }: { caseSess
           <Dialog.Close asChild><button type="button" aria-label="Close Counselor Material" className="grid size-11 shrink-0 place-items-center rounded-md text-text-muted hover:bg-surface-muted hover:text-text-primary focus-visible:bg-surface-muted focus-visible:text-text-primary focus-visible:outline-none"><X className="size-5" aria-hidden="true" /></button></Dialog.Close>
         </header>
 
-        <div className="grid shrink-0 gap-3 border-b border-border bg-surface-muted/40 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-6">
+        <div className="grid min-w-0 shrink-0 gap-3 border-b border-border bg-surface-muted/40 px-4 py-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <button type="button" aria-label="Previous Counselor Material page" onClick={() => setSelectedPageId(pages[selectedIndex - 1]?.id ?? selected?.id ?? "")} disabled={selectedIndex === 0} className="grid size-11 shrink-0 place-items-center rounded-md border border-border bg-white text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"><ChevronLeft className="size-5" aria-hidden="true" /></button>
             <Select value={selected?.id ?? ""} onValueChange={setSelectedPageId}>
@@ -91,25 +91,27 @@ export function CounselorMaterialCaseViewer({ caseSessionId, pages }: { caseSess
             <button type="button" aria-label="Next Counselor Material page" onClick={() => setSelectedPageId(pages[selectedIndex + 1]?.id ?? selected?.id ?? "")} disabled={selectedIndex === pages.length - 1} className="grid size-11 shrink-0 place-items-center rounded-md border border-border bg-white text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"><ChevronRight className="size-5" aria-hidden="true" /></button>
             <span aria-live="polite" className="hidden shrink-0 text-sm text-text-muted sm:inline">Page {selectedIndex + 1} of {pages.length}</span>
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <span role="status" className="sr-only">{pendingAction ? `Preparing Counselor Material PDF for ${pendingAction}.` : ""}</span>
-            <button type="button" onClick={() => void exportPdf("preview")} aria-busy={pendingAction === "preview"} disabled={pendingAction !== null} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-border bg-white px-3 text-sm font-semibold text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 sm:flex-none">
-              <Eye className="size-4" aria-hidden="true" />{pendingAction === "preview" ? "Preparing…" : "Preview PDF"}
-            </button>
-            <button type="button" onClick={() => void exportPdf("download")} aria-busy={pendingAction === "download"} disabled={pendingAction !== null} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-border bg-white px-3 text-sm font-semibold text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 sm:flex-none">
-              <Download className="size-4" aria-hidden="true" />{pendingAction === "download" ? "Preparing…" : "Download PDF"}
-            </button>
-          </div>
           <span aria-live="polite" className="text-sm text-text-muted sm:hidden">Page {selectedIndex + 1} of {pages.length}</span>
-          {exportError ? <p role="alert" className="text-sm text-danger-strong sm:col-span-2">{exportError}</p> : null}
         </div>
 
-        <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-8 sm:py-8">
-          {selected ? <article className="mx-auto min-w-0 max-w-3xl rounded-lg border border-border bg-white p-5 sm:p-8">
+        {exportError ? <p role="alert" className="shrink-0 px-4 pt-3 text-sm text-danger-strong sm:px-6">{exportError}</p> : null}
+
+        <div ref={contentRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-5 sm:px-8 sm:py-8">
+          {selected ? <article className="mx-auto min-w-0 max-w-5xl break-words rounded-lg border border-border bg-white p-5 sm:p-8">
             {selected.title.trim() ? <h2 className="mb-5 break-words font-heading text-2xl font-bold text-text-primary">{selected.title}</h2> : null}
             <RichTextReadOnly content={selected.richTextContent} />
           </article> : null}
         </div>
+
+        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-4 py-3 sm:px-6">
+          <span role="status" className="sr-only">{pendingAction ? `Preparing Counselor Material PDF for ${pendingAction}.` : ""}</span>
+          <button type="button" onClick={() => void exportPdf("preview")} aria-busy={pendingAction === "preview"} disabled={pendingAction !== null} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-border bg-white px-3 text-sm font-semibold text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 sm:flex-none">
+            <Eye className="size-4" aria-hidden="true" />{pendingAction === "preview" ? "Preparing…" : "Preview PDF"}
+          </button>
+          <button type="button" onClick={() => void exportPdf("download")} aria-busy={pendingAction === "download"} disabled={pendingAction !== null} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-border bg-white px-3 text-sm font-semibold text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 sm:flex-none">
+            <Download className="size-4" aria-hidden="true" />{pendingAction === "download" ? "Preparing…" : "Download PDF"}
+          </button>
+        </footer>
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;

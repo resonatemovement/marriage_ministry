@@ -32,7 +32,14 @@ describe("Counselor Material modal viewer", () => {
     expect(source).toContain('aria-label="Select Counselor Material page"');
     expect(source).toContain("Page {selectedIndex + 1} of {pages.length}");
     expect(source).toContain("contentRef.current.scrollTop = 0");
-    expect(source).toContain("sm:w-[min(1080px,calc(100vw-2rem))]");
+    expect(source).toContain("sm:inset-auto sm:left-1/2 sm:top-1/2");
+    expect(source).toContain("sm:-translate-x-1/2 sm:-translate-y-1/2");
+    expect(source).toContain("sm:w-[calc(100vw-2rem)] sm:max-w-[1200px]");
+    expect(source).toContain("md:w-[90vw]");
+    expect(source).toContain("sm:h-[calc(100dvh-2rem)] sm:max-h-[900px]");
+    expect(source).toContain("overflow-hidden bg-background");
+    expect(source).toContain("min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto");
+    expect(source).toContain("<footer className=");
     expect(source).toContain("/counselor-material-pdf${action");
     expect(source).toContain("credentials: \"same-origin\"");
     expect(source).toContain("cache: \"no-store\"");
