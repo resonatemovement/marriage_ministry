@@ -1,6 +1,6 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 3, 2026
-Current working branch: `feature/counselor-material` at `1a82d119206b156ff0d879d18ec122f2d4290bcd`, including the pushed PDF Import split-eligibility correction. Counselor Material implementation and DEV migration remain complete; authenticated browser review remains outstanding. Unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.)
+Current working branch: `feature/counselor-material` at `ab3d5692d3f202ff753927a7dd9c2b8abce371ce`; split-eligibility implementation is `1a82d119206b156ff0d879d18ec122f2d4290bcd`. Counselor Material implementation and DEV migration remain complete; authenticated browser review remains outstanding. Unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.)
 Repository: resonatemovement/marriage_ministry
 
 ## PDF Import Split Eligibility (December 3, 2026)
