@@ -1,7 +1,15 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 3, 2026
-Current working branch: `feature/counselor-material`; counselor viewer modal layout correction is committed and pushed as `a9b7574`. Counselor Material implementation and DEV migration remain complete; authenticated browser review of this correction remains outstanding. Unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
+Current working branch: `feature/counselor-material`; Counselor Material tab entry simplification is committed and pushed as `8a0d2a9`. Counselor Material implementation and DEV migration remain complete; authenticated browser review of the updated entry and modal remains outstanding. Unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
 Repository: resonatemovement/marriage_ministry
+
+## Counselor Material Case Tab Entry Simplification (December 3, 2026)
+
+- **Entry UI:** Replaced the bordered technical snapshot-information card with a compact section headed “Counselor Material” and the counselor-facing description “Private session guidance and resources for authorized counseling staff.” The tab no longer explains activation snapshots or later publications.
+- **Action and empty state:** The existing eye-icon “View Counselor Material” action remains connected to the same modal. It is content-width on desktop and full-width on narrow mobile layouts. When there is no snapshot, the tab shows “No Counselor Material is available for this Session.” and does not render the button. No newer template is fetched as fallback.
+- **Access and modal behavior:** The parent still renders the tab only when its authorized snapshot prop is supplied; role and server authorization are unchanged. The modal, navigation, Rich Text/Text Color display, scrolling, PDF preview/download endpoints, and snapshot access are unchanged.
+- **Validation:** Focused Counselor Material, case detail, and access tests pass **41/41 across 5 files**. Full Vitest passes **1,731 tests across 291 files; 4 skipped**. ESLint, production build, TypeScript typecheck, and `git diff --check` pass. Authenticated browser verification remains pending.
+- **Safety/Git:** No database changes, migrations, or counseling record changes. UI/test changes are committed and pushed as `8a0d2a9` on `feature/counselor-material`; local/origin synchronization and eight-stash preservation are confirmed. Unrelated dirty `AGENTS.md` and `.env.example` remain untouched. No merge or deployment.
 
 ## Counselor Material Viewer Modal Layout Correction (December 3, 2026)
 
@@ -10,7 +18,7 @@ Repository: resonatemovement/marriage_ministry
 - **Internal layout:** Header and page navigation remain fixed-size regions; PDF actions have a dedicated persistent footer. At intermediate widths, navigation and actions can occupy separate rows; desktop uses a wider 90vw layout. Mobile retains a safe-area-aware full-screen viewer with wrapping PDF actions.
 - **Preserved behavior:** Page selection and scroll reset, immutable snapshots, Rich Text/Text Color rendering, secure PDF endpoints, authorization, and PDF generation are unchanged. No database changes or counseling-record modifications.
 - **Validation:** Focused viewer tests pass **3/3**. Full suite passes **1,729 tests across 291 files; 4 skipped**. ESLint, standalone typecheck, production build, and `git diff --check` pass. Authenticated browser viewport review remains required; automated tests do not establish actual visual centering at desktop/tablet/mobile sizes.
-- **Git:** Implementation and documentation are committed and pushed on `feature/counselor-material` as `a9b7574`; local and origin HEADs match. Unrelated dirty `AGENTS.md` and `.env.example` and all eight stashes are preserved. No merge or deployment.
+- **Git:** Viewer implementation was committed as `a9b7574`, followed by documentation closeout `6e0a1ae`, both pushed on `feature/counselor-material`. Unrelated dirty `AGENTS.md` and `.env.example` and all eight stashes were preserved. No merge or deployment.
 
 ## Counselor Material Viewer Redesign (December 3, 2026)
 
