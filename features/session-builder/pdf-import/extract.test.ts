@@ -6,7 +6,7 @@ vi.mock("server-only", () => ({}));
 
 import { extractSessionMaterialPdf, normalizePdfGlyphs, safePdfLink } from "./extract";
 import { pdfImportCauseCode } from "./errors";
-import { combineImportedPages, normalizedPdfText, splitImportedPage } from "./model";
+import { combineImportedPages, isValidImportedSplit, normalizedPdfText, splitImportedPage, validImportedSplitPoints } from "./model";
 import { createPdfImportReviewHistory, pdfImportReviewReducer, type PdfImportReviewState } from "./review-history";
 import type { ImportedPdfPage } from "./types";
 
@@ -411,6 +411,20 @@ describe("Session Material PDF extraction", () => {
     expect(text.length).toBeGreaterThan(0);
   });
 
+  it.skipIf(!process.env.PDF_IMPORT_PRAYING_TOGETHER_FILE)("does not offer a title-only split in Praying Together as a Couple", async () => {
+    const path = process.env.PDF_IMPORT_PRAYING_TOGETHER_FILE;
+    if (!path) return;
+    const analysis = await extractSessionMaterialPdf(new Uint8Array(await readFile(path)));
+    const page = analysis.pages[0];
+    expect(page).toBeDefined();
+    const blocks = page!.content.content as Array<Record<string, unknown>>;
+    const benefitsIndex = blocks.findIndex((block) => nodeText(block) === "Benefits:");
+    expect(benefitsIndex).toBeGreaterThanOrEqual(0);
+    expect(isValidImportedSplit(page!, benefitsIndex + 1)).toBe(false);
+    expect(splitImportedPage(page!, benefitsIndex + 1)).toBeNull();
+    expect(validImportedSplitPoints(page!).length).toBeGreaterThan(0);
+  });
+
   it("converts bullet items and joins wrapped resource URLs without spaces", async () => {
     const analysis = await extractSessionMaterialPdf(await createDecoratedResourcesPdf());
     const content = JSON.stringify(analysis.pages);
@@ -568,6 +582,39 @@ describe("PDF import organization controls", () => {
     expect(combinedContent).toHaveLength(3);
     expect(combinedContent[1]).toMatchObject({ type: "heading", content: [{ type: "text", text: "Section Two" }] });
     expect(combined.sourcePages).toEqual([1, 2, 3]);
+  });
+
+  it("rejects split points that leave either side empty or with headings alone", () => {
+    const titleOnlyThenBody: ImportedPdfPage = { ...page, content: { type: "doc", content: [
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Document title" }] },
+      { type: "paragraph", content: [{ type: "text", text: "A useful short prompt." }] },
+    ] } };
+    const headingOnlyThenBody: ImportedPdfPage = { ...titleOnlyThenBody, content: { type: "doc", content: [
+      { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Topic heading" }] },
+      { type: "paragraph", content: [{ type: "text", text: "A useful short prompt." }] },
+      { type: "paragraph", content: [{ type: "text", text: "Another complete prompt." }] },
+    ] } };
+    expect(isValidImportedSplit(titleOnlyThenBody, 1)).toBe(false);
+    expect(splitImportedPage(titleOnlyThenBody, 1)).toBeNull();
+    expect(isValidImportedSplit(headingOnlyThenBody, 1)).toBe(false);
+    expect(splitImportedPage(headingOnlyThenBody, 1)).toBeNull();
+    expect(splitImportedPage(headingOnlyThenBody, 2)).not.toBeNull();
+    expect(splitImportedPage(headingOnlyThenBody, 3)).toBeNull();
+  });
+
+  it("allows short substantive paragraphs and complete list-bearing sections while excluding heading-only boundaries", () => {
+    const contentPage: ImportedPdfPage = { ...page, content: { type: "doc", content: [
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Opening" }] },
+      { type: "paragraph", content: [{ type: "text", text: "Ask: How are you?" }] },
+      { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Listen" }] }] }] },
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Practice" }] },
+      { type: "orderedList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Take turns" }] }] }] },
+    ] } };
+    expect(validImportedSplitPoints(contentPage)).toEqual([2, 3, 4]);
+    expect(splitImportedPage(contentPage, 2)).not.toBeNull();
+    expect(splitImportedPage(contentPage, 3)).not.toBeNull();
+    expect(splitImportedPage(contentPage, 4)).not.toBeNull();
+    expect(splitImportedPage(contentPage, 5)).toBeNull();
   });
 
   it("does not turn an automatically generated continuation title into document content when recombining", () => {

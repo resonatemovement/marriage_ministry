@@ -24,6 +24,14 @@ describe("shared PDF Import review integration", () => {
     expect(dialog).toContain('type: "reset", next: { pages: [], selectedId: null, splitAfter: "" }');
   });
 
+  it("disables title-only/empty split points, explains eligibility, and guards Split independently", () => {
+    expect(dialog).toContain("const valid = validSplitPoints.has(after)");
+    expect(dialog).toContain("disabled={!valid}");
+    expect(dialog).toContain("would leave a title-only or empty section");
+    expect(dialog).toContain("both resulting pages need paragraph or list content");
+    expect(dialog).toContain("!validSplitPoints.has(Number(splitAfter))");
+  });
+
   it("is reused by both Session Material and Counselor Material editors", () => {
     expect(sessionMaterialEditor).toContain('from "./pdf-import/import-dialog"');
     expect(counselorMaterialEditor).toContain('from "./pdf-import/import-dialog"');
