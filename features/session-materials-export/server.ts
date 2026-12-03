@@ -2,7 +2,7 @@ import "server-only";
 
 import { getAuthenticatedIdentity } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { canExportSessionMaterials, sessionSnapshotOrder, type SessionMaterialsPdfBlock } from "./model";
+import { canExportSessionMaterials, isPrintableSessionMaterialPdfBlock, sessionSnapshotOrder, type SessionMaterialsPdfBlock } from "./model";
 
 type Row = Record<string, unknown>;
 const rows = (value: unknown): Row[] => Array.isArray(value) ? value as Row[] : [];
@@ -54,7 +54,10 @@ export async function getAuthorizedSessionMaterials(caseSessionId: string): Prom
   const rawBlocks = sessionSnapshotOrder(rows(materialValue).map((block) => ({
     row: block,
     position: Number(block.position),
-  }))).map(({ row }) => row);
+  }))).map(({ row }) => row).filter((block) => isPrintableSessionMaterialPdfBlock({
+    blockType: str(block, "block_type") as SessionMaterialsPdfBlock["blockType"],
+    resourceCategory: str(block, "resource_category") as SessionMaterialsPdfBlock["resourceCategory"],
+  }));
   const sharp = (await import("sharp")).default;
   const blocks: SessionMaterialsPdfBlock[] = [];
   for (const block of rawBlocks) {

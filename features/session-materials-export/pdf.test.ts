@@ -4,7 +4,7 @@ import { inflateSync } from "node:zlib";
 import sharp from "sharp";
 vi.mock("server-only", () => ({}));
 import { buildSessionMaterialsPdf } from "./pdf";
-import { sessionSnapshotOrder, type SessionMaterialsPdfBlock } from "./model";
+import { isPrintableSessionMaterialPdfBlock, sessionSnapshotOrder, type SessionMaterialsPdfBlock } from "./model";
 
 const page = (id: string, position: number, content: string): SessionMaterialsPdfBlock => ({
   id, position, blockType: "rich_text", title: id, richTextContent: { type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: content }] }, { type: "paragraph", content: [{ type: "text", text: `Included ${content}`, marks: [{ type: "bold" }] }] }, { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "List item" }] }] }] }] }, url: null, description: null, resourceId: null, resourceVersionId: null, resourceCategory: null, image: null, imageWidth: null, imageHeight: null,
@@ -40,6 +40,57 @@ function decodedPageTexts(pdf: Buffer) {
 }
 
 describe("assigned Session Materials PDF", () => {
+  it("starts each printable top-level document on a new page while allowing a document to span pages", async () => {
+    const first = {
+      ...page("Document One", 1, "unused"),
+      richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "First document body. ".repeat(240) }] }] },
+    };
+    const second = page("Document Two", 2, "Second document opening");
+    const { bytes } = await buildSessionMaterialsPdf("Session Packet", [first, second], "https://app.example");
+    const pageTexts = decodedPageTexts(bytes);
+    const secondDocumentPage = pageTexts.findIndex((text) => text.includes("Second document opening"));
+
+    expect(pageTexts.length).toBeGreaterThan(2);
+    expect(pageTexts.slice(0, secondDocumentPage).some((text) => text.includes("First document body"))).toBe(true);
+    expect(secondDocumentPage).toBeGreaterThan(0);
+    expect(pageTexts[secondDocumentPage]).toContain("Document Two");
+    expect(pageTexts.slice(0, secondDocumentPage).every((text) => !text.includes("Document Two"))).toBe(true);
+    expect(pageTexts.every((text) => text.replace(/Resonate Marriage Ministry|\d+ \/ \d+/g, "").trim().length > 0)).toBe(true);
+  });
+
+  it("excludes dedicated Video / Link and audio/video resources without blank placeholders", async () => {
+    const media: SessionMaterialsPdfBlock[] = [
+      { ...page("Video Link", 1, "unused"), blockType: "video_link", title: "Private video title", url: "https://video.example/watch", description: "Private video description" },
+      { ...page("Audio", 2, "unused"), blockType: "library_resource", resourceId: "audio-id", resourceVersionId: "audio-version", resourceCategory: "audio", title: "Private audio title", description: "Private audio description" },
+      { ...page("Video", 3, "unused"), blockType: "library_resource", resourceId: "video-id", resourceVersionId: "video-version", resourceCategory: "video", title: "Private uploaded video title", description: "Private uploaded video description" },
+    ];
+    expect(media.every((block) => !isPrintableSessionMaterialPdfBlock(block))).toBe(true);
+    const { bytes } = await buildSessionMaterialsPdf("Media only session", media, "https://app.example");
+
+    expect(decodedPageTexts(bytes)).toHaveLength(1);
+    const text = decodedPdfText(bytes);
+    for (const excluded of ["Private video title", "Private video description", "video.example", "Private audio title", "Private audio description", "Private uploaded video title", "Private uploaded video description"]) {
+      expect(text).not.toContain(excluded);
+    }
+    expect(bytes.toString("latin1")).not.toContain("/URI");
+  });
+
+  it("keeps printable content between excluded media blocks without adding empty pages", async () => {
+    const before = page("Before media", 1, "First printable document");
+    const audio = { ...page("Audio", 2, "unused"), blockType: "library_resource" as const, resourceId: "audio-id", resourceVersionId: "audio-version", resourceCategory: "audio" as const, title: "Excluded audio", description: "Excluded description" };
+    const after = page("After media", 3, "Second printable document");
+    const { bytes } = await buildSessionMaterialsPdf("Mixed packet", [before, audio, after], "https://app.example");
+    const pages = decodedPageTexts(bytes);
+    const secondIndex = pages.findIndex((text) => text.includes("Second printable document"));
+
+    expect(pages).toHaveLength(2);
+    expect(pages[0]).toContain("First printable document");
+    expect(pages[1]).toContain("Second printable document");
+    expect(secondIndex).toBe(1);
+    expect(decodedPdfText(bytes)).not.toContain("Excluded audio");
+    expect(decodedPdfText(bytes)).not.toContain("Excluded description");
+  });
+
   it("places the Resonate brand name in the PDF header above the Session title", async () => {
     const { bytes } = await buildSessionMaterialsPdf("Marriage Connection", [], "https://app.example");
     const content = decodedPdfText(bytes);
@@ -70,16 +121,16 @@ describe("assigned Session Materials PDF", () => {
     expect(text).toContain("Untitled body");
   });
 
-  it("includes a protected pinned Resource route and safe clickable external URL", async () => {
+  it("includes printable pinned Resources and preserves safe Rich Text hyperlinks", async () => {
     const blocks = [
       { ...page("Resource", 1, "Resource text"), blockType: "library_resource" as const, title: "Pinned resource", description: "Helpful reading", richTextContent: null, resourceId: "resource-1", resourceVersionId: "pinned-version", resourceCategory: "document" as const },
-      { ...page("Video", 2, "Video"), blockType: "video_link" as const, title: "Video", url: "https://video.example/watch" },
+      { ...page("Link", 2, "unused"), richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Read this resource", marks: [{ type: "link", attrs: { href: "https://documents.example/guide.pdf" } }] }] }] } },
     ];
     const { bytes } = await buildSessionMaterialsPdf("Session", blocks, "https://app.example");
     const pdf = bytes.toString("latin1");
     expect(pdf).toContain("/resource-library/resource-1/open?version=pinned-version");
-    expect(pdf).toContain("https://video.example/watch");
-    await expect(buildSessionMaterialsPdf("Session", [{ ...blocks[1], url: "javascript:alert(1)" }], "https://app.example")).rejects.toThrow("invalid");
+    expect(pdf).toContain("https://documents.example/guide.pdf");
+    expect(decodedPdfText(bytes)).toContain("Read this resource");
   });
 
   it("embeds a supported pinned Resource image and links to its authorized version", async () => {

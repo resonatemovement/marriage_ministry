@@ -81,4 +81,22 @@ describe("authorized Session snapshot export reads", () => {
     expect(result?.blocks[0]).toMatchObject({ title: "Pinned reading", description: "Read this together", resourceId: "resource-1", resourceVersionId: "pinned-version" });
     expect(tables).toEqual(["case_sessions", "case_session_material_blocks", "resources", "resource_versions"]);
   });
+
+  it("filters non-printable media before loading resource metadata and never reads Counselor Material", async () => {
+    mocks.identity.mockResolvedValueOnce({ id: "counselor-1", accountStage: "active", roles: ["counselor"] });
+    const mediaBlocks = [
+      { ...blocks[0], id: "video-link", position: 0, block_type: "video_link", title: "Video / Link title", description: "Video / Link description", url: "https://video.example/watch" },
+      { ...blocks[0], id: "audio", position: 1, block_type: "library_resource", title: "Audio title", description: "Audio description", resource_id: "audio-resource", resource_version_id: "audio-version", resource_category: "audio" },
+      { ...blocks[0], id: "video", position: 2, block_type: "library_resource", title: "Video title", description: "Video description", resource_id: "video-resource", resource_version_id: "video-version", resource_category: "video" },
+      { ...blocks[0], id: "printable-page", position: 3 },
+    ];
+    const { client, tables } = makeClient(mediaBlocks);
+    const result = await getAuthorizedSessionMaterials("case-session-1");
+
+    expect(result?.blocks.map(({ id }) => id)).toEqual(["printable-page"]);
+    expect(tables).toEqual(["case_sessions", "case_assignments", "case_session_material_blocks"]);
+    expect(client.from).not.toHaveBeenCalledWith("resources");
+    expect(client.from).not.toHaveBeenCalledWith("resource_versions");
+    expect(client.rpc).not.toHaveBeenCalledWith("get_case_session_counselor_material_snapshot", expect.anything());
+  });
 });

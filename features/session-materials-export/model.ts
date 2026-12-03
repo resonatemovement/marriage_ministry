@@ -105,6 +105,11 @@ export type SessionMaterialsPdfBlock = {
   imageHeight: number | null;
 };
 
+export function isPrintableSessionMaterialPdfBlock(block: Pick<SessionMaterialsPdfBlock, "blockType" | "resourceCategory">) {
+  if (block.blockType === "video_link") return false;
+  return block.blockType !== "library_resource" || (block.resourceCategory !== "audio" && block.resourceCategory !== "video");
+}
+
 export function sessionSnapshotOrder<T extends { position: number }>(blocks: readonly T[]): T[] {
   return blocks.map((block, index) => ({ block, index }))
     .sort((first, second) => first.block.position - second.block.position || first.index - second.index)

@@ -4,7 +4,7 @@ import PDFDocument from "pdfkit";
 import sharp from "sharp";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { resourceOpenUrl, safeHttpUrl, sanitizeSessionPdfFilename, type SessionMaterialsPdfBlock } from "./model";
+import { isPrintableSessionMaterialPdfBlock, resourceOpenUrl, safeHttpUrl, sanitizeSessionPdfFilename, type SessionMaterialsPdfBlock } from "./model";
 import { isRichTextColor, richTextColorHex } from "@/features/session-builder/rich-text-colors";
 
 const navy = "#0d2349";
@@ -298,7 +298,12 @@ export async function buildSessionMaterialsPdf(title: string, blocks: readonly S
   doc.font(bodyFont).fontSize(bodyFontSize).fillColor(ink);
   doc.y += 10;
 
+  let hasPrintedDocument = false;
   for (const block of blocks) {
+    if (!isPrintableSessionMaterialPdfBlock(block)) continue;
+    if (hasPrintedDocument) doc.addPage();
+    hasPrintedDocument = true;
+
     const richText = block.blockType === "rich_text" ? block.richTextContent : null;
     if (richText) assertRichTextSupported(richText);
     if (block.title?.trim()) {
