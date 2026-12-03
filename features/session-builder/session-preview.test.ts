@@ -139,6 +139,23 @@ describe("Session Material Preview", () => {
     expect(markup).toContain("Homework");
   });
 
+  it("keeps Counselor Material preview content behind its authoring-only capability", () => {
+    const privatePages = [{ id: "private-page", title: "Private counselor guidance", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Never visible to Couples" }] }] } }];
+    const adminMarkup = renderToStaticMarkup(createElement(SessionPreviewTabs, {
+      tab: "counselor-material", onTabChange: vi.fn(), materialBlocks: [], homeworkBlocks: [], homeworkPages: [],
+      counselorMaterialPages: privatePages, canPreviewCounselorMaterial: true,
+    }));
+    const participantMarkup = renderToStaticMarkup(createElement(SessionPreviewTabs, {
+      tab: "material", onTabChange: vi.fn(), materialBlocks: [], homeworkBlocks: [], homeworkPages: [],
+      counselorMaterialPages: privatePages, canPreviewCounselorMaterial: false,
+    }));
+
+    expect(adminMarkup).toContain("Private counselor guidance");
+    expect(adminMarkup).toContain("Never visible to Couples");
+    expect(participantMarkup).not.toContain("Counselor Material");
+    expect(participantMarkup).not.toContain("Never visible to Couples");
+  });
+
   it("scrolls immediately to the page heading and safely ignores a missing heading", () => {
     const scrollIntoView = vi.fn();
     scrollToSessionMaterialHeading({ scrollIntoView });

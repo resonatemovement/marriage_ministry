@@ -24,6 +24,8 @@ import { assessmentBlocksSessionAdvancement, type CounselorAssessment, type Coun
 import { orderCouplePartners } from "@/features/people/partner-order";
 import { CaseDetailTabs } from "./case-detail-tabs";
 import { HomeworkSessionBrowser } from "./homework-session-browser";
+import { CounselorMaterialPagesView } from "@/features/session-builder/counselor-material-editor";
+import type { CounselorMaterialPage } from "@/features/session-builder/counselor-material-model";
 
 function PartnerPhotos({ card }: { card: CounselingSessionCard }) {
   return <GroupedAvatars people={couplePhotoSlots(card.partners)} label={`${card.coupleName} partner photos`} />;
@@ -35,7 +37,7 @@ function PrepareEnrichCard({ caseId, document }: { caseId: string; document: Pre
 
 type MeetingNotificationRow = MeetingNotificationDelivery;
 
-export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessmentManagement = null, assessmentPartnerOrder = [], canManageAssessmentSchedule = false, canManageAssessmentPreference = false, canReadAssessmentResults = false, isAdmin = false, canReopenHomework = false, canResetCounselingJourney = false, meetingNotifications = [], showCoupleContactLink = true }: { card: CounselingSessionCard; prepareEnrich?: PrepareEnrichDocument | null; assessmentManagement?: { assessments: CounselorAssessment[]; sessions: CounselorAssessmentSession[]; preferences: Record<string, string> } | null; assessmentPartnerOrder?: { id: string; name: string; gender: "male" | "female" | null }[]; canManageAssessmentSchedule?: boolean; canManageAssessmentPreference?: boolean; canReadAssessmentResults?: boolean; isAdmin?: boolean; canReopenHomework?: boolean; canResetCounselingJourney?: boolean; meetingNotifications?: MeetingNotificationRow[]; showCoupleContactLink?: boolean }) {
+export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessmentManagement = null, assessmentPartnerOrder = [], canManageAssessmentSchedule = false, canManageAssessmentPreference = false, canReadAssessmentResults = false, isAdmin = false, canReopenHomework = false, canResetCounselingJourney = false, meetingNotifications = [], showCoupleContactLink = true, counselorMaterialSnapshot }: { card: CounselingSessionCard; prepareEnrich?: PrepareEnrichDocument | null; assessmentManagement?: { assessments: CounselorAssessment[]; sessions: CounselorAssessmentSession[]; preferences: Record<string, string> } | null; assessmentPartnerOrder?: { id: string; name: string; gender: "male" | "female" | null }[]; canManageAssessmentSchedule?: boolean; canManageAssessmentPreference?: boolean; canReadAssessmentResults?: boolean; isAdmin?: boolean; canReopenHomework?: boolean; canResetCounselingJourney?: boolean; meetingNotifications?: MeetingNotificationRow[]; showCoupleContactLink?: boolean; counselorMaterialSnapshot?: { sourceVersionId: string; capturedAt: string; pages: CounselorMaterialPage[] } | null }) {
   const presentation = counselingSessionPresentation(card.state);
   const progressPercent = counselingProgressPercent(presentation.progress, card.state.kind === "completed");
   const caseStatus = counselingStatusLabel(card.status, true, false) ?? card.status;
@@ -114,6 +116,10 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
     : !canManageAssessmentSchedule ? <p className="text-sm text-text-muted">Assessment scheduling settings are not available in this workspace.</p>
       : assessmentManagement.assessments.length === 0 ? <p className="text-sm text-text-muted">No Assessment schedules are available.</p>
         : <CounselorAssessmentSchedulingSettings caseId={card.caseId} assessments={assessmentManagement.assessments} sessions={assessmentManagement.sessions} preferences={assessmentManagement.preferences} canManageSchedule={canManageAssessmentSchedule} canManagePreference={canManageAssessmentPreference} completedSessionIds={card.materialSessions.filter(({ status }) => status === "completed").map(({ sessionId }) => sessionId)} />;
+  const counselorMaterialTab = counselorMaterialSnapshot === undefined ? undefined : <div className="grid gap-4">
+    <Card className="p-5"><h2 className="text-xs font-semibold uppercase tracking-wide text-brand-secondary">Counselor Material</h2><p className="mt-2 text-sm text-text-muted">Private resources captured when this Session was activated. Later publications do not change this case-session snapshot.</p></Card>
+    <CounselorMaterialPagesView pages={counselorMaterialSnapshot?.pages ?? []} />
+  </div>;
 
   return <main className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10">
     <MeetingRealtime caseId={card.caseId} />
@@ -130,7 +136,7 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
             <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Upcoming Meeting</p><p className="mt-1 truncate text-sm font-semibold text-text-primary">{upcomingMeeting ? `${formatCounselingMeetingDateTime(upcomingMeeting.startsAt)} · ${upcomingMeeting.location}` : "Not scheduled"}</p></div>
           </div>
         </Card>
-        <Card className="min-w-0 p-5"><CaseDetailTabs session={sessionTab} homework={<HomeworkSessionBrowser key={activeCaseSessionId ?? "no-active-session"} card={card} canReopenHomework={canReopenHomework} />} meetings={meetingsTab} settings={settingsTab} /></Card>
+        <Card className="min-w-0 p-5"><CaseDetailTabs session={sessionTab} homework={<HomeworkSessionBrowser key={activeCaseSessionId ?? "no-active-session"} card={card} canReopenHomework={canReopenHomework} />} counselorMaterial={counselorMaterialTab} meetings={meetingsTab} settings={settingsTab} /></Card>
       </div>
 
       <aside className="min-w-0 space-y-4">

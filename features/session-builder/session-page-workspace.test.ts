@@ -6,9 +6,11 @@ const { getSession, getSessionMaterialBlocks, getSessions } = vi.hoisted(() => (
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("not found"); } }));
 vi.mock("@/features/session-builder/access", () => ({ requireSessionBuilderAccess: vi.fn(async () => ({ workspace: "author", identity: { roles: ["author"] } })) }));
 vi.mock("@/features/session-builder/queries", () => ({ getSession, getSessionMaterialBlocks, getSessions }));
+vi.mock("@/features/session-builder/counselor-material-actions", () => ({ getCounselorMaterialDraft: vi.fn(), saveCounselorMaterialDraft: vi.fn() }));
 vi.mock("@/components/navigation/workspace-shell", () => ({ WorkspaceShell: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/features/session-builder/session-editor", () => ({ SessionEditor: () => null }));
 vi.mock("@/features/homework/homework-builder", () => ({ HomeworkBuilder: () => null }));
+vi.mock("./counselor-material-actions", () => ({ getCounselorMaterialDraft: vi.fn(), saveCounselorMaterialDraft: vi.fn() }));
 
 import SessionDetailPage from "@/app/session-builder/[sessionId]/page";
 import NewSessionPage from "@/app/session-builder/new/page";

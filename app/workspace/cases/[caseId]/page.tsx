@@ -10,6 +10,8 @@ import { isDevCounselingProject } from "@/features/counseling-sessions/dev-reset
 import { getMeetingNotificationRows } from "@/features/notifications/meeting-notifications";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentCoachCaseScope } from "@/features/counseling-sessions/workspace-queries";
+import { getCaseSessionCounselorMaterialSnapshot } from "@/features/counseling-sessions/counselor-material-query";
+import { shouldLoadCounselorMaterialSnapshot } from "@/features/counseling-sessions/counselor-material-policy";
 
 const counselingWorkspaces = ["campus_lead", "coach", "counselor"] as const;
 
@@ -21,6 +23,11 @@ export default async function CounselingCaseDetailRoute({ params }: { params: Pr
   if (!isAdmin && !counselingWorkspaces.includes(workspace as typeof counselingWorkspaces[number])) redirect("/workspace");
   const card = await getCounselingSessionCard(caseId, workspace);
   if (!card) notFound();
+  const activeCaseSession = card.state.caseSession;
+  const counselorMaterialSnapshot = activeCaseSession
+    && shouldLoadCounselorMaterialSnapshot(identity.roles, workspace, activeCaseSession.status)
+    ? await getCaseSessionCounselorMaterialSnapshot(activeCaseSession.id)
+    : undefined;
   const coachScope = workspace === "coach" ? await getCurrentCoachCaseScope() : null;
   const canManageAssessments = isAdmin || workspace === "counselor";
   const canReadAssessmentResults = isAdmin || counselingWorkspaces.includes(workspace as typeof counselingWorkspaces[number]);
@@ -31,5 +38,5 @@ export default async function CounselingCaseDetailRoute({ params }: { params: Pr
   const meetingNotifications = card.state.meeting ? await getMeetingNotificationRows(caseId, card.state.meeting.id) : [];
   const supabase = await createServerSupabaseClient();
   const { data: canReopenHomework } = await supabase.rpc("get_homework_reopen_eligibility", { target_case_id: caseId });
-  return <WorkspaceShell workspace={workspace} activeHref="/workspace" identity={identity}><CounselingCoupleDetailPage card={card} prepareEnrich={prepareEnrich} assessmentManagement={assessmentManagement} assessmentPartnerOrder={card.partners.map(({ id, name, gender }) => ({ id, name, gender: gender ?? null }))} canManageAssessmentSchedule={canManageAssessments} canManageAssessmentPreference={identity.roles.includes("counselor")} canReadAssessmentResults={canReadAssessmentResults} isAdmin={isAdmin} canReopenHomework={canReopenHomework === true} canResetCounselingJourney={canResetCounselingJourney} meetingNotifications={meetingNotifications} showCoupleContactLink={workspace !== "coach" || coachScope?.coupleContactCaseIds.includes(caseId) === true} /></WorkspaceShell>;
+  return <WorkspaceShell workspace={workspace} activeHref="/workspace" identity={identity}><CounselingCoupleDetailPage card={card} prepareEnrich={prepareEnrich} assessmentManagement={assessmentManagement} assessmentPartnerOrder={card.partners.map(({ id, name, gender }) => ({ id, name, gender: gender ?? null }))} canManageAssessmentSchedule={canManageAssessments} canManageAssessmentPreference={identity.roles.includes("counselor")} canReadAssessmentResults={canReadAssessmentResults} isAdmin={isAdmin} canReopenHomework={canReopenHomework === true} canResetCounselingJourney={canResetCounselingJourney} meetingNotifications={meetingNotifications} showCoupleContactLink={workspace !== "coach" || coachScope?.coupleContactCaseIds.includes(caseId) === true} counselorMaterialSnapshot={counselorMaterialSnapshot} /></WorkspaceShell>;
 }

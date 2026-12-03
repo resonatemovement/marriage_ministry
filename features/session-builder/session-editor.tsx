@@ -24,31 +24,40 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { sessionLifecycleBadgeClass, sessionStatusLabel } from "./model";
 import { SessionBuilderMoveProvider } from "./move-context";
 import { sessionBuilderDirtyMarkerKey, sessionBuilderMoveEventKey, SESSION_BUILDER_DIRTY_MARKER_TTL_MS } from "./dirty-registry";
+import { CounselorMaterialEditor } from "./counselor-material-editor";
+import { counselorMaterialIsDirty, counselorMaterialPublishError, emptyCounselorMaterialState, type CounselorMaterialState } from "./counselor-material-model";
+import { saveCounselorMaterialDraft } from "./counselor-material-actions";
 
-export function SessionEditor({ session, sessions = [], blocks = [], activeWorkspace = "material", homework, canManageRecommendations = false }: {
+export function SessionEditor({ session, sessions = [], blocks = [], activeWorkspace = "material", homework, canManageRecommendations = false, counselorMaterial = emptyCounselorMaterialState, canManageCounselorMaterial = false }: {
   session: SessionSummary | null;
   sessions?: SessionSummary[];
   blocks?: SessionMaterialBlock[];
   activeWorkspace?: SessionWorkspace;
   homework?: ReactNode;
   canManageRecommendations?: boolean;
+  counselorMaterial?: CounselorMaterialState;
+  canManageCounselorMaterial?: boolean;
 }) {
-  return <HomeworkEditorProvider key={session?.id ?? "new-session"}><SessionEditorContent session={session} sessions={sessions} blocks={blocks} activeWorkspace={activeWorkspace} homework={homework} canManageRecommendations={canManageRecommendations} /></HomeworkEditorProvider>;
+  return <HomeworkEditorProvider key={session?.id ?? "new-session"}><SessionEditorContent session={session} sessions={sessions} blocks={blocks} activeWorkspace={activeWorkspace} homework={homework} canManageRecommendations={canManageRecommendations} counselorMaterial={counselorMaterial} canManageCounselorMaterial={canManageCounselorMaterial} /></HomeworkEditorProvider>;
 }
 
-function SessionEditorContent({ session, sessions, blocks, activeWorkspace, homework, canManageRecommendations }: {
+function SessionEditorContent({ session, sessions, blocks, activeWorkspace, homework, canManageRecommendations, counselorMaterial, canManageCounselorMaterial }: {
   session: SessionSummary | null;
   sessions: SessionSummary[];
   blocks: SessionMaterialBlock[];
   activeWorkspace: SessionWorkspace;
   homework?: ReactNode;
   canManageRecommendations: boolean;
+  counselorMaterial: CounselorMaterialState;
+  canManageCounselorMaterial: boolean;
 }) {
   const router = useRouter();
   const homeworkEditor = useHomeworkEditorState();
   const { dirty: homeworkDirty, canCommit: homeworkCanCommit, canPublish: homeworkCanPublish } = homeworkEditor;
   const [editor, setEditor] = useState<SessionEditorState>(() => initialSessionEditorState(session, blocks));
   const [baseline, setBaseline] = useState<SessionEditorState>(() => initialSessionEditorState(session, blocks));
+  const [counselorEditor, setCounselorEditor] = useState<CounselorMaterialState>(counselorMaterial);
+  const [counselorBaseline, setCounselorBaseline] = useState<CounselorMaterialState>(counselorMaterial);
   const [pending, startTransition] = useTransition();
   const pendingRef = useRef(false);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -61,12 +70,15 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
   const tabIdRef = useRef<string | null>(null);
   const [syncedSessionRevision, setSyncedSessionRevision] = useState(() => `${session?.id ?? ""}:${session?.updatedAt ?? ""}`);
   const dirty = editorStateIsDirty(editor, baseline);
-  const pageDirty = sessionEditorPageIsDirty(dirty, homeworkDirty);
+  const counselorDirty = counselorMaterialIsDirty(counselorEditor, counselorBaseline);
+  const pageDirty = sessionEditorPageIsDirty(dirty, homeworkDirty) || counselorDirty;
   const currentSessionRevision = `${session?.id ?? ""}:${session?.updatedAt ?? ""}`;
   if (session && !pageDirty && syncedSessionRevision !== currentSessionRevision) {
     const next = initialSessionEditorState(session, blocks);
     setEditor(next);
     setBaseline(next);
+    setCounselorEditor(counselorMaterial);
+    setCounselorBaseline(counselorMaterial);
     setSyncedSessionRevision(currentSessionRevision);
   }
   const archived = editor.status === "archived";
@@ -180,7 +192,38 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
   }
 
   function save(intent: "save" | "publish" | "publish_changes") {
-    if (pendingRef.current || archived || !homeworkCanCommit || (intent !== "save" && !homeworkCanPublish)) return;
+    if (pendingRef.current || archived) return;
+    if (activeWorkspace === "counselor-material") {
+      const publish = intent !== "save";
+      const validation = publish ? counselorMaterialPublishError(counselorEditor) : null;
+      if (validation) { setPublishActionError(validation); return; }
+      setPublishActionError(null);
+      pendingRef.current = true;
+      const submitted = counselorEditor;
+      startTransition(async () => {
+        try {
+          if (!session?.id) return;
+          const result = await saveCounselorMaterialDraft(session.id, submitted.draftId, submitted.pages, publish);
+          if ("error" in result) {
+            setPublishActionError(result.error);
+            if (result.errorKind === "operation") showErrorToast(result.error);
+            return;
+          }
+          setCounselorEditor(result.state);
+          setCounselorBaseline(result.state);
+          setPublishActionError(null);
+          showSuccessToast(publish ? `Counselor Material version ${result.state.publishedVersionNumber} published.` : "Counselor Material draft saved successfully.");
+        } catch {
+          const message = publish ? "Counselor Material could not be published. Please try again." : "Counselor Material could not be saved. Please try again.";
+          setPublishActionError(message);
+          showErrorToast(message);
+        } finally {
+          pendingRef.current = false;
+        }
+      });
+      return;
+    }
+    if (!homeworkCanCommit || (intent !== "save" && !homeworkCanPublish)) return;
     const validation = intent === "publish" ? publishError : intent === "publish_changes" || (!dirty && !firstSave) ? null : saveError;
     if (validation) { setPublishActionError(validation); return; }
     setPublishActionError(null);
@@ -230,6 +273,7 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
 
   function discardLocalChanges() {
     updateEditor(() => restoreSessionEditorState(baseline));
+    setCounselorEditor(counselorBaseline);
   }
 
   function openPreview(tab: SessionPreviewTab) {
@@ -283,22 +327,30 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
         sourceCanMove: Boolean(session) && !archived && !pageDirty, sourceHasUnsavedChanges: pageDirty,
         refreshAfterMove: () => router.refresh() }}>
       <div className="mb-6 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <SessionWorkspaceNavigation sessionId={editor.sessionId} activeWorkspace={activeWorkspace} className="min-w-0 flex-1" />
+        <SessionWorkspaceNavigation sessionId={editor.sessionId} activeWorkspace={activeWorkspace} canManageCounselorMaterial={canManageCounselorMaterial} className="min-w-0 flex-1" />
         <button type="button" onClick={() => openPreview(sessionPreviewTabForWorkspace(activeWorkspace))} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 self-end rounded-md border border-border bg-white px-3 py-2 text-sm font-semibold text-brand-primary hover:bg-surface-muted focus-visible:bg-sidebar-accent focus-visible:text-brand-primary focus-visible:outline-none sm:self-auto">
           <Eye className="size-4" aria-hidden="true" />Preview
         </button>
       </div>
       {activeWorkspace === "material" || !editor.sessionId
         ? <SessionMaterialEditor blocks={editor.blocks} archived={archived} canManageRecommendations={canManageRecommendations} updateBlocks={updateBlocks} />
-        : homework}
+        : activeWorkspace === "homework" ? homework : <CounselorMaterialEditor state={counselorEditor} onChange={setCounselorEditor} archived={archived || !canManageCounselorMaterial} />}
       </SessionBuilderMoveProvider>
     </SessionPreviewProvider>
-    <SessionPreview open={previewOpen} onOpenChange={setPreviewOpen} tab={previewTab} onTabChange={setPreviewTab} materialBlocks={editor.blocks} homeworkBlocks={homeworkEditor.state.blocks} homeworkPages={homeworkEditor.state.pages} resourceAccess={resourceAccess} />
+    <SessionPreview open={previewOpen} onOpenChange={setPreviewOpen} tab={previewTab} onTabChange={setPreviewTab} materialBlocks={editor.blocks} homeworkBlocks={homeworkEditor.state.blocks} homeworkPages={homeworkEditor.state.pages} counselorMaterialPages={counselorEditor.pages} canPreviewCounselorMaterial={canManageCounselorMaterial} resourceAccess={resourceAccess} />
 
     <div className="mt-8 flex flex-wrap items-center justify-end gap-3 border-t border-border pt-5">
       {pageDirty ? <span role="status" className="mr-auto text-xs font-medium text-text-muted">Unsaved changes</span> : null}
       {firstSave ? <button type="button" onClick={() => router.push("/session-builder")} className="min-h-10 rounded-md px-3 py-2 text-sm font-semibold text-text-muted transition hover:bg-surface-muted hover:text-text-primary">Cancel</button> : <button type="button" onClick={() => { discardLocalChanges(); homeworkEditor.discard(); }} disabled={!pageDirty || pending} className="min-h-10 rounded-md px-3 py-2 text-sm font-semibold text-text-muted transition hover:bg-surface-muted hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50">Discard Changes</button>}
-      {!archived ? <>
+      {!archived && activeWorkspace === "counselor-material" && canManageCounselorMaterial ? <>
+        <button type="button" onClick={() => save("save")} disabled={pending || !counselorDirty} className="min-h-10 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primary/90 disabled:opacity-60">
+          {pending ? "Saving..." : counselorEditor.draftId ? "Save Changes" : "Save Draft"}
+        </button>
+        <button type="button" onClick={() => save("publish_changes")} disabled={pending || Boolean(counselorMaterialPublishError(counselorEditor))} className="min-h-10 rounded-md border border-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary transition hover:bg-surface-muted disabled:opacity-60">
+          {counselorEditor.publishedVersionNumber === null ? "Publish Counselor Material" : "Publish New Version"}
+        </button>
+        {publishActionError ? <p role="status" className="basis-full text-right text-xs text-text-muted">{publishActionError}</p> : null}
+      </> : !archived ? <>
         <button type="button" onClick={() => save("save")} disabled={pending || !homeworkCanCommit || Boolean((dirty || firstSave) && saveError) || (!firstSave && !pageDirty)} className="min-h-10 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primary/90 disabled:opacity-60">
           {pending ? "Saving..." : firstSave ? "Save Draft" : "Save Changes"}
         </button>

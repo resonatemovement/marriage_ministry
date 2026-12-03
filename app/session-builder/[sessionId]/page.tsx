@@ -10,6 +10,9 @@ import { SessionEditor } from "@/features/session-builder/session-editor";
 import { getSession, getSessionMaterialBlocks, getSessions } from "@/features/session-builder/queries";
 import { sessionWorkspaceFromSearch } from "@/features/session-builder/workspace";
 import { hasAdministrativeAccess } from "@/lib/counseling/domain";
+import { getCounselorMaterialDraft } from "@/features/session-builder/counselor-material-actions";
+import { emptyCounselorMaterialState } from "@/features/session-builder/counselor-material-model";
+import { userCanManageCounselorMaterial } from "@/features/counseling-sessions/counselor-material-policy";
 
 export default async function SessionDetailPage({
   params,
@@ -27,7 +30,12 @@ export default async function SessionDetailPage({
   if (!session) notFound();
   const workspaceQuery = Array.isArray(query.workspace) ? query.workspace[0] : query.workspace;
   const activeWorkspace = sessionWorkspaceFromSearch(workspaceQuery);
-  const [blocks, sessions] = await Promise.all([getSessionMaterialBlocks(session.id), getSessions()]);
+  const canManageCounselorMaterial = userCanManageCounselorMaterial(access.identity.roles);
+  if (activeWorkspace === "counselor-material" && !canManageCounselorMaterial) notFound();
+  const [blocks, sessions, counselorMaterial] = await Promise.all([
+    getSessionMaterialBlocks(session.id), getSessions(),
+    activeWorkspace === "counselor-material" ? getCounselorMaterialDraft(session.id) : Promise.resolve(emptyCounselorMaterialState),
+  ]);
 
   const navigableSessions = sessions.filter((item) => item.status !== "archived" || item.id === session.id);
   if (!navigableSessions.some((item) => item.id === session.id)) {
@@ -35,5 +43,5 @@ export default async function SessionDetailPage({
     navigableSessions.sort((left, right) => left.curriculumNumber - right.curriculumNumber);
   }
 
-  return <WorkspaceShell workspace={access.workspace} activeHref="/session-builder" identity={access.identity}><main className="mx-auto max-w-[1500px] p-5 sm:p-8 lg:p-10"><Breadcrumb className="mb-5"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/session-builder">Session Builder</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Session {session.curriculumNumber}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb><SessionEditor session={session} sessions={navigableSessions} blocks={blocks} activeWorkspace={activeWorkspace} canManageRecommendations={hasAdministrativeAccess(access.identity.roles)} homework={activeWorkspace === "homework" ? <Suspense key={`homework-${session.id}`} fallback={<HomeworkBuilderLoading />}><HomeworkBuilder sessionId={session.id} sessionStatus={session.status as "draft" | "published"} /></Suspense> : undefined} /></main></WorkspaceShell>;
+  return <WorkspaceShell workspace={access.workspace} activeHref="/session-builder" identity={access.identity}><main className="mx-auto max-w-[1500px] p-5 sm:p-8 lg:p-10"><Breadcrumb className="mb-5"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/session-builder">Session Builder</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Session {session.curriculumNumber}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb><SessionEditor session={session} sessions={navigableSessions} blocks={blocks} activeWorkspace={activeWorkspace} canManageRecommendations={hasAdministrativeAccess(access.identity.roles)} canManageCounselorMaterial={canManageCounselorMaterial} counselorMaterial={counselorMaterial} homework={activeWorkspace === "homework" ? <Suspense key={`homework-${session.id}`} fallback={<HomeworkBuilderLoading />}><HomeworkBuilder sessionId={session.id} sessionStatus={session.status as "draft" | "published"} /></Suspense> : undefined} /></main></WorkspaceShell>;
 }

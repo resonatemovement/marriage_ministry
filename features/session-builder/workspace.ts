@@ -1,16 +1,20 @@
-export type SessionWorkspace = "material" | "homework";
+export type SessionWorkspace = "material" | "homework" | "counselor-material";
 
 export function sessionPreviewTabForWorkspace(workspace: SessionWorkspace) {
-  return workspace === "homework" ? "homework" : "material";
+  if (workspace === "homework") return "homework";
+  if (workspace === "counselor-material") return "counselor-material";
+  return "material";
 }
 
 export function sessionWorkspaceFromSearch(value: string | undefined): SessionWorkspace {
-  return value === "homework" ? "homework" : "material";
+  if (value === "homework") return "homework";
+  if (value === "counselor-material") return "counselor-material";
+  return "material";
 }
 
 export function sessionWorkspaceHref(sessionId: string, workspace: SessionWorkspace) {
   const base = `/session-builder/${sessionId}`;
-  return workspace === "homework" ? `${base}?workspace=homework` : base;
+  return workspace === "material" ? base : `${base}?workspace=${workspace}`;
 }
 
 export function sessionNavigationRequest(sessionId: string, currentSessionId: string, workspace: SessionWorkspace, hasUnsavedChanges: boolean) {

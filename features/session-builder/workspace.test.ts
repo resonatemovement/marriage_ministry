@@ -28,4 +28,16 @@ describe("Session Builder workspaces", () => {
     expect(markup).toContain("Session Material");
     expect(markup).toContain("Homework");
   });
+
+  it("shows Counselor Material only for an Admin-capable authoring route", () => {
+    const permitted = renderToStaticMarkup(createElement(SessionWorkspaceNavigation, {
+      sessionId: "session-1", activeWorkspace: "counselor-material", canManageCounselorMaterial: true,
+    }));
+    const defaultRoute = renderToStaticMarkup(createElement(SessionWorkspaceNavigation, {
+      sessionId: "session-1", activeWorkspace: "material", canManageCounselorMaterial: false,
+    }));
+    expect(permitted).toContain("Counselor Material");
+    expect(permitted).toContain('aria-current="page"');
+    expect(defaultRoute).not.toContain("Counselor Material");
+  });
 });

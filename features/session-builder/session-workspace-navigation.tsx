@@ -6,10 +6,11 @@ import { useState, useTransition } from "react";
 import { SegmentedNavigation, segmentedNavigationItemClassName } from "@/components/ui/segmented-navigation";
 import { sessionWorkspaceHref, type SessionWorkspace } from "./workspace";
 
-export function SessionWorkspaceNavigation({ sessionId, activeWorkspace, className }: {
+export function SessionWorkspaceNavigation({ sessionId, activeWorkspace, className, canManageCounselorMaterial = false }: {
   sessionId: string | null;
   activeWorkspace: SessionWorkspace;
   className?: string;
+  canManageCounselorMaterial?: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -28,6 +29,9 @@ export function SessionWorkspaceNavigation({ sessionId, activeWorkspace, classNa
     <button type="button" disabled={!sessionId || (isPending && pendingWorkspace !== "homework")} aria-current={activeWorkspace === "homework" ? "page" : undefined} onClick={() => selectWorkspace("homework")} className={`${segmentedNavigationItemClassName(activeWorkspace === "homework")} disabled:cursor-not-allowed disabled:opacity-50`}>
       Homework
     </button>
-    {isPending ? <span className="sr-only" role="status">Loading {pendingWorkspace === "homework" ? "Homework" : "Session Material"}</span> : null}
+    {canManageCounselorMaterial ? <button type="button" disabled={!sessionId || isPending} aria-current={activeWorkspace === "counselor-material" ? "page" : undefined} onClick={() => selectWorkspace("counselor-material")} className={`${segmentedNavigationItemClassName(activeWorkspace === "counselor-material")} disabled:cursor-not-allowed disabled:opacity-50`}>
+      Counselor Material
+    </button> : null}
+    {isPending ? <span className="sr-only" role="status">Loading {pendingWorkspace === "homework" ? "Homework" : pendingWorkspace === "counselor-material" ? "Counselor Material" : "Session Material"}</span> : null}
   </SegmentedNavigation>;
 }

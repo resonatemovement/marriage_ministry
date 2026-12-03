@@ -22,6 +22,26 @@ describe("CaseDetailTabs", () => {
     expect(markup).not.toContain("Homework history panel");
   });
 
+  it("adds Counselor Material only when an authorized snapshot panel is supplied", () => {
+    const withPrivateSnapshot = renderToStaticMarkup(createElement(CaseDetailTabs, {
+      defaultTab: "counselor-material",
+      session: createElement("p", null, "Current Session"),
+      homework: createElement("p", null, "Homework"),
+      counselorMaterial: createElement("p", null, "Pinned private snapshot"),
+      meetings: createElement("p", null, "Meetings"),
+      settings: createElement("p", null, "Settings"),
+    }));
+    const withoutPrivateSnapshot = renderToStaticMarkup(createElement(CaseDetailTabs, {
+      session: createElement("p", null, "Current Session"), homework: createElement("p", null, "Homework"),
+      meetings: createElement("p", null, "Meetings"), settings: createElement("p", null, "Settings"),
+    }));
+
+    expect(withPrivateSnapshot.indexOf(">Homework</button>")).toBeLessThan(withPrivateSnapshot.indexOf(">Counselor Material</button>"));
+    expect(withPrivateSnapshot.indexOf(">Counselor Material</button>")).toBeLessThan(withPrivateSnapshot.indexOf("Meetings &amp; Reminders"));
+    expect(withPrivateSnapshot).toContain("Pinned private snapshot");
+    expect(withoutPrivateSnapshot).not.toContain("Counselor Material");
+  });
+
   it.each([
     ["homework", "Homework history panel"],
     ["meetings", "Meetings panel"],
