@@ -1,6 +1,6 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 3, 2026
-Current working branch: `feature/counselor-material`; counselor viewer modal layout correction is in progress on top of synchronized origin. Counselor Material implementation and DEV migration remain complete; authenticated browser review of this correction remains outstanding. Unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
+Current working branch: `feature/counselor-material`; counselor viewer modal layout correction is committed and pushed as `a9b7574`. Counselor Material implementation and DEV migration remain complete; authenticated browser review of this correction remains outstanding. Unrelated uncommitted `AGENTS.md` and `.env.example` edits and all eight stashes remain preserved.
 Repository: resonatemovement/marriage_ministry
 
 ## Counselor Material Viewer Modal Layout Correction (December 3, 2026)
@@ -10,7 +10,7 @@ Repository: resonatemovement/marriage_ministry
 - **Internal layout:** Header and page navigation remain fixed-size regions; PDF actions have a dedicated persistent footer. At intermediate widths, navigation and actions can occupy separate rows; desktop uses a wider 90vw layout. Mobile retains a safe-area-aware full-screen viewer with wrapping PDF actions.
 - **Preserved behavior:** Page selection and scroll reset, immutable snapshots, Rich Text/Text Color rendering, secure PDF endpoints, authorization, and PDF generation are unchanged. No database changes or counseling-record modifications.
 - **Validation:** Focused viewer tests pass **3/3**. Full suite passes **1,729 tests across 291 files; 4 skipped**. ESLint, standalone typecheck, production build, and `git diff --check` pass. Authenticated browser viewport review remains required; automated tests do not establish actual visual centering at desktop/tablet/mobile sizes.
-- **Git:** Implementation and documentation are ready to commit on `feature/counselor-material`; branch was synchronized with origin before changes. Preserve unrelated dirty `AGENTS.md` and `.env.example` and all eight stashes. No merge or deployment.
+- **Git:** Implementation and documentation are committed and pushed on `feature/counselor-material` as `a9b7574`; local and origin HEADs match. Unrelated dirty `AGENTS.md` and `.env.example` and all eight stashes are preserved. No merge or deployment.
 
 ## Counselor Material Viewer Redesign (December 3, 2026)
 
