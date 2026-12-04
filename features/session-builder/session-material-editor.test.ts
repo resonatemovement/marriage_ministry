@@ -62,6 +62,7 @@ describe("Session Material Builder rows", () => {
     const archived = renderToStaticMarkup(createElement(SessionMaterialEditor, { blocks: [], archived: true, canManageRecommendations: true, updateBlocks: vi.fn() }));
     expect(editable.indexOf("Add Page")).toBeLessThan(editable.indexOf("Import PDF"));
     expect(editable).toContain('accept="application/pdf,.pdf"');
+    expect(materialEditorSource).toContain("sessionMaterialPagesFromPdfImport(importedPages)");
     expect(archived).not.toContain("Import PDF");
   });
 

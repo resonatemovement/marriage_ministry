@@ -9,6 +9,7 @@ import { pdfImportCauseCode } from "./errors";
 import { combineImportedPages, isValidImportedSplit, normalizedPdfText, splitImportedPage, validImportedSplitPoints } from "./model";
 import { createPdfImportReviewHistory, pdfImportReviewReducer, type PdfImportReviewState } from "./review-history";
 import type { ImportedPdfPage } from "./types";
+import { sessionMaterialPagesFromPdfImport } from "../editor-model";
 
 async function createTextPdf() {
   const document = new PDFDocument({ margin: 56 });
@@ -650,6 +651,23 @@ describe("PDF import review undo and redo", () => {
     expect(state.future).toHaveLength(1);
     state = pdfImportReviewReducer(state, { type: "redo" });
     expect(state.present).toEqual(makeState(split, split[1].id));
+  });
+
+  it("defaults every final reviewed page to included after split, combine, reorder, undo, and redo", () => {
+    const initial = makeState([pageA, pageB]);
+    const split = splitImportedPage(pageA, 1)!;
+    let state = createPdfImportReviewHistory(initial);
+    state = pdfImportReviewReducer(state, { type: "change", next: makeState([...split, pageB], split[1]!.id) });
+    state = pdfImportReviewReducer(state, { type: "undo" });
+    state = pdfImportReviewReducer(state, { type: "redo" });
+    expect(sessionMaterialPagesFromPdfImport(state.present.pages).map((page) => page.isRecommended)).toEqual([true, true, true]);
+
+    const combined = combineImportedPages(split[0]!, split[1]!);
+    state = pdfImportReviewReducer(state, { type: "change", next: makeState([pageB, combined], combined.id) });
+    state = pdfImportReviewReducer(state, { type: "undo" });
+    expect(sessionMaterialPagesFromPdfImport(state.present.pages).map((page) => page.isRecommended)).toEqual([true, true, true]);
+    state = pdfImportReviewReducer(state, { type: "redo" });
+    expect(sessionMaterialPagesFromPdfImport(state.present.pages).map((page) => page.isRecommended)).toEqual([true, true]);
   });
 
   it("supports consecutive reorder and combine operations with multiple undo and redo steps", () => {

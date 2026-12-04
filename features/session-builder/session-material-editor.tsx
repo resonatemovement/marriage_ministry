@@ -17,7 +17,7 @@ import { RichTextSummary } from "@/components/shared/rich-text-summary";
 import { VideoLinkFields } from "@/components/shared/video-link-fields";
 import { richTextBlockIsComplete, videoLinkIsComplete } from "@/components/shared/authoring-completion";
 
-import { duplicateStagedBlock, libraryResourceBlockIsComplete, newLibraryResourceBlock, newStagedBlock, removeStagedBlock, selectLibraryResource, type StagedMaterialBlock } from "./editor-model";
+import { duplicateStagedBlock, libraryResourceBlockIsComplete, newLibraryResourceBlock, newStagedBlock, removeStagedBlock, selectLibraryResource, sessionMaterialPagesFromPdfImport, type StagedMaterialBlock } from "./editor-model";
 import { isValidMaterialUrl, materialPreview } from "./model";
 import { RichTextBlockAuthoring } from "./rich-text-block-authoring";
 import type { MaterialBlockType } from "./types";
@@ -129,9 +129,7 @@ export function SessionMaterialEditor({ blocks, archived, canManageRecommendatio
         }}
         onAddPage={!archived && !editing ? () => add("rich_text") : undefined}
         footerAction={!archived && !editing ? <SessionMaterialPdfImport onImport={(importedPages: ImportedPdfPage[]) => {
-          updateBlocks((current) => [...current, ...importedPages.map((page) => ({
-            ...newStagedBlock("rich_text"), title: page.title.trim(), richTextContent: page.content,
-          }))]);
+          updateBlocks((current) => [...current, ...sessionMaterialPagesFromPdfImport(importedPages)]);
         }} /> : undefined}
       />
       <section aria-labelledby="session-page-editor-heading" className="min-w-0 rounded-lg border border-border bg-surface-muted/30 p-4 sm:p-5">

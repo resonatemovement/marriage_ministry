@@ -68,7 +68,7 @@ describe("atomic Session and Homework RPC adapter", () => {
   });
 
   it("persists Include by Default flags in the saved Session Material payload", async () => {
-    const recommendedPage = { ...newStagedBlock("rich_text"), persistedId: "default-page", title: "Default Page", richTextContent: { type: "doc", content: [{ type: "paragraph" }] }, isRecommended: true };
+    const recommendedPage = { ...newStagedBlock("rich_text"), persistedId: "default-page", title: "Default Page", richTextContent: { type: "doc", content: [{ type: "paragraph" }] } };
     const optionalPage = { ...newStagedBlock("rich_text"), persistedId: "optional-page", title: "Optional Page", richTextContent: { type: "doc", content: [{ type: "paragraph" }] }, isRecommended: false };
     rpc.mockResolvedValue({ data: { session: { session_id: "session-id", status: "published", title: "Session", is_final: false, blocks: [] }, homework: { version_id: null, status: null, version_number: null, blocks: [] } }, error: null });
 

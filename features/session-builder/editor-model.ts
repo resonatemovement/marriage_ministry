@@ -4,6 +4,7 @@ import { canPublishSession, isValidMaterialUrl, normalizeSessionTitle, reordered
 import type { MaterialBlockType, SessionMaterialBlock, SessionSummary } from "./types";
 import type { ResourceCategory } from "@/features/resource-library/policy";
 import type { ResourceLibraryItem } from "@/features/resource-library/presentation";
+import type { ImportedPdfPage } from "./pdf-import/types";
 
 export type StagedMaterialBlock = {
   key: string;
@@ -71,12 +72,20 @@ export function newStagedBlock(blockType: MaterialBlockType): StagedMaterialBloc
     richTextContent: blockType === "rich_text" ? structuredClone(emptyRichText) : null,
     url: "",
     description: "",
-    isRecommended: false,
+    isRecommended: blockType === "rich_text",
     resourceId: null,
     resourceVersionId: null,
     resourceCategory: null,
     resource: null,
   };
+}
+
+export function sessionMaterialPagesFromPdfImport(pages: ImportedPdfPage[]): StagedMaterialBlock[] {
+  return pages.map((page) => ({
+    ...newStagedBlock("rich_text"),
+    title: page.title.trim(),
+    richTextContent: page.content,
+  }));
 }
 
 export function newLibraryResourceBlock(category: ResourceCategory): StagedMaterialBlock {
@@ -103,7 +112,7 @@ export function duplicateStagedBlock(blocks: StagedMaterialBlock[], key: string)
   if (index < 0) return blocks;
   const source = blocks[index];
   const copy = { ...source, key: `local:${crypto.randomUUID()}`, persistedId: null,
-    isRecommended: false,
+    isRecommended: source.blockType === "rich_text",
     richTextContent: source.richTextContent ? structuredClone(source.richTextContent) : null };
   return [...blocks.slice(0, index + 1), copy, ...blocks.slice(index + 1)];
 }

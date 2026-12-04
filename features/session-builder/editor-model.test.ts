@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { duplicateStagedBlock, editorStateIsDirty, initialSessionEditorState, libraryResourceBlockIsComplete, materialForRpc, moveStagedBlock, moveStagedBlockWithinType, newLibraryResourceBlock, newStagedBlock, removeStagedBlock, restoreSessionEditorState, selectLibraryResource, sessionEditorPageIsDirty, sessionEditorServerRevision, sessionPublishError, sessionSaveError, sessionStateFromRpc, type StagedMaterialBlock } from "./editor-model";
+import { duplicateStagedBlock, editorStateIsDirty, initialSessionEditorState, libraryResourceBlockIsComplete, materialForRpc, moveStagedBlock, moveStagedBlockWithinType, newLibraryResourceBlock, newStagedBlock, removeStagedBlock, restoreSessionEditorState, selectLibraryResource, sessionEditorPageIsDirty, sessionEditorServerRevision, sessionMaterialPagesFromPdfImport, sessionPublishError, sessionSaveError, sessionStateFromRpc, type StagedMaterialBlock } from "./editor-model";
 import type { ResourceLibraryItem } from "@/features/resource-library/presentation";
 
 const richText = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Lesson" }] }] };
@@ -124,7 +124,7 @@ describe("unified Session editor model", () => {
     expect(duplicate[1].persistedId).toBeNull();
     expect(duplicate[1].key).not.toBe(saved.key);
     expect(duplicate[1].richTextContent).toEqual(saved.richTextContent);
-    expect(duplicate[1].isRecommended).toBe(false);
+    expect(duplicate[1].isRecommended).toBe(true);
     expect(editorStateIsDirty({ ...baseline, blocks: duplicate }, baseline)).toBe(true);
     expect(moveStagedBlock(baseline.blocks, video.key, saved.key).map((block) => block.key)).toEqual([video.key, saved.key]);
     expect(editorStateIsDirty({ ...baseline, blocks: moveStagedBlock(baseline.blocks, video.key, saved.key) }, baseline)).toBe(true);
@@ -154,12 +154,28 @@ describe("unified Session editor model", () => {
     expect(page.blockType).toBe("rich_text");
     expect(page.key).toMatch(/^local:/);
     expect(page.persistedId).toBeNull();
-    expect(page.isRecommended).toBe(false);
+    expect(page.isRecommended).toBe(true);
     expect(page.richTextContent).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
     expect(resource.blockType).toBe("video_link");
     expect(resource.key).toMatch(/^local:/);
     expect(resource.persistedId).toBeNull();
     expect(resource.isRecommended).toBe(false);
+  });
+
+  it("defaults every imported Session Material page to included and preserves explicit opt-out through save and reopen", () => {
+    const imported = sessionMaterialPagesFromPdfImport([
+      { id: "import-one", title: " First page ", sourcePages: [1], content: richText, warnings: [], needsReview: false },
+      { id: "import-two", title: "Second page", sourcePages: [2], content: richText, warnings: [], needsReview: false },
+    ]);
+    expect(imported.map((block) => [block.title, block.isRecommended])).toEqual([["First page", true], ["Second page", true]]);
+
+    const unchecked = { ...imported[1]!, isRecommended: false };
+    const serialized = materialForRpc([unchecked]);
+    expect(serialized).toMatchObject([{ block_type: "rich_text", is_recommended: false }]);
+    const reopened = sessionStateFromRpc({ session_id: "session-id", status: "draft", title: "Session", is_final: false, blocks: [
+      { id: "persisted-page", client_id: unchecked.key, block_type: "rich_text", position: 0, title: unchecked.title, rich_text_content: richText, url: null, description: null, is_recommended: false },
+    ] }, [unchecked]);
+    expect(reopened?.blocks[0]?.isRecommended).toBe(false);
   });
 
   it("restores the complete persisted baseline for local discard", () => {
