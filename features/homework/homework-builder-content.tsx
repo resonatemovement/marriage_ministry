@@ -8,7 +8,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from "@dnd-kit/utilities";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { DestructiveConfirmationDialog } from "@/components/shared/destructive-confirmation-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AuthoringSectionHeader } from "@/components/shared/authoring-section-header";
 import { PageNavigation } from "@/components/shared/page-navigation";
@@ -19,7 +19,6 @@ import { RichTextBlockAuthoring } from "@/features/session-builder/rich-text-blo
 import { RichTextEditor } from "@/features/session-builder/rich-text-editor";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { isDeleteConfirmation } from "@/components/shared/destructive-confirmation";
 import type { Json } from "@/types/database.generated";
 import { HOMEWORK_AUTHORING_BLOCK_TYPES, homeworkBlockIsComplete, homeworkMoveTarget, sideBySideHeadingsAreValid } from "./homework-editor-model";
 import type { SideBySideResponseConfig } from "./side-by-side-response";
@@ -48,7 +47,6 @@ export function HomeworkBuilderContent({ result }: { result: HomeworkDraftLoadRe
   const [urlMessage, setUrlMessage] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [deletePageTarget, setDeletePageTarget] = useState<string | null>(null);
-  const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [movePageDialogOpen, setMovePageDialogOpen] = useState(false);
   const [movePageDialogKey, setMovePageDialogKey] = useState(0);
   const [pendingPageFocus, setPendingPageFocus] = useState<{ blockKey: string; pageId: string } | null>(null);
@@ -153,20 +151,18 @@ export function HomeworkBuilderContent({ result }: { result: HomeworkDraftLoadRe
   }
 
   function requestDelete(blockKey: string) {
-    setDeleteConfirmation("");
     setDeleteTarget(blockKey);
   }
 
   function closeDeleteDialog(open: boolean) {
     if (!open) {
       setDeleteTarget(null);
-      setDeleteConfirmation("");
     }
   }
 
-  function confirmDelete() {
-    if (!deleteTarget || !isDeleteConfirmation(deleteConfirmation)) return;
-    homeworkEditor.deleteBlock(deleteTarget, deleteConfirmation);
+  function confirmDelete(confirmation: string) {
+    if (!deleteTarget || confirmation !== "DELETE") return;
+    homeworkEditor.deleteBlock(deleteTarget, confirmation);
     closeDeleteDialog(false);
   }
 
@@ -193,7 +189,7 @@ export function HomeworkBuilderContent({ result }: { result: HomeworkDraftLoadRe
               <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label="Homework page actions" className="grid size-10 place-items-center rounded-md text-text-muted hover:bg-surface-muted"><MoreHorizontal className="size-4" aria-hidden="true" /></button></DropdownMenuTrigger><DropdownMenuContent align="end">
                 {moveContext.sourceSession ? <MoveToSessionMenuItem onOpen={() => { setMovePageDialogKey((key) => key + 1); setMovePageDialogOpen(true); }} /> : null}
               </DropdownMenuContent></DropdownMenu>
-              <button type="button" onClick={() => { setDeleteConfirmation(""); setDeletePageTarget(selectedPage.id); }} className="inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-semibold text-danger-strong hover:bg-danger-strong/5"><Trash2 className="size-4" aria-hidden="true" />Delete Page</button>
+              <button type="button" onClick={() => setDeletePageTarget(selectedPage.id)} className="inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-semibold text-danger-strong hover:bg-danger-strong/5"><Trash2 className="size-4" aria-hidden="true" />Delete Page</button>
             </div>
           </div>
           <div className="mt-4 flex justify-end">
@@ -271,24 +267,8 @@ export function HomeworkBuilderContent({ result }: { result: HomeworkDraftLoadRe
       sourceHasUnsavedChanges={moveContext.sourceHasUnsavedChanges || homeworkEditor.dirty}
       sourceBlockedMessage="This Homework page is not available to move until the current version is saved."
       onMoved={moveContext.refreshAfterMove} /> : null}
-    <AlertDialog open={deleteTarget !== null} onOpenChange={closeDeleteDialog}>
-      <AlertDialogContent>
-        <AlertDialogHeader><AlertDialogTitle>Delete this Homework block?</AlertDialogTitle><AlertDialogDescription>This removal is staged until you save the authoring changes.</AlertDialogDescription></AlertDialogHeader>
-        <label htmlFor="homework-delete-confirmation" className="mt-4 grid gap-2 text-sm font-medium">Type <span className="font-mono font-bold text-danger-strong">DELETE</span> to confirm
-          <input id="homework-delete-confirmation" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} autoComplete="off" className="min-h-10 rounded-md border border-border bg-white px-3 font-mono text-sm" />
-        </label>
-        <AlertDialogFooter><AlertDialogCancel onClick={() => closeDeleteDialog(false)}>Cancel</AlertDialogCancel><AlertDialogAction disabled={!isDeleteConfirmation(deleteConfirmation)} onClick={(event) => { event.preventDefault(); confirmDelete(); }}>Delete block</AlertDialogAction></AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-    <AlertDialog open={deletePageTarget !== null} onOpenChange={(open) => { if (!open) { setDeletePageTarget(null); setDeleteConfirmation(""); } }}>
-      <AlertDialogContent>
-        <AlertDialogHeader><AlertDialogTitle>Delete this Homework page permanently?</AlertDialogTitle><AlertDialogDescription>The page and all of its content will be permanently removed from this draft. Published or assigned Homework and saved Couple responses are protected.</AlertDialogDescription></AlertDialogHeader>
-        <label htmlFor="homework-page-delete-confirmation" className="mt-4 grid gap-2 text-sm font-medium">Type <span className="font-mono font-bold text-danger-strong">DELETE</span> to confirm
-          <input id="homework-page-delete-confirmation" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} autoComplete="off" className="min-h-10 rounded-md border border-border bg-white px-3 font-mono text-sm" />
-        </label>
-        <AlertDialogFooter><AlertDialogCancel onClick={() => { setDeletePageTarget(null); setDeleteConfirmation(""); }}>Cancel</AlertDialogCancel><AlertDialogAction disabled={!isDeleteConfirmation(deleteConfirmation)} onClick={(event) => { event.preventDefault(); if (deletePageTarget) homeworkEditor.deletePage(deletePageTarget, deleteConfirmation); setDeletePageTarget(null); setDeleteConfirmation(""); }}>Delete Permanently</AlertDialogAction></AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <DestructiveConfirmationDialog open={deleteTarget !== null} onOpenChange={closeDeleteDialog} title="Delete Homework block" description="This removal is staged until you save the Homework authoring changes." resourceLabel="CONTENT TO DELETE" resourceName={deleteTarget ? blocks.find((block) => block.key === deleteTarget)?.title || "Homework content block" : "Homework content block"} confirmLabel="Delete" onConfirm={confirmDelete} />
+    <DestructiveConfirmationDialog open={deletePageTarget !== null} onOpenChange={(open) => { if (!open) setDeletePageTarget(null); }} title="Delete Homework Page" description="Delete this page and all of its content from the current Homework draft." resourceLabel="PAGE TO DELETE" resourceName={pages.find((page) => page.id === deletePageTarget)?.title.trim() || "Untitled Page"} warning="Published or assigned Homework and saved Couple responses remain protected." confirmLabel="Delete Page" onConfirm={(confirmation) => { if (deletePageTarget) homeworkEditor.deletePage(deletePageTarget, confirmation); setDeletePageTarget(null); }} />
   </section>;
 }
 

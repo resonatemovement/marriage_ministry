@@ -32,4 +32,14 @@ describe("Resource Library mutation feedback", () => {
     expect(detail).not.toContain("actionError");
     expect(detail).not.toContain("editError");
   });
+
+  it("uses the shared exact-DELETE dialog for permanent deletion while preserving Archive and Restore confirmation", () => {
+    expect(detail).toContain('<DestructiveConfirmationDialog open={pendingAction === "delete"}');
+    expect(detail).toContain('resourceLabel="RESOURCE TO DELETE"');
+    expect(detail).toContain('confirmLabel="Delete permanently"');
+    expect(detail).toContain("onConfirm={confirmAction}");
+    expect(detail).toContain('<AlertDialog open={pendingAction === "archive" || pendingAction === "restore"}');
+    expect(detail).toContain('setResourceArchived(item.id, action === "archive")');
+    expect(detail).toContain("removeResource(item.id, confirmation)");
+  });
 });

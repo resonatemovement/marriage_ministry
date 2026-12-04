@@ -30,9 +30,10 @@ describe("Counselor Material page editor and viewer", () => {
     expect(markup).toContain("data-editor-content=");
     expect(markup).toContain("Import PDF");
     expect(markup).toContain("Delete Page");
-    expect(editorSource).toContain("Delete Counselor Material page?");
-    expect(editorSource).toContain("Published Counselor Material and existing case-session snapshots will remain unchanged.");
-    expect(editorSource).toContain('deleteText !== "DELETE"');
+    expect(editorSource).toContain('title="Delete Counselor Material Page"');
+    expect(editorSource).toContain('resourceLabel="PAGE TO DELETE"');
+    expect(editorSource).toContain("Previously published Counselor Material and activated case-session snapshots remain unchanged.");
+    expect(editorSource).toContain('confirmation !== "DELETE"');
     expect(markup).not.toContain("Second private resource");
   });
 

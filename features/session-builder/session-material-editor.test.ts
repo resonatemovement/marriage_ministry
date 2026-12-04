@@ -108,7 +108,7 @@ describe("Session Material Builder rows", () => {
   it("mounts the PAGE delete dialog outside the ellipsis menu and collapses expanded preview before opening", () => {
     const menuStart = materialEditorSource.indexOf("<DropdownMenuContent align=\"end\">");
     const menuEnd = materialEditorSource.indexOf("</DropdownMenuContent>", menuStart);
-    const deleteDialog = materialEditorSource.indexOf("<Dialog.Root modal open={deleteDialogOpen}");
+    const deleteDialog = materialEditorSource.indexOf("<DestructiveConfirmationDialog open={deleteDialogOpen}");
     const beginDelete = materialEditorSource.slice(materialEditorSource.indexOf("function beginDelete()"), materialEditorSource.indexOf("function closeDeleteDialog"));
 
     expect(menuStart).toBeGreaterThanOrEqual(0);
@@ -121,34 +121,27 @@ describe("Session Material Builder rows", () => {
   });
 
   it("requires exact uppercase DELETE and invokes the existing PAGE removal handler once", () => {
-    const confirmationHandler = materialEditorSource.slice(materialEditorSource.indexOf("function confirmPageDelete()"), materialEditorSource.indexOf("const includeControl"));
-    const dialogStart = materialEditorSource.indexOf("<Dialog.Root modal open={deleteDialogOpen}");
-    const deleteDialog = materialEditorSource.slice(dialogStart, materialEditorSource.indexOf("</Dialog.Root>", dialogStart));
+    const confirmationHandler = materialEditorSource.slice(materialEditorSource.indexOf("function confirmPageDelete(confirmation: string)"), materialEditorSource.indexOf("const includeControl"));
+    const deleteDialog = materialEditorSource.slice(materialEditorSource.indexOf("<DestructiveConfirmationDialog open={deleteDialogOpen}"));
 
-    expect(confirmationHandler).toContain('deleteConfirmation !== "DELETE"');
+    expect(confirmationHandler).toContain('confirmation !== "DELETE"');
     expect(confirmationHandler).toContain("deleteStarted.current");
     expect(confirmationHandler.match(/\bremove\(\)/g)).toHaveLength(1);
     expect(deleteDialog).toContain("Delete Session Material Page");
-    expect(deleteDialog).toContain("<Dialog.Root modal open={deleteDialogOpen}");
-    expect(deleteDialog).toContain("{block.title.trim() || \"Untitled Page\"}");
-    expect(deleteDialog).toContain("Type DELETE to confirm");
-    expect(deleteDialog).toContain('disabled={deleteConfirmation !== "DELETE" || deletePending}');
-    expect(deleteDialog).toContain("Previously published Session Materials and Couple snapshots remain unchanged.");
+    expect(deleteDialog).toContain('resourceLabel="PAGE TO DELETE"');
+    expect(deleteDialog).toContain('resourceName={block.title.trim() || "Untitled Page"}');
+    expect(deleteDialog).toContain('confirmLabel="Delete Page"');
+    expect(deleteDialog).toContain("pending={deletePending}");
+    expect(deleteDialog).toContain("Previously published Session Material and Couple snapshots remain unchanged.");
   });
 
   it("keeps cancel/close non-destructive and the dialog body scrollable above a stable responsive footer", () => {
     const closeHandler = materialEditorSource.slice(materialEditorSource.indexOf("function closeDeleteDialog"), materialEditorSource.indexOf("function confirmPageDelete"));
-    const dialogStart = materialEditorSource.indexOf("<Dialog.Root modal open={deleteDialogOpen}");
-    const deleteDialog = materialEditorSource.slice(dialogStart, materialEditorSource.indexOf("</Dialog.Root>", dialogStart));
+    const dialogStart = materialEditorSource.indexOf("<DestructiveConfirmationDialog open={deleteDialogOpen}");
+    const deleteDialog = materialEditorSource.slice(dialogStart);
 
     expect(closeHandler).not.toContain("remove()");
-    expect(deleteDialog).toContain('aria-label="Close delete Session Material Page dialog"');
-    expect(deleteDialog).toContain("max-h-[90dvh]");
-    expect(deleteDialog).toContain("min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain");
-    expect(deleteDialog).toContain("flex shrink-0 flex-col-reverse justify-end gap-2 border-t border-border");
-    expect(deleteDialog).toContain("sm:w-[min(450px,calc(100vw-2rem))]");
-    expect(deleteDialog).toContain("text-base font-normal text-text-primary focus-visible:bg-sidebar-accent sm:text-sm");
-    expect(deleteDialog).toContain("Cancel</Dialog.Close>");
-    expect(deleteDialog).toContain(">Delete Page</button>");
+    expect(deleteDialog).toContain("DestructiveConfirmationDialog");
+    expect(deleteDialog).toContain("onOpenChange={closeDeleteDialog}");
   });
 });

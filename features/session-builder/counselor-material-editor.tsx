@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { DestructiveConfirmationDialog } from "@/components/shared/destructive-confirmation-dialog";
 import { PageNavigation } from "@/components/shared/page-navigation";
 import { RichTextEditor, RichTextReadOnly } from "./rich-text-editor";
 import { SessionMaterialPdfImport } from "./pdf-import/import-dialog";
@@ -12,7 +12,6 @@ import { reorderCounselorMaterialPage, type CounselorMaterialPage, type Counselo
 export function CounselorMaterialEditor({ state, onChange, archived }: { state: CounselorMaterialState; onChange: (state: CounselorMaterialState) => void; archived: boolean }) {
   const [selectedPageId, setSelectedPageId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteText, setDeleteText] = useState("");
   const selected = state.pages.find((page) => page.id === selectedPageId) ?? state.pages[0] ?? null;
 
   function changePage(pageId: string, update: (page: CounselorMaterialPage) => CounselorMaterialPage) {
@@ -30,14 +29,13 @@ export function CounselorMaterialEditor({ state, onChange, archived }: { state: 
     setSelectedPageId(next[0]?.id ?? null);
   }
 
-  function deleteSelectedPage() {
-    if (!selected || deleteText !== "DELETE") return;
+  function deleteSelectedPage(confirmation: string) {
+    if (!selected || confirmation !== "DELETE") return;
     const index = state.pages.findIndex((page) => page.id === selected.id);
     const pages = state.pages.filter((page) => page.id !== selected.id);
     onChange({ ...state, pages });
     setSelectedPageId(pages[Math.min(index, pages.length - 1)]?.id ?? null);
     setDeleteOpen(false);
-    setDeleteText("");
   }
 
   return <section className="mt-6 grid gap-8" aria-labelledby="counselor-material-heading">
@@ -61,13 +59,7 @@ export function CounselorMaterialEditor({ state, onChange, archived }: { state: 
         </> : <><h3 className="font-heading text-lg font-bold text-text-primary">Counselor Material Page</h3><p className="mt-4 rounded-md border border-dashed border-border p-5 text-sm text-text-muted">Add a page to begin building Counselor Material.</p></>}
       </section>
     </div>
-    <AlertDialog open={deleteOpen} onOpenChange={(open) => { setDeleteOpen(open); if (!open) setDeleteText(""); }}>
-      <AlertDialogContent aria-describedby="counselor-page-delete-description">
-        <AlertDialogHeader><AlertDialogTitle>Delete Counselor Material page?</AlertDialogTitle><AlertDialogDescription id="counselor-page-delete-description">“{selected?.title.trim() || "Untitled Page"}” will be removed from this draft when saved. Published Counselor Material and existing case-session snapshots will remain unchanged. Type DELETE to confirm.</AlertDialogDescription></AlertDialogHeader>
-        <label className="mt-4 grid gap-1.5 text-sm font-medium text-text-primary">Confirmation<input autoComplete="off" value={deleteText} onChange={(event) => setDeleteText(event.target.value)} className="min-h-11 rounded-md border border-border px-3 text-base" /></label>
-        <AlertDialogFooter><AlertDialogCancel onClick={() => setDeleteText("")}>Cancel</AlertDialogCancel><AlertDialogAction disabled={deleteText !== "DELETE"} onClick={(event) => { event.preventDefault(); deleteSelectedPage(); }}>Delete Page</AlertDialogAction></AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <DestructiveConfirmationDialog open={deleteOpen} onOpenChange={setDeleteOpen} title="Delete Counselor Material Page" description="Delete this page from the current Counselor Material draft." resourceLabel="PAGE TO DELETE" resourceName={selected?.title.trim() || "Untitled Page"} warning="Previously published Counselor Material and activated case-session snapshots remain unchanged." confirmLabel="Delete Page" onConfirm={deleteSelectedPage} />
   </section>;
 }
 

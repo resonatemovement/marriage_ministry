@@ -1,10 +1,9 @@
 "use client";
 
-import { ChevronRight, ExternalLink, FileAudio, FileImage, FileText, FileVideo, GripVertical, MoreHorizontal, Plus, X } from "lucide-react";
+import { ChevronRight, ExternalLink, FileAudio, FileImage, FileText, FileVideo, GripVertical, MoreHorizontal, Plus } from "lucide-react";
 import { DndContext, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Dialog } from "radix-ui";
 import { useId, useRef, useState } from "react";
 import Image from "next/image";
 
@@ -13,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AuthoringSectionHeader } from "@/components/shared/authoring-section-header";
 import { PageNavigation } from "@/components/shared/page-navigation";
+import { DestructiveConfirmationDialog } from "@/components/shared/destructive-confirmation-dialog";
 import { RichTextSummary } from "@/components/shared/rich-text-summary";
 import { VideoLinkFields } from "@/components/shared/video-link-fields";
 import { richTextBlockIsComplete, videoLinkIsComplete } from "@/components/shared/authoring-completion";
@@ -207,7 +207,6 @@ function MaterialRow({ block, index, count, keys, archived, canManageRecommendat
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: block.key, disabled: archived || !dragEnabled });
   const [confirming, setConfirming] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [deletePending, setDeletePending] = useState(false);
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const deleteStarted = useRef(false);
@@ -219,7 +218,6 @@ function MaterialRow({ block, index, count, keys, archived, canManageRecommendat
   function beginDelete() {
     if (block.blockType === "rich_text") {
       setPreviewExpanded(false);
-      setDeleteConfirmation("");
       setDeletePending(false);
       deleteStarted.current = false;
       setDeleteDialogOpen(true);
@@ -229,10 +227,9 @@ function MaterialRow({ block, index, count, keys, archived, canManageRecommendat
   }
   function closeDeleteDialog(open: boolean) {
     setDeleteDialogOpen(open);
-    if (!open) setDeleteConfirmation("");
   }
-  function confirmPageDelete() {
-    if (block.blockType !== "rich_text" || deleteConfirmation !== "DELETE" || deleteStarted.current) return;
+  function confirmPageDelete(confirmation: string) {
+    if (block.blockType !== "rich_text" || confirmation !== "DELETE" || deleteStarted.current) return;
     deleteStarted.current = true;
     setDeletePending(true);
     remove();
@@ -272,31 +269,6 @@ function MaterialRow({ block, index, count, keys, archived, canManageRecommendat
       sourceHasUnsavedChanges={moveContext.sourceHasUnsavedChanges}
       sourceBlockedMessage={moveContext.sourceSession.status !== "draft" ? "Session Material can only be moved between Draft Sessions." : "Save or discard unsaved Session Material or Homework changes before moving this item."}
       onMoved={moveContext.refreshAfterMove} /> : null}
-    {block.blockType === "rich_text" ? <Dialog.Root modal open={deleteDialogOpen} onOpenChange={closeDeleteDialog}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="fixed inset-x-3 top-1/2 z-50 flex max-h-[90dvh] -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-background shadow-xl sm:left-1/2 sm:right-auto sm:w-[min(450px,calc(100vw-2rem))] sm:-translate-x-1/2">
-          <header className="relative shrink-0 border-b border-border px-5 py-4 pr-14">
-            <Dialog.Title className="font-heading text-lg font-bold text-text-primary">Delete Session Material Page</Dialog.Title>
-            <Dialog.Description className="mt-1 text-sm leading-relaxed text-text-muted">Delete this page and its editable content from the current Session draft.</Dialog.Description>
-            <Dialog.Close aria-label="Close delete Session Material Page dialog" className="absolute right-3 top-3 grid size-9 place-items-center rounded-md text-text-muted hover:bg-surface-muted focus-visible:bg-sidebar-accent"><X className="size-4" aria-hidden="true" /></Dialog.Close>
-          </header>
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
-            <div className="min-w-0 rounded-md bg-surface-muted/60 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Page to delete</p>
-              <p className="mt-1 break-words text-sm font-semibold text-text-primary">{block.title.trim() || "Untitled Page"}</p>
-            </div>
-            <p className="text-sm leading-relaxed text-text-muted">This removes the page&apos;s editable content from this draft when you save it. Previously published Session Materials and Couple snapshots remain unchanged.</p>
-            <label className="grid gap-1.5 text-sm font-semibold text-text-primary">Type DELETE to confirm
-              <input autoComplete="off" autoCapitalize="off" spellCheck={false} value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} className="min-h-10 w-full rounded-md border border-border bg-white px-3 py-2 text-base font-normal text-text-primary focus-visible:bg-sidebar-accent sm:text-sm" />
-            </label>
-          </div>
-          <footer className="flex shrink-0 flex-col-reverse justify-end gap-2 border-t border-border p-4 sm:flex-row">
-            <Dialog.Close className="min-h-10 w-full rounded-md border border-border bg-white px-4 py-2 text-sm font-semibold text-text-primary hover:bg-surface-muted focus-visible:bg-sidebar-accent focus-visible:outline-none sm:w-auto">Cancel</Dialog.Close>
-            <button type="button" onClick={confirmPageDelete} disabled={deleteConfirmation !== "DELETE" || deletePending} className="min-h-10 w-full rounded-md bg-danger-strong px-4 py-2 text-sm font-semibold text-white hover:bg-danger-strong/90 focus-visible:bg-danger-strong/80 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">Delete Page</button>
-          </footer>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root> : null}
+    {block.blockType === "rich_text" ? <DestructiveConfirmationDialog open={deleteDialogOpen} onOpenChange={closeDeleteDialog} title="Delete Session Material Page" description="Delete this page from the current Session draft. Its editable content will be removed when you save." resourceLabel="PAGE TO DELETE" resourceName={block.title.trim() || "Untitled Page"} warning="Previously published Session Material and Couple snapshots remain unchanged." confirmLabel="Delete Page" pending={deletePending} onConfirm={confirmPageDelete} /> : null}
   </div>;
 }

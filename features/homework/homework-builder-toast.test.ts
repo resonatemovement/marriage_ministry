@@ -8,7 +8,7 @@ const sessionEditor = readFileSync(join(process.cwd(), "features/session-builder
 describe("Homework Builder feedback", () => {
   it("keeps block authoring staged locally and routes persistence through Session Builder save actions", () => {
     expect(builder).toContain("homeworkEditor.addBlock(type)");
-    expect(builder).toContain("homeworkEditor.deleteBlock(deleteTarget, deleteConfirmation)");
+    expect(builder).toContain("homeworkEditor.deleteBlock(deleteTarget, confirmation)");
     expect(builder).not.toMatch(/toast\.(success|error)\(/);
     expect(sessionEditor).toContain('homeworkDirty ? "Homework saved successfully."');
     expect(sessionEditor).toContain('intent === "publish_changes" ? "Homework published successfully."');

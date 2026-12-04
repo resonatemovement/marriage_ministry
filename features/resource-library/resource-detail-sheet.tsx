@@ -6,7 +6,7 @@ import { AlertTriangle, Download, ExternalLink, FileAudio, FileText, Pencil, Rot
 
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { isDeleteConfirmation } from "@/components/shared/destructive-confirmation";
+import { DestructiveConfirmationDialog } from "@/components/shared/destructive-confirmation-dialog";
 import { formatResourceFileSize } from "./policy";
 import type { ResourceLibraryItem } from "./presentation";
 import { loadResourceDetail, removeResource, saveResourceMetadata, setResourceArchived } from "./actions";
@@ -49,7 +49,6 @@ export function ResourceDetailSheet({ item, isAdmin, onClose, onChanged, onRepla
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [pendingAction, setPendingAction] = useState<"archive" | "restore" | "delete" | null>(null);
-  const [confirmation, setConfirmation] = useState("");
   const [actionPending, setActionPending] = useState(false);
   const resourceId = item?.id;
 
@@ -64,11 +63,10 @@ export function ResourceDetailSheet({ item, isAdmin, onClose, onChanged, onRepla
   }, [resourceId]);
 
   function openAction(action: "archive" | "restore" | "delete") {
-    setConfirmation("");
     setPendingAction(action);
   }
 
-  async function confirmAction() {
+  async function confirmAction(confirmation = "") {
     if (!item || !pendingAction || actionPending) return;
     setActionPending(true);
     const action = pendingAction;
@@ -179,15 +177,16 @@ export function ResourceDetailSheet({ item, isAdmin, onClose, onChanged, onRepla
       </SheetContent>
     </Sheet>
 
-    <AlertDialog open={pendingAction !== null} onOpenChange={(open) => { if (!open && !actionPending) setPendingAction(null); }}>
+    <AlertDialog open={pendingAction === "archive" || pendingAction === "restore"} onOpenChange={(open) => { if (!open && !actionPending) setPendingAction(null); }}>
       <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
         <AlertDialogHeader>
-          <AlertDialogTitle>{pendingAction === "delete" ? "Permanently delete Resource?" : pendingAction === "archive" ? "Archive Resource?" : "Restore Resource?"}</AlertDialogTitle>
-          <AlertDialogDescription>{pendingAction === "delete" ? "Permanent deletion is available only for unused Resources. Referenced Resources are protected and remain unchanged." : pendingAction === "archive" ? "This Resource and its versions will be preserved and hidden from the active library." : "This Resource will return to the active library."}</AlertDialogDescription>
+          <AlertDialogTitle>{pendingAction === "archive" ? "Archive Resource?" : "Restore Resource?"}</AlertDialogTitle>
+          <AlertDialogDescription>{pendingAction === "archive" ? "This Resource and its versions will be preserved and hidden from the active library." : "This Resource will return to the active library."}</AlertDialogDescription>
         </AlertDialogHeader>
-        {pendingAction === "delete" ? <label className="grid gap-2 text-sm font-medium" htmlFor="resource-delete-confirmation">Type <span className="font-mono font-bold text-danger-strong">DELETE</span> to confirm<input id="resource-delete-confirmation" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" className="min-h-10 rounded-md border border-border bg-white px-3 font-mono text-sm outline-none focus:border-brand-primary" /></label> : pendingAction === "archive" ? <p className="flex items-start gap-2 rounded-md bg-surface-muted p-3 text-sm leading-5 text-text-muted"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />You can restore it later from the Archived view.</p> : null}
-        <div className="mt-2 flex justify-end gap-2"><button type="button" disabled={actionPending} onClick={() => setPendingAction(null)} className="min-h-10 rounded-md px-3 text-sm font-semibold text-text-muted">Cancel</button><button type="button" disabled={actionPending || (pendingAction === "delete" && !isDeleteConfirmation(confirmation))} onClick={() => void confirmAction()} className={`min-h-10 rounded-md px-4 text-sm font-semibold text-white disabled:opacity-50 ${pendingAction === "delete" ? "bg-danger-strong" : "bg-brand-primary"}`}>{actionPending ? "Working..." : pendingAction === "delete" ? "Delete permanently" : pendingAction === "archive" ? "Archive Resource" : "Restore Resource"}</button></div>
+        {pendingAction === "archive" ? <p className="flex items-start gap-2 rounded-md bg-surface-muted p-3 text-sm leading-5 text-text-muted"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />You can restore it later from the Archived view.</p> : null}
+        <div className="mt-2 flex justify-end gap-2"><button type="button" disabled={actionPending} onClick={() => setPendingAction(null)} className="min-h-10 rounded-md px-3 text-sm font-semibold text-text-muted">Cancel</button><button type="button" disabled={actionPending} onClick={() => void confirmAction()} className="min-h-10 rounded-md bg-brand-primary px-4 text-sm font-semibold text-white disabled:opacity-50">{actionPending ? "Working..." : pendingAction === "archive" ? "Archive Resource" : "Restore Resource"}</button></div>
       </AlertDialogContent>
     </AlertDialog>
+    <DestructiveConfirmationDialog open={pendingAction === "delete"} onOpenChange={(open) => { if (!open && !actionPending) setPendingAction(null); }} title="Permanently delete Resource" description="Permanent deletion is available only for unused Resources. Referenced Resources are protected and remain unchanged." resourceLabel="RESOURCE TO DELETE" resourceName={activeDetail?.title ?? "Resource"} warning="Only the unused Resource and its stored versions can be permanently removed." confirmLabel="Delete permanently" pending={actionPending} onConfirm={confirmAction} />
   </>;
 }
