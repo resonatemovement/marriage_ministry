@@ -133,7 +133,7 @@ describe("lifecycle scheduling date control", () => {
     expect(controls).toContain(': isAuthored ? isFinalSession ? "Complete Program" : "Schedule Next Session" : null');
     expect(controls).toContain("No eligible published next Session is currently available.");
     expect(controls).toContain("Publish another Session before this Session can be completed.");
-    expect(controls).toContain('((open === "complete-initial" || open === "complete-session") && (!sessionId || selectedMaterialBlockIds.length === 0))');
+    expect(controls).toContain('((open === "complete-initial" || open === "complete-session") && (!sessionId || !hasAssignableSessionContent))');
     expect(controls).toContain('onClick={() => openMode(primaryMode)}');
     expect(controls).toContain('const primaryMode: Mode | null = isInitial\n    ? meeting ? "complete-initial" : "schedule-initial"');
     expect(controls).toContain('const primaryLabel = isInitial\n    ? meeting ? "Schedule Next Session" : "Schedule Initial Meeting"');
@@ -322,19 +322,25 @@ describe("lifecycle scheduling date control", () => {
     expect(controls).toContain("Restore Defaults");
     expect(controls).toContain('name="materialBlockId"');
     expect(controls).toContain("toggleSessionContentId(current, item.id, nextChecked === true)");
-    expect(controls).toContain("Select at least one Page or Resource to assign.");
+    expect(controls).toContain("{selectedMaterialBlockIds.length} Pages selected");
+    expect(controls).toContain("Page defaults reflect saved published settings. Session Resources are included automatically.");
+    expect(controls).toContain("Select at least one Session Material Page or ensure this Session has an eligible Resource.");
+    expect(controls).toContain("hasAutoIncludedResources");
     expect(controls).toContain("selectedMaterialBlockIds.length === 0");
+    expect(controls).toContain("selectableSessionPages.map((item) => {");
+    expect(controls).not.toContain('aria-label="Session content options"');
     expect(actions).toContain('formData.getAll("materialBlockId")');
     expect(actions).toContain("target_selected_material_block_ids: materialBlockIds");
+    expect(actions).not.toContain("if (!materialBlockIds.length)");
   });
 
   it("keeps the selected count and Restore Defaults outside the keyboard-scrollable content list", () => {
-    expect(controls).toContain('tabIndex={sessionContentListNeedsScroll(selectedSessionContent.length) ? 0 : undefined}');
+    expect(controls).toContain('tabIndex={sessionContentListNeedsScroll(selectableSessionPages.length) ? 0 : undefined}');
     expect(controls).toContain('"grid max-h-[14.5rem] gap-2 overflow-y-auto overscroll-contain pr-1 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-primary"');
     expect(controls).toContain('className="flex h-[3.25rem] cursor-pointer items-start gap-3 rounded-md bg-surface-muted px-3 py-2"');
     expect(4 * 3.25 + 3 * 0.5).toBe(14.5);
-    expect(controls).toContain('aria-label="Session content options"');
-    expect(controls).toContain("{selectedMaterialBlockIds.length} selected");
+    expect(controls).toContain('aria-label="Session Material Page options"');
+    expect(controls).toContain("{selectedMaterialBlockIds.length} Pages selected");
     expect(controls).toContain("Restore Defaults");
   });
 });

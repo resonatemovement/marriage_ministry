@@ -49,7 +49,6 @@ export async function completeInitialMeeting(formData: FormData) {
   const materialBlockIds = selectedMaterialBlockIds(formData);
   const times = meetingTimes(formData);
   if (!caseId || !sessionId) return { error: "Counseling case and next Session are required." };
-  if (!materialBlockIds.length) return { error: "Select at least one Session content item." };
   if ("error" in times) return times;
   const supabase = await createServerSupabaseClient();
   const { data: caseSessionId, error } = await supabase.rpc("activate_first_case_session", { target_case_id: caseId, target_session_id: sessionId, target_selected_material_block_ids: materialBlockIds, target_starts_at: times.startsAt, target_ends_at: times.endsAt });
@@ -70,7 +69,6 @@ export async function completeSessionScheduleNext(formData: FormData) {
   const overrideConfirmation = typeof rawOverrideConfirmation === "string" ? rawOverrideConfirmation : null;
   const times = meetingTimes(formData);
   if (!caseId || !caseSessionId || !sessionId) return { error: "Counseling case and next Session are required." };
-  if (!materialBlockIds.length) return { error: "Select at least one Session content item." };
   if ("error" in times) return times;
   const isAdmin = identity.roles.some((role) => role === "admin" || role === "super_admin");
   const supabase = await createServerSupabaseClient();

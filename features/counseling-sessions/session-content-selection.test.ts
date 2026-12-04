@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SessionContentOption } from "./model";
-import { recommendedSessionContentIds, sessionContentListNeedsScroll, toggleSessionContentId } from "./session-content-selection";
+import { hasAutomaticallyIncludedSessionResources, recommendedSessionContentIds, selectableSessionMaterialPages, sessionContentListNeedsScroll, toggleSessionContentId } from "./session-content-selection";
 
 const content: SessionContentOption[] = [
   { id: "page-one", blockType: "rich_text", position: 0, label: "Welcome", resourceCategory: null, isRecommended: true },
@@ -15,8 +15,19 @@ describe("selective Session content state", () => {
     expect(sessionContentListNeedsScroll(8)).toBe(true);
   });
 
-  it("starts and restores from Admin recommendations in authored order", () => {
+  it("starts and restores only recommended Pages in authored order", () => {
     expect(recommendedSessionContentIds(content)).toEqual(["page-one", "page-two"]);
+  });
+
+  it("keeps only Pages selectable and identifies all non-Page resources as automatic", () => {
+    expect(selectableSessionMaterialPages(content).map((item) => item.id)).toEqual(["page-one", "page-two"]);
+    expect(hasAutomaticallyIncludedSessionResources(content)).toBe(true);
+    expect(hasAutomaticallyIncludedSessionResources(selectableSessionMaterialPages(content))).toBe(false);
+  });
+
+  it("does not treat a recommended Resource as a default Page selection", () => {
+    const recommendedResource = content.map((item) => ({ ...item, isRecommended: item.blockType !== "rich_text" }));
+    expect(recommendedSessionContentIds(recommendedResource)).toEqual([]);
   });
 
   it("preserves an intentional zero-default selection", () => {

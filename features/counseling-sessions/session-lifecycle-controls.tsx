@@ -19,7 +19,7 @@ import { MeetingNotificationResendMenuItems, resendableMeetingNotificationPartne
 import { closeCounselingCaseIncomplete, completeCounselingProgram, completeInitialMeeting, completeSessionScheduleNext, rescheduleSessionMeeting, scheduleFollowupMeeting, scheduleInitialMeeting } from "./actions";
 import { COUNSELING_TIME_ZONE } from "./meeting-date-time";
 import { meetingTimeDefaults, minimumMeetingDate as getMinimumMeetingDate, validateMeetingSchedule, type MeetingPeriod } from "./scheduling-validation";
-import { recommendedSessionContentIds, sessionContentListNeedsScroll, toggleSessionContentId } from "./session-content-selection";
+import { hasAutomaticallyIncludedSessionResources, recommendedSessionContentIds, selectableSessionMaterialPages, sessionContentListNeedsScroll, toggleSessionContentId } from "./session-content-selection";
 import type { CounselingSessionCard } from "./queries";
 
 type Mode = "schedule-initial" | "reschedule-initial" | "complete-initial" | "complete-session" | "complete-program" | "close-case" | "schedule-followup" | "reschedule-meeting";
@@ -53,9 +53,8 @@ function inlineDomainError(error: string) {
   if (error.includes("OVERRIDE is only accepted")) return "OVERRIDE is only accepted when required Homework is incomplete.";
   if (error.includes("Required Homework progress") || error.includes("Current Session Homework is unavailable")) return "Homework status is unavailable. Refresh the case and try again.";
   if (error.includes("Select a published Session")) return "Choose a published next Session.";
-  if (error.includes("Select at least one Session content item")) return "Select at least one Page or Resource to assign.";
-  if (error.includes("Duplicate Session content selection") || error.includes("Selected Session content is unavailable")) return "The selected Session content changed. Review the selection and try again.";
-  if (error.includes("Session Resource is unavailable")) return "A selected Session Resource is unavailable. Choose another Session or contact an Admin.";
+  if (error.includes("Select at least one Session Material Page or ensure an eligible Session Resource is available")) return "Select at least one Session Material Page or ensure this Session has an eligible Resource.";
+  if (error.includes("Duplicate Session Page selection") || error.includes("Selected Session Page is unavailable")) return "The selected Session Pages changed. Review the selection and try again.";
   if (error.includes("Select a reason for closing") || error.includes("Select a valid counseling case closure reason")) return "Select a valid reason for closing this counseling case.";
   if (error.includes("Add notes when the closure reason is Other")) return "Add notes when the closure reason is Other.";
   if (error.includes("after the previous meeting")) return "Choose a Meeting date after the previous Meeting.";
@@ -125,6 +124,9 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
   const requiresContentSelection = open === "complete-initial" || open === "complete-session";
   const selectedSession = card.publishedSessions.find((session) => session.id === sessionId) ?? null;
   const selectedSessionContent = selectedSession?.content ?? [];
+  const selectableSessionPages = selectableSessionMaterialPages(selectedSessionContent);
+  const hasAutoIncludedResources = hasAutomaticallyIncludedSessionResources(selectedSessionContent);
+  const hasAssignableSessionContent = selectedMaterialBlockIds.length > 0 || hasAutoIncludedResources;
   const homeworkRequired = Boolean(card.state.caseSession?.homeworkAssignmentRevisionId);
   const homeworkComplete = !homeworkRequired || card.homework?.complete === true;
   const homeworkBlocked = !homeworkComplete;
@@ -197,8 +199,8 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
     if (nextSessionUnavailable) return;
     const formData = new FormData(event.currentTarget);
     setError(null);
-    if (requiresContentSelection && selectedMaterialBlockIds.length === 0) {
-      setError("Select at least one Page or Resource to assign.");
+    if (requiresContentSelection && !hasAssignableSessionContent) {
+      setError("Select at least one Session Material Page or ensure this Session has an eligible Resource.");
       return;
     }
     if (open !== "complete-program" && open !== "close-case") {
@@ -275,19 +277,19 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
             <div className="grid gap-1.5"><label htmlFor="next-session" className="text-sm font-medium">Next Session</label><input type="hidden" name="sessionId" value={sessionId} /><Select required value={sessionId} onValueChange={selectSession}><SelectTrigger id="next-session" className="w-full"><SelectValue placeholder="Choose a published Session" /></SelectTrigger><SelectContent>{card.publishedSessions.map((session) => <SelectItem key={session.id} value={session.id}>Session {session.number}: {session.title}</SelectItem>)}</SelectContent></Select></div>
             {selectedSession ? <section aria-labelledby="assign-session-content" className="grid gap-3 rounded-md border border-border p-3">
               <div className="flex items-start justify-between gap-3">
-                <div><p id="assign-session-content" className="text-sm font-semibold text-text-primary">Assign Session Content</p><p className="mt-0.5 text-xs text-text-muted">{selectedMaterialBlockIds.length} selected</p></div>
+                <div><p id="assign-session-content" className="text-sm font-semibold text-text-primary">Assign Session Content</p><p className="mt-0.5 text-xs text-text-muted">{selectedMaterialBlockIds.length} Pages selected</p></div>
                 <button type="button" onClick={() => { setSelectedMaterialBlockIds(recommendedSessionContentIds(selectedSessionContent)); setError(null); }} className="min-h-9 shrink-0 rounded-md px-2 text-sm font-semibold text-brand-primary hover:bg-surface-muted focus-visible:bg-sidebar-accent">Restore Defaults</button>
               </div>
-              {selectedSessionContent.length ? <div role="group" aria-label="Session content options" tabIndex={sessionContentListNeedsScroll(selectedSessionContent.length) ? 0 : undefined} className={sessionContentListNeedsScroll(selectedSessionContent.length) ? "grid max-h-[14.5rem] gap-2 overflow-y-auto overscroll-contain pr-1 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-primary" : "grid gap-2"}>{selectedSessionContent.map((item) => {
+              <p className="text-xs text-text-muted">Page defaults reflect saved published settings. Session Resources are included automatically.</p>
+              {selectableSessionPages.length ? <div role="group" aria-label="Session Material Page options" tabIndex={sessionContentListNeedsScroll(selectableSessionPages.length) ? 0 : undefined} className={sessionContentListNeedsScroll(selectableSessionPages.length) ? "grid max-h-[14.5rem] gap-2 overflow-y-auto overscroll-contain pr-1 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-primary" : "grid gap-2"}>{selectableSessionPages.map((item) => {
                 const checked = selectedMaterialBlockIds.includes(item.id);
-                const typeLabel = item.blockType === "rich_text" ? "Page" : "Resource";
                 return <label key={item.id} htmlFor={`session-content-${item.id}`} className="flex h-[3.25rem] cursor-pointer items-start gap-3 rounded-md bg-surface-muted px-3 py-2">
                   <Checkbox id={`session-content-${item.id}`} checked={checked} onCheckedChange={(nextChecked) => { setSelectedMaterialBlockIds((current) => toggleSessionContentId(current, item.id, nextChecked === true)); setError(null); }} className="mt-0.5" />
-                  <span className="min-w-0"><span className="block text-xs font-semibold uppercase tracking-wide text-brand-secondary">{typeLabel}</span><span className="block truncate text-sm font-medium text-text-primary">{item.label}</span></span>
+                  <span className="min-w-0"><span className="block text-xs font-semibold uppercase tracking-wide text-brand-secondary">Page</span><span className="block truncate text-sm font-medium text-text-primary">{item.label}</span></span>
                 </label>;
-              })}</div> : <p className="text-sm text-text-muted">This published Session has no available Pages or Resources.</p>}
+              })}</div> : <p className="text-sm text-text-muted">{hasAutoIncludedResources ? "This published Session has no selectable Pages; its eligible Session Resources will be included automatically." : "This published Session has no available Pages or Resources."}</p>}
               {selectedMaterialBlockIds.map((id) => <input key={id} type="hidden" name="materialBlockId" value={id} />)}
-              {selectedMaterialBlockIds.length === 0 ? <p role="alert" className="text-sm text-danger-strong">Select at least one Page or Resource to assign.</p> : null}
+              {selectedMaterialBlockIds.length === 0 && !hasAutoIncludedResources ? <p role="alert" className="text-sm text-danger-strong">Select at least one Session Material Page or ensure this Session has an eligible Resource.</p> : null}
             </section> : null}
           </> : null}
           {open === "complete-session" || open === "complete-program" ? <section aria-label="Homework status" className="grid gap-2">
@@ -329,7 +331,7 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
           {open === "close-case" ? <section className="grid gap-3 rounded-md border border-danger-strong/30 bg-danger-soft/40 p-3"><p className="text-sm font-semibold text-danger-strong">This ends counseling without normal program completion. Session history, meetings, materials, and Homework responses will be preserved.</p><div className="grid gap-1.5"><label htmlFor="closure-reason" className="text-sm font-medium">Reason{card.isAdmin ? " (optional for Admin)" : ""}</label><input type="hidden" name="closureReason" value={closureReason} /><Select value={closureReason} onValueChange={setClosureReason}><SelectTrigger id="closure-reason" className="w-full"><SelectValue placeholder="Select a reason" /></SelectTrigger><SelectContent>{["Couple withdrew", "Unable to contact couple", "Couple relocated", "Referred elsewhere", "Counseling relationship ended", "Other"].map((reason) => <SelectItem key={reason} value={reason}>{reason}</SelectItem>)}</SelectContent></Select></div>{closureReason === "Other" ? <label className="grid gap-1.5 text-sm font-medium">Notes<textarea required name="closureNotes" rows={3} className="rounded-md border border-border bg-white px-3 py-2" /></label> : <input type="hidden" name="closureNotes" value="" />}</section> : null}
           {open === "complete-initial" && !card.publishedSessions.length ? <p role="alert" className="text-sm text-danger-strong">A published Session with Material and Homework is required.</p> : null}
           {error && error !== "Meeting date is required." ? <p role="alert" className="text-sm text-danger-strong">{error}</p> : null}
-          {!nextSessionUnavailable ? <button disabled={pending || Boolean(scheduleValidation && (scheduleValidation.dateError || scheduleValidation.timeError || !scheduleValidation.time)) || ((open === "complete-initial" || open === "complete-session") && (!sessionId || selectedMaterialBlockIds.length === 0)) || ((open === "complete-session" || open === "complete-program") && (assessmentBlocked || homeworkBlocked && (!card.isAdmin || !overrideValid))) || (open === "close-case" && !closureReason && !card.isAdmin)} className="min-h-11 rounded-md bg-brand-primary px-4 text-sm font-bold text-white disabled:opacity-60">{pending ? "Saving…" : title[open]}</button> : null}
+          {!nextSessionUnavailable ? <button disabled={pending || Boolean(scheduleValidation && (scheduleValidation.dateError || scheduleValidation.timeError || !scheduleValidation.time)) || ((open === "complete-initial" || open === "complete-session") && (!sessionId || !hasAssignableSessionContent)) || ((open === "complete-session" || open === "complete-program") && (assessmentBlocked || homeworkBlocked && (!card.isAdmin || !overrideValid))) || (open === "close-case" && !closureReason && !card.isAdmin)} className="min-h-11 rounded-md bg-brand-primary px-4 text-sm font-bold text-white disabled:opacity-60">{pending ? "Saving…" : title[open]}</button> : null}
         </form> : null}
       </SheetContent>
     </Sheet>

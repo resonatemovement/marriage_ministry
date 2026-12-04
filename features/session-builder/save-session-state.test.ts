@@ -10,7 +10,7 @@ vi.mock("./access", () => ({ requireSessionBuilderAccess: requireAccess }));
 
 import { saveSessionBuilderState } from "./save-session-state";
 import { sideBySideResponseMetadata } from "@/features/homework/side-by-side-response";
-import type { SessionEditorState } from "./editor-model";
+import { newStagedBlock, type SessionEditorState } from "./editor-model";
 import { deleteHomeworkBlock, duplicateHomeworkBlock, homeworkEditorStateFromRows, newHomeworkBlock, addHomeworkBlock, reorderHomeworkBlocks, updateHomeworkBlock } from "@/features/homework/homework-editor-model";
 
 const session: SessionEditorState = { sessionId: "session-id", status: "draft", title: "Session", isFinal: false, blocks: [] };
@@ -65,6 +65,23 @@ describe("atomic Session and Homework RPC adapter", () => {
       save_homework: false, publish_homework: true,
     }));
     expect(result).toMatchObject({ sessionState: { status: "published", title: "Updated Session", isFinal: true }, homework: { versionId: null, status: null, blocks: [] } });
+  });
+
+  it("persists Include by Default flags in the saved Session Material payload", async () => {
+    const recommendedPage = { ...newStagedBlock("rich_text"), persistedId: "default-page", title: "Default Page", richTextContent: { type: "doc", content: [{ type: "paragraph" }] }, isRecommended: true };
+    const optionalPage = { ...newStagedBlock("rich_text"), persistedId: "optional-page", title: "Optional Page", richTextContent: { type: "doc", content: [{ type: "paragraph" }] }, isRecommended: false };
+    rpc.mockResolvedValue({ data: { session: { session_id: "session-id", status: "published", title: "Session", is_final: false, blocks: [] }, homework: { version_id: null, status: null, version_number: null, blocks: [] } }, error: null });
+
+    await saveSessionBuilderState({ ...session, blocks: [recommendedPage, optionalPage] }, emptyHomework, {
+      intent: "save", saveSession: true, saveHomework: false, publishHomework: false,
+    });
+
+    expect(rpc).toHaveBeenCalledWith("save_session_homework_authoring_state_with_pages", expect.objectContaining({
+      target_material: [
+        expect.objectContaining({ id: "default-page", block_type: "rich_text", is_recommended: true }),
+        expect.objectContaining({ id: "optional-page", block_type: "rich_text", is_recommended: false }),
+      ],
+    }));
   });
 
   it("preserves allowlisted Rich Text color marks in the Session Material save and published payload", async () => {
