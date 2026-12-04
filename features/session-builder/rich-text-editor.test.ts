@@ -164,7 +164,7 @@ describe("RichTextEditor extension configuration", () => {
     expect(markup).toContain("Undo");
     expect(markup).toContain("Redo");
     expect(markup).toContain("Small Text");
-    expect(markup).toContain("12px");
+    expect(markup).toContain("11.333px");
     expect(standardMarkup).not.toContain("Small Text");
   });
 
@@ -183,7 +183,7 @@ describe("RichTextEditor extension configuration", () => {
     const content = { type: "doc", content: [{ type: "paragraph", attrs: { textSize: "small" }, content: [{ type: "text", text: "A short disclaimer" }] }, { type: "paragraph", content: [{ type: "text", text: "Ordinary body text" }] }] };
     const markup = renderToStaticMarkup(createElement(RichTextReadOnly, { content }));
 
-    expect(markup).toContain("[&amp;_p[data-text-size=small]]:text-[12px]");
+    expect(markup).toContain("[&amp;_p[data-text-size=small]]:text-[11.333px]");
     expect(markup).toContain("[&amp;_p[data-text-size=small]]:leading-[1.5]");
     expect(markup).not.toContain("[&amp;_.tiptap_p[data-text-size=small]]");
     expect(markup).not.toContain("[&amp;_p]:text-[13px]");

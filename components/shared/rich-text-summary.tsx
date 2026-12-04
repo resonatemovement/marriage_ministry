@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { RichTextReadOnly } from "@/features/session-builder/rich-text-editor";
 import { richTextSummary, richTextSummaryOverflows } from "./rich-text-summary-model";
 
-const expandedRichTextClass = "min-w-0 max-w-full p-0 [overflow-wrap:anywhere] [&_.tiptap]:min-w-0 [&_.tiptap]:break-words";
+const expandedRichTextClass = "min-w-0 p-0 [overflow-wrap:anywhere] [&_.tiptap]:min-w-0 [&_.tiptap]:break-words";
 
 export function RichTextSummary({ content, title, emptyText, showTitle = true, className, titleClassName, expanded, onExpandedChange }: {
   content: unknown;

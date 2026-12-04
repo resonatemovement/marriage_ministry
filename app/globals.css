@@ -106,6 +106,22 @@
   color: var(--danger-strong);
 }
 
+/* Document typography follows PDFKit's Helvetica-based content rendering. */
+.rich-text-document,
+.rich-text-document-content {
+  font-family: Helvetica, Arial, sans-serif;
+  text-align: left;
+}
+
+.rich-text-document-title,
+.rich-text-document-content .tiptap :is(h1, h2, h3) {
+  font-family: Helvetica, Arial, sans-serif;
+}
+
+.rich-text-document-content .tiptap :is(h1, h2, h3) {
+  font-weight: 400;
+}
+
 html {
   scroll-behavior: smooth;
 }

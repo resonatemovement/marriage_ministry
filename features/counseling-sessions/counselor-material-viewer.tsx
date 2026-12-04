@@ -97,7 +97,7 @@ export function CounselorMaterialCaseViewer({ caseSessionId, pages }: { caseSess
         {exportError ? <p role="alert" className="shrink-0 px-4 pt-3 text-sm text-danger-strong sm:px-6">{exportError}</p> : null}
 
         <div ref={contentRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-5 sm:px-8 sm:py-8">
-          {selected ? <RichTextDocument className="mx-auto max-w-5xl p-5 sm:p-8" title={selected.title} content={selected.richTextContent} /> : null}
+          {selected ? <RichTextDocument title={selected.title} content={selected.richTextContent} /> : null}
         </div>
 
         <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-4 py-3 sm:px-6">
