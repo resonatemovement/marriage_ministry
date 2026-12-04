@@ -231,9 +231,13 @@ describe("unified Session editor presentation", () => {
     const session = { id: "session-id", sequenceNumber: 2, curriculumNumber: 2, title: "Session", status: "draft" as const, isFinal: false, updatedAt: "" };
     const adminMarkup = renderToStaticMarkup(createElement(SessionEditor, { session, blocks: [block], canManageRecommendations: true }));
     const authorMarkup = renderToStaticMarkup(createElement(SessionEditor, { session, blocks: [block], canManageRecommendations: false }));
+    const falseMarkup = renderToStaticMarkup(createElement(SessionEditor, { session, blocks: [{ ...block, isRecommended: false }], canManageRecommendations: true }));
     expect(adminMarkup).toMatch(/role="checkbox" aria-checked="true"/);
     expect(adminMarkup).not.toMatch(/role="checkbox" aria-checked="true"[^>]*disabled=""/);
     expect(authorMarkup).toMatch(/role="checkbox" aria-checked="true"[^>]*disabled=""/);
+    expect(falseMarkup).toMatch(/role="checkbox" aria-checked="false"/);
+    expect(falseMarkup).toMatch(/disabled=""[^>]*>Save Changes/);
+    expect(falseMarkup).not.toContain("Unsaved changes");
   });
 
   it("groups interleaved persisted Pages and Resources without showing unsaved changes", () => {

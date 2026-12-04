@@ -30,6 +30,16 @@ export type SessionEditorState = {
 
 export const emptyRichText: Record<string, unknown> = { type: "doc", content: [{ type: "paragraph" }] };
 
+export function sessionEditorServerRevision(
+  session: Pick<SessionSummary, "id" | "updatedAt"> | null,
+  blocks: SessionMaterialBlock[],
+  counselorDraftId?: string | null,
+  counselorPublishedVersionNumber?: number | null,
+): string {
+  const materialRecommendationRevision = JSON.stringify(blocks.map((block) => [block.id, block.position, block.isRecommended === true]));
+  return `${session?.id ?? ""}:${session?.updatedAt ?? ""}:${materialRecommendationRevision}:${counselorDraftId ?? ""}:${counselorPublishedVersionNumber ?? ""}`;
+}
+
 export function initialSessionEditorState(session: SessionSummary | null, blocks: SessionMaterialBlock[] = []): SessionEditorState {
   return {
     sessionId: session?.id ?? null,

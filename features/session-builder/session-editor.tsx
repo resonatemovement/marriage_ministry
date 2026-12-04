@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { ArrowLeft, ArrowRight, Eye } from "lucide-react";
 
 import { HomeworkEditorProvider, useHomeworkEditorState } from "@/features/homework/homework-editor-state";
-import { editorStateIsDirty, initialSessionEditorState, restoreSessionEditorState, sessionEditorPageIsDirty, sessionPublishError, sessionSaveError, type SessionEditorState, type StagedMaterialBlock } from "./editor-model";
+import { editorStateIsDirty, initialSessionEditorState, restoreSessionEditorState, sessionEditorPageIsDirty, sessionEditorServerRevision, sessionPublishError, sessionSaveError, type SessionEditorState, type StagedMaterialBlock } from "./editor-model";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { saveSessionBuilderState } from "./save-session-state";
@@ -68,12 +68,12 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
   const pendingDestinationRef = useRef<string | null>(null);
   const bypassDestinationRef = useRef<string | null>(null);
   const tabIdRef = useRef<string | null>(null);
-  const [syncedSessionRevision, setSyncedSessionRevision] = useState(() => `${session?.id ?? ""}:${session?.updatedAt ?? ""}:${counselorMaterial.draftId ?? ""}:${counselorMaterial.publishedVersionNumber ?? ""}`);
+  const [syncedSessionRevision, setSyncedSessionRevision] = useState(() => sessionEditorServerRevision(session, blocks, counselorMaterial.draftId, counselorMaterial.publishedVersionNumber));
   const dirty = editorStateIsDirty(editor, baseline);
   const counselorDirty = counselorMaterialIsDirty(counselorEditor, counselorBaseline);
   const counselorHasUnpublishedChanges = counselorMaterialHasUnpublishedChanges(counselorEditor);
   const pageDirty = sessionEditorPageIsDirty(dirty, homeworkDirty) || counselorDirty;
-  const currentSessionRevision = `${session?.id ?? ""}:${session?.updatedAt ?? ""}:${counselorMaterial.draftId ?? ""}:${counselorMaterial.publishedVersionNumber ?? ""}`;
+  const currentSessionRevision = sessionEditorServerRevision(session, blocks, counselorMaterial.draftId, counselorMaterial.publishedVersionNumber);
   if (session && !pageDirty && syncedSessionRevision !== currentSessionRevision) {
     const next = initialSessionEditorState(session, blocks);
     setEditor(next);

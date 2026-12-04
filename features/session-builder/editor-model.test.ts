@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { duplicateStagedBlock, editorStateIsDirty, initialSessionEditorState, libraryResourceBlockIsComplete, materialForRpc, moveStagedBlock, moveStagedBlockWithinType, newLibraryResourceBlock, newStagedBlock, removeStagedBlock, restoreSessionEditorState, selectLibraryResource, sessionEditorPageIsDirty, sessionPublishError, sessionSaveError, sessionStateFromRpc, type StagedMaterialBlock } from "./editor-model";
+import { duplicateStagedBlock, editorStateIsDirty, initialSessionEditorState, libraryResourceBlockIsComplete, materialForRpc, moveStagedBlock, moveStagedBlockWithinType, newLibraryResourceBlock, newStagedBlock, removeStagedBlock, restoreSessionEditorState, selectLibraryResource, sessionEditorPageIsDirty, sessionEditorServerRevision, sessionPublishError, sessionSaveError, sessionStateFromRpc, type StagedMaterialBlock } from "./editor-model";
 import type { ResourceLibraryItem } from "@/features/resource-library/presentation";
 
 const richText = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Lesson" }] }] };
@@ -8,6 +8,20 @@ const saved: StagedMaterialBlock = { key: "saved-id", persistedId: "saved-id", b
 const video: StagedMaterialBlock = { key: "video-id", persistedId: "video-id", blockType: "video_link", title: "", richTextContent: null, url: "https://example.com", description: "" };
 
 describe("unified Session editor model", () => {
+  it("refreshes clean recommendation state when block flags change without a Session timestamp change", () => {
+    const session = { id: "session-id", updatedAt: "unchanged", sequenceNumber: 1, curriculumNumber: 1, title: "Session", status: "published" as const, isFinal: false };
+    const block = { id: "page-id", sessionId: session.id, blockType: "rich_text" as const, position: 0, title: "Page", richTextContent: richText, url: null, description: null, isRecommended: true };
+    const previouslyLoaded = sessionEditorServerRevision(session, [block]);
+    const refreshedFromServer = sessionEditorServerRevision(session, [{ ...block, isRecommended: false }]);
+
+    expect(refreshedFromServer).not.toBe(previouslyLoaded);
+    expect(initialSessionEditorState(session, [{ ...block, isRecommended: false }]).blocks[0].isRecommended).toBe(false);
+    expect(editorStateIsDirty(
+      initialSessionEditorState(session, [{ ...block, isRecommended: false }]),
+      initialSessionEditorState(session, [{ ...block, isRecommended: false }]),
+    )).toBe(false);
+  });
+
   it("stages a library Resource with stable identity, shared ordering, duplicate and discard", () => {
     const resource: ResourceLibraryItem = { id: "resource-id", title: "File", description: "Canonical", category: "document", archivedAt: null,
       createdAt: "", updatedAt: "", canManage: false, currentVersion: { originalFilename: "file.pdf", mimeType: "application/pdf", sizeBytes: 42, uploadedAt: "" }, previewUrl: null };
