@@ -5,7 +5,7 @@ import { Dialog } from "radix-ui";
 import { ChevronLeft, ChevronRight, Download, Eye, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { CounselorMaterialPage } from "@/features/session-builder/counselor-material-model";
-import { RichTextReadOnly } from "@/features/session-builder/rich-text-editor";
+import { RichTextDocument } from "@/components/shared/rich-text-document";
 
 type PdfAction = "preview" | "download";
 
@@ -97,10 +97,7 @@ export function CounselorMaterialCaseViewer({ caseSessionId, pages }: { caseSess
         {exportError ? <p role="alert" className="shrink-0 px-4 pt-3 text-sm text-danger-strong sm:px-6">{exportError}</p> : null}
 
         <div ref={contentRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-5 sm:px-8 sm:py-8">
-          {selected ? <article className="mx-auto min-w-0 max-w-5xl break-words rounded-lg border border-border bg-white p-5 sm:p-8">
-            {selected.title.trim() ? <h2 className="mb-5 break-words font-heading text-2xl font-bold text-text-primary">{selected.title}</h2> : null}
-            <RichTextReadOnly content={selected.richTextContent} />
-          </article> : null}
+          {selected ? <RichTextDocument className="mx-auto max-w-5xl p-5 sm:p-8" title={selected.title} content={selected.richTextContent} /> : null}
         </div>
 
         <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-4 py-3 sm:px-6">

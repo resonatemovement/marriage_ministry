@@ -345,6 +345,38 @@ describe("assigned Session Materials PDF", () => {
     await expect(buildSessionMaterialsPdf("Session", [unsupported], "https://app.example")).rejects.toThrow("unsupported text color");
   });
 
+  it("exports shared title, heading, paragraph, list, Small Text, color, emphasis, and link formatting on one page", async () => {
+    const formatted = {
+      ...page("Formatted page", 1, "unused"),
+      richTextContent: { type: "doc", content: [
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Primary heading" }] },
+        { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Secondary heading" }] },
+        { type: "paragraph", content: [
+          { type: "text", text: "Bold italic", marks: [{ type: "bold" }, { type: "italic" }] },
+          { type: "text", text: " ocean link", marks: [{ type: "textColor", attrs: { color: "ocean" } }, { type: "link", attrs: { href: "https://formatting.example/guide" } }] },
+        ] },
+        { type: "paragraph", attrs: { textSize: "small" }, content: [{ type: "text", text: "Small note" }] },
+        { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Outer item" }] }, { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Nested item" }] }] }] }] }] },
+        { type: "orderedList", attrs: { start: 2 }, content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Numbered item" }] }] }] },
+      ] },
+    };
+    const { bytes } = await buildSessionMaterialsPdf("Session", [formatted], "https://app.example");
+    const pageTexts = decodedPageTexts(bytes);
+    const streams = decodedPdfStreams(bytes).join("\n");
+    const text = decodedPdfText(bytes);
+
+    expect(pageTexts).toHaveLength(1);
+    for (const phrase of ["Formatted page", "Primary heading", "Secondary heading", "Bold italic", "ocean link", "Small note", "Outer item", "Nested item", "2.", "Numbered item"]) {
+      expect(text).toContain(phrase);
+    }
+    expect(streams).toMatch(/\/F\d+ 15 Tf/);
+    expect(streams).toMatch(/\/F\d+ 18 Tf/);
+    expect(streams).toMatch(/\/F\d+ 13\.5 Tf/);
+    expect(streams).toMatch(/\/F\d+ 8\.5 Tf/);
+    expect(bytes.toString("latin1")).toContain("/URI (https://formatting.example/guide)");
+    expect(bytes.toString("latin1")).toContain("/Count 1");
+  });
+
   it("rejects unsupported paragraph text-size metadata rather than silently changing it", async () => {
     const malformed = { ...page("Bad style", 1, "unused"), richTextContent: { type: "doc", content: [{ type: "paragraph", attrs: { textSize: "huge" }, content: [{ type: "text", text: "Text" }] }] } };
     await expect(buildSessionMaterialsPdf("Session", [malformed], "https://app.example")).rejects.toThrow("unsupported paragraph formatting");

@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isPrintableSessionMaterialPdfBlock, resourceOpenUrl, safeHttpUrl, sanitizeSessionPdfFilename, type SessionMaterialsPdfBlock } from "./model";
 import { isRichTextColor, richTextColorHex } from "@/features/session-builder/rich-text-colors";
+import { richTextPdfFormatting, richTextPdfHeadingFontSize, richTextPdfHeadingGap } from "@/features/session-builder/rich-text-formatting";
 
 const navy = "#0d2349";
 const primary = "#41748d";
@@ -13,19 +14,19 @@ const secondary = "#50a684";
 const ink = "#2d2e2c";
 const muted = "#667078";
 const bodyFont = "Helvetica";
-const bodyFontSize = 10.5;
-const smallTextFontSize = 8.5;
-const bodyLineGap = 3;
-const paragraphGap = 8;
+const bodyFontSize = richTextPdfFormatting.bodyFontSizePt;
+const smallTextFontSize = richTextPdfFormatting.smallTextFontSizePt;
+const bodyLineGap = richTextPdfFormatting.bodyLineGapPt;
+const paragraphGap = richTextPdfFormatting.paragraphGapPt;
 const pageMargins = { top: 58, bottom: 122, left: 58, right: 58 };
 const footerLineOffset = 115;
 const footerTextOffset = 105;
-const listMarkerWidth = 24;
+const listMarkerWidth = richTextPdfFormatting.listIndentPt;
 
 type RichMark = { type: string; attrs?: Record<string, unknown> };
 type RichNode = Record<string, unknown>;
 type RichRun = { text: string; marks: RichMark[] };
-type Layout = { left: number; right: number; listLevel?: number; paragraphGap?: number };
+type Layout = { left: number; right: number; listLevel?: number; paragraphGap?: number; listBlockGapAfter?: number };
 type ListMarker = { text: string; level: number };
 
 function childrenOf(node: RichNode): unknown[] {
@@ -108,7 +109,7 @@ function ensureSpace(doc: PDFKit.PDFDocument, height: number) {
   if (doc.y > top && doc.y + reservedHeight > maxY) doc.addPage();
 }
 
-function paragraphHeight(doc: PDFKit.PDFDocument, text: string, width: number, fontSize = bodyFontSize) {
+function paragraphHeight(doc: PDFKit.PDFDocument, text: string, width: number, fontSize: number = bodyFontSize) {
   doc.font(bodyFont).fontSize(fontSize);
   return Math.max(doc.currentLineHeight(true), doc.heightOfString(text || " ", { width, lineGap: bodyLineGap }));
 }
@@ -153,24 +154,39 @@ function renderRuns(doc: PDFKit.PDFDocument, runs: RichRun[], layout: Layout, fo
 
 function reserveHeadingAndStart(doc: PDFKit.PDFDocument, heading: RichNode, following: unknown, layout: Layout) {
   const level = (heading.attrs as Record<string, unknown> | undefined)?.level;
-  const fontSize = level === 1 ? 23 : level === 2 ? 18 : 14;
+  const fontSize = richTextPdfHeadingFontSize(level);
   const headingText = nodeText(heading);
   doc.font("Helvetica-Bold").fontSize(fontSize);
   const headingHeight = doc.heightOfString(headingText || " ", { width: contentWidth(layout), lineGap: bodyLineGap });
   const nextNode = following && typeof following === "object" ? following as RichNode : null;
   const nextSize = nextNode?.type === "heading"
-    ? ((nextNode.attrs as Record<string, unknown> | undefined)?.level === 1 ? 23 : (nextNode.attrs as Record<string, unknown> | undefined)?.level === 2 ? 18 : 14)
+    ? richTextPdfHeadingFontSize((nextNode.attrs as Record<string, unknown> | undefined)?.level)
     : bodyFontSize;
   const firstContentLine = Math.max(doc.currentLineHeight(true), nextSize * 1.2) + bodyLineGap;
-  ensureSpace(doc, headingHeight + (following ? firstContentLine + 5 : 0));
+  ensureSpace(doc, richTextPdfHeadingGap(level) + headingHeight + (following ? firstContentLine + 5 : 0));
 }
 
 function renderRichChildren(doc: PDFKit.PDFDocument, nodes: unknown[], layout: Layout) {
   nodes.forEach((child, index) => {
+    const current = child && typeof child === "object" ? child as RichNode : null;
+    const next = index < nodes.length - 1 && nodes[index + 1] && typeof nodes[index + 1] === "object" ? nodes[index + 1] as RichNode : null;
+    if (current?.type === "bulletList" || current?.type === "orderedList") doc.y += richTextPdfFormatting.listBlockGapPt;
+    const childLayout: Layout = {
+      ...layout,
+      paragraphGap: current?.type === "paragraph"
+        ? next?.type === "paragraph" ? paragraphGap : 0
+        : current?.type === "heading"
+          ? (next?.type === "heading" || next?.type === "bulletList" || next?.type === "orderedList") ? 0 : richTextPdfFormatting.headingBottomGapPt
+          : layout.paragraphGap,
+      listBlockGapAfter: current?.type === "bulletList" || current?.type === "orderedList"
+        ? next?.type === "heading" || next?.type === "bulletList" || next?.type === "orderedList" ? 0 : richTextPdfFormatting.listBlockGapPt
+        : layout.listBlockGapAfter,
+    };
     if (child && typeof child === "object" && (child as RichNode).type === "heading") {
-      reserveHeadingAndStart(doc, child as RichNode, nodes[index + 1], layout);
+      reserveHeadingAndStart(doc, child as RichNode, nodes[index + 1], childLayout);
+      doc.y += richTextPdfHeadingGap((current?.attrs as Record<string, unknown> | undefined)?.level);
     }
-    renderRichNode(doc, child, layout);
+    renderRichNode(doc, child, childLayout);
   });
 }
 
@@ -190,7 +206,7 @@ function renderListItem(doc: PDFKit.PDFDocument, node: RichNode, layout: Layout,
   doc.y = startY;
   doc.x = bodyLeft;
   renderRichChildren(doc, childrenOf(node), bodyLayout);
-  doc.y += 3;
+  doc.y += richTextPdfFormatting.listItemGapPt;
   doc.x = layout.left;
 }
 
@@ -223,19 +239,18 @@ function renderRichNode(doc: PDFKit.PDFDocument, node: unknown, layout: Layout, 
       renderRichChildren(doc, withoutTrailingEmptyTextBlocks(children), layout);
       return;
     case "paragraph":
-      renderRuns(doc, collectInlineRuns(value), layout, (value.attrs as Record<string, unknown> | undefined)?.textSize === "small" ? smallTextFontSize : bodyFontSize, ink, layout.paragraphGap ?? paragraphGap);
+  renderRuns(doc, collectInlineRuns(value), layout, (value.attrs as Record<string, unknown> | undefined)?.textSize === "small" ? smallTextFontSize : bodyFontSize, ink, layout.paragraphGap === undefined ? paragraphGap : layout.paragraphGap);
       return;
     case "heading": {
       const level = (value.attrs as Record<string, unknown> | undefined)?.level;
-      const fontSize = level === 1 ? 23 : level === 2 ? 18 : 14;
-      renderRuns(doc, collectInlineRuns(value), layout, fontSize, navy, 7);
+      renderRuns(doc, collectInlineRuns(value), layout, richTextPdfHeadingFontSize(level), ink, layout.paragraphGap === undefined ? richTextPdfFormatting.headingBottomGapPt : layout.paragraphGap);
       return;
     }
     case "bulletList": {
       const level = layout.listLevel ?? 0;
       const bullet = level === 0 ? "•" : level === 1 ? "◦" : "▪";
       children.forEach((child) => renderRichNode(doc, child, layout, { text: bullet, level }));
-      doc.y += 2;
+      doc.y += layout.listBlockGapAfter ?? 0;
       return;
     }
     case "orderedList": {
@@ -243,7 +258,7 @@ function renderRichNode(doc: PDFKit.PDFDocument, node: unknown, layout: Layout, 
       const start = typeof attrs?.start === "number" && Number.isInteger(attrs.start) && attrs.start > 0 ? attrs.start : 1;
       const level = layout.listLevel ?? 0;
       children.forEach((child, index) => renderRichNode(doc, child, layout, { text: `${start + index}.`, level }));
-      doc.y += 2;
+      doc.y += layout.listBlockGapAfter ?? 0;
       return;
     }
     case "listItem":
@@ -253,23 +268,25 @@ function renderRichNode(doc: PDFKit.PDFDocument, node: unknown, layout: Layout, 
       const pageRange = doc.bufferedPageRange();
       const firstPage = pageRange.start + pageRange.count - 1;
       const startY = doc.y;
-      const quoteLayout: Layout = { ...layout, left: layout.left + 16, paragraphGap: 5 };
+      doc.y += richTextPdfFormatting.listBlockGapPt;
+      const quoteLayout: Layout = { ...layout, left: layout.left + richTextPdfFormatting.blockquoteIndentPt, paragraphGap: 5 };
       renderRichChildren(doc, children, quoteLayout);
       const nextRange = doc.bufferedPageRange();
       const lastPage = nextRange.start + nextRange.count - 1;
-      drawBlockquoteRule(doc, firstPage, lastPage, startY, doc.y, layout.left);
-      doc.y += 4;
+      drawBlockquoteRule(doc, firstPage, lastPage, startY, doc.y, layout.left + richTextPdfFormatting.blockquoteRuleOffsetPt);
+      doc.y += richTextPdfFormatting.listBlockGapPt;
       doc.x = layout.left;
       return;
     }
     case "codeBlock": {
       const text = children.map(nodeText).join("");
       const width = contentWidth(layout);
+      doc.y += richTextPdfFormatting.listBlockGapPt;
       ensureSpace(doc, paragraphHeight(doc, text, width, 9));
       doc.font("Courier").fontSize(9);
       doc.fillColor(ink).text(text || " ", layout.left, doc.y, { width, lineGap: bodyLineGap });
       doc.font(bodyFont).fontSize(bodyFontSize).fillColor(ink);
-      doc.y += 8;
+      doc.y += richTextPdfFormatting.listBlockGapPt;
       doc.x = layout.left;
       return;
     }
@@ -319,26 +336,18 @@ export async function buildSessionMaterialsPdf(title: string, blocks: readonly S
     const richText = block.blockType === "rich_text" ? block.richTextContent : null;
     if (richText) assertRichTextSupported(richText);
     if (block.title?.trim()) {
-      doc.font("Helvetica-Bold").fontSize(16);
+      doc.font("Helvetica-Bold").fontSize(richTextPdfFormatting.pageTitleFontSizePt);
       const blockTitleHeight = doc.heightOfString(block.title, { width: contentWidth(layout) });
-      let followingContentHeight = doc.currentLineHeight(true) + 8;
       const firstRichNode = richText && typeof richText === "object" ? childrenOf(richText as RichNode)[0] as RichNode | undefined : undefined;
-      if (firstRichNode?.type === "heading") {
-        const level = (firstRichNode.attrs as Record<string, unknown> | undefined)?.level;
-        const headingSize = level === 1 ? 23 : level === 2 ? 18 : 14;
-        doc.font("Helvetica-Bold").fontSize(headingSize);
-        const firstHeadingHeight = doc.heightOfString(nodeText(firstRichNode) || " ", { width: contentWidth(layout), lineGap: bodyLineGap });
-        const nextRichNode = childrenOf(richText as RichNode)[1] as RichNode | undefined;
-        const nextSize = nextRichNode?.type === "heading"
-          ? ((nextRichNode.attrs as Record<string, unknown> | undefined)?.level === 1 ? 23 : (nextRichNode.attrs as Record<string, unknown> | undefined)?.level === 2 ? 18 : 14)
-          : bodyFontSize;
-        followingContentHeight = firstHeadingHeight + Math.max(doc.currentLineHeight(true), nextSize * 1.2) + 12;
-        doc.font("Helvetica-Bold").fontSize(16);
-      }
-      ensureSpace(doc, blockTitleHeight + followingContentHeight + 7);
-      doc.fillColor(primary).text(block.title, layout.left, doc.y, { width: contentWidth(layout) });
+      const firstNodeGap = firstRichNode?.type === "heading"
+        ? richTextPdfHeadingGap((firstRichNode.attrs as Record<string, unknown> | undefined)?.level)
+        : richTextPdfFormatting.paragraphGapPt;
+      ensureSpace(doc, blockTitleHeight + doc.currentLineHeight(true) + firstNodeGap);
+      doc.fillColor(ink).text(block.title, layout.left, doc.y, { width: contentWidth(layout) });
       doc.font(bodyFont).fontSize(bodyFontSize).fillColor(ink);
-      doc.y += 7;
+      if (firstRichNode?.type !== "heading" && firstRichNode?.type !== "bulletList" && firstRichNode?.type !== "orderedList") {
+        doc.y += richTextPdfFormatting.paragraphGapPt;
+      }
     }
     if (block.blockType === "rich_text") {
       if (!richText) throw new Error("Session page content is missing");

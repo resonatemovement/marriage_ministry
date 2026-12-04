@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { RichTextReadOnly } from "@/features/session-builder/rich-text-editor";
 import { richTextSummary, richTextSummaryOverflows } from "./rich-text-summary-model";
 
-const expandedRichTextClass = "min-w-0 max-w-full p-0 [overflow-wrap:anywhere] [&_.tiptap]:min-w-0 [&_.tiptap]:break-words [&_.tiptap>p+p]:mt-3 [&_.tiptap>h2]:mb-2 [&_.tiptap>h2]:mt-6 [&_.tiptap>h3]:mb-2 [&_.tiptap>h3]:mt-5 [&_.tiptap_ul]:my-3 [&_.tiptap_ol]:my-3 [&_.tiptap_blockquote]:my-3";
+const expandedRichTextClass = "min-w-0 max-w-full p-0 [overflow-wrap:anywhere] [&_.tiptap]:min-w-0 [&_.tiptap]:break-words";
 
 export function RichTextSummary({ content, title, emptyText, showTitle = true, className, titleClassName, expanded, onExpandedChange }: {
   content: unknown;
@@ -59,7 +59,7 @@ export function RichTextSummaryBody({ content, excerpt, expanded, bodyRef }: {
   bodyRef?: Ref<HTMLParagraphElement>;
 }) {
   if (expanded && isRichTextDocument(content)) {
-    return <div className="mt-3 min-w-0 max-w-full text-sm text-text-muted">
+    return <div className="mt-3 min-w-0 max-w-full text-sm text-text-primary">
       <RichTextReadOnly content={content} compact contentClassName={expandedRichTextClass} />
     </div>;
   }

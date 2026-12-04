@@ -11,11 +11,12 @@ import { focusFirstDialogTextField } from "@/components/ui/dialog-focus";
 import { cn } from "@/lib/utils";
 import { richTextLinkAttributes } from "./model";
 import { isRichTextColor, richTextColorHex, richTextColorPalette, type RichTextColor } from "./rich-text-colors";
+import { richTextDocumentContentClassName } from "./rich-text-formatting";
 
 const toolbarButtonClass = "group relative inline-grid size-9 shrink-0 place-items-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-text-primary focus-visible:bg-surface focus-visible:text-text-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
 const toolbarTooltipClass = "z-[100] max-w-[calc(100vw-1rem)] whitespace-nowrap rounded bg-text-primary px-2 py-1 text-xs font-medium text-white shadow-md";
-const richTextContentClass = "max-w-none p-4 text-sm focus-within:outline-none [&_.tiptap]:outline-none [&_p[data-text-size=small]]:text-[12px] [&_p[data-text-size=small]]:leading-[1.5] [&_.tiptap_h2]:font-heading [&_.tiptap_h2]:text-2xl [&_.tiptap_h2]:font-extrabold [&_.tiptap_h2]:leading-tight [&_.tiptap_h2]:text-text-primary [&_.tiptap_h3]:font-heading [&_.tiptap_h3]:text-lg [&_.tiptap_h3]:font-bold [&_.tiptap_h3]:leading-tight [&_.tiptap_h3]:text-text-primary [&_.tiptap_ul]:list-disc [&_.tiptap_ul]:pl-6 [&_.tiptap_ol]:list-decimal [&_.tiptap_ol]:pl-6 [&_.tiptap_li]:my-1 [&_.tiptap_ul_ul]:list-[circle] [&_.tiptap_ol_ol]:list-[lower-alpha] [&_.tiptap_a]:text-brand-primary [&_.tiptap_a]:underline [&_.tiptap_a]:underline-offset-2 [&_.tiptap_a]:hover:text-brand-primary/80 [&_.tiptap_a]:focus-visible:rounded-sm [&_.tiptap_a]:focus-visible:outline-2 [&_.tiptap_a]:focus-visible:outline-offset-2 [&_.tiptap_a]:focus-visible:outline-brand-primary";
-const richTextEditorContentClass = `${richTextContentClass} [&_.tiptap]:min-h-40`;
+const richTextContentClass = richTextDocumentContentClassName;
+const richTextEditorContentClass = `${richTextDocumentContentClassName} [&_.tiptap]:min-h-40`;
 export const richTextEditorViewportClass = "max-h-[min(28rem,45vh)] overflow-y-auto overscroll-contain sm:max-h-[28rem]";
 
 export const paragraphTextSizeExtension = Extension.create({

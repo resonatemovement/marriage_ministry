@@ -45,6 +45,7 @@ describe("Counselor Material modal viewer", () => {
     expect(source).toContain("credentials: \"same-origin\"");
     expect(source).toContain("cache: \"no-store\"");
     expect(source).toContain("pendingAction !== null");
+    expect(source).toContain('<RichTextDocument className="mx-auto max-w-5xl p-5 sm:p-8" title={selected.title} content={selected.richTextContent} />');
   });
 
   it("shows an informative empty state rather than offering an empty PDF", () => {
