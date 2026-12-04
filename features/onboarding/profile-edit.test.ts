@@ -15,9 +15,10 @@ describe("My Profile save feedback", () => {
   it("preserves field-level validation, entered values, photo feedback, and pending state", () => {
     expect(component).toContain("validateOnboarding({");
     expect(component).toContain('role="alert"');
-    expect(component).toContain("defaultValue={firstName}");
-    expect(component).toContain("defaultValue={lastName}");
-    expect(component).toContain("defaultValue={formatPhoneInput(phone)}");
+    expect(component).toContain("value={fields.firstName}");
+    expect(component).toContain("value={fields.lastName}");
+    expect(component).toContain("value={fields.phone}");
+    expect(component).toContain("useUnsavedChanges(dirty, `profile-edit:${profileId}`)");
     expect(component).toContain('onSaved={() => setPhotoMessage("Profile photo saved.")}');
     expect(component).toContain("disabled={pending}");
     expect(component).toContain('pending ? "Saving..."');

@@ -13,6 +13,7 @@ import { orderCouplePartners, type PartnerGender } from "@/features/people/partn
 import { rescheduleCaseAssessment, saveCaseAssessmentSchedule, saveCounselorAssessmentPreference } from "./counselor-management-actions";
 import { assessmentBlocksSessionAdvancement, type CounselorAssessment, type CounselorAssessmentSession } from "./counselor-management-model";
 import { AssessmentSummary, assessmentViewResultsClassName } from "./assessment-summary";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 function statusLabel(status: CounselorAssessment["partners"][number]["status"]) {
   return status === "completed" ? "Submitted" : status === "in_progress" ? "In Progress" : status === "not_started" ? "Not Started" : "Not Assigned";
@@ -60,12 +61,14 @@ function CaseSchedule({ caseId, assessment, sessions, completedSessionIds, prefe
   const { schedule, publishedVersionId, systemDefaultSessionId } = assessment;
   const initialSessionId = schedule?.sessionId ?? preferenceSessionId ?? systemDefaultSessionId ?? sessions[0]?.id ?? "";
   const [selectedSessionId, setSelectedSessionId] = useState(initialSessionId);
+  const [savedScheduleSessionId, setSavedScheduleSessionId] = useState(initialSessionId);
   const [preferenceSession, setPreferenceSession] = useState(preferenceSessionId ?? systemDefaultSessionId ?? sessions[0]?.id ?? "");
   const [savedPreference, setSavedPreference] = useState(preferenceSession);
   const [pending, startTransition] = useTransition();
   const caseSessions = sessions.filter((session) => !completedSessionIds.includes(session.id) || session.id === schedule?.sessionId);
   const currentSession = caseSessions.find((session) => session.id === selectedSessionId);
   const defaultSessionId = preferenceSessionId ?? systemDefaultSessionId;
+  useUnsavedChanges(selectedSessionId !== savedScheduleSessionId || preferenceSession !== savedPreference, `assessment-schedule:${caseId}:${assessment.id}`);
   const selectedIsCurrent = schedule?.sessionId === selectedSessionId;
   const canSchedule = Boolean((schedule || publishedVersionId) && selectedSessionId && currentSession && !selectedIsCurrent);
 
@@ -74,7 +77,7 @@ function CaseSchedule({ caseId, assessment, sessions, completedSessionIds, prefe
       startTransition(async () => {
         const result = await rescheduleCaseAssessment(caseId, assessment.id, selectedSessionId);
         if (result.error) showErrorToast(result.error);
-        else showSuccessToast("Assessment schedule saved. Existing participant progress was preserved.");
+        else { setSavedScheduleSessionId(selectedSessionId); showSuccessToast("Assessment schedule saved. Existing participant progress was preserved."); }
       });
       return;
     }
@@ -83,7 +86,7 @@ function CaseSchedule({ caseId, assessment, sessions, completedSessionIds, prefe
       const targetSessionId = !schedule && selectedSessionId === defaultSessionId ? null : selectedSessionId;
       const result = await saveCaseAssessmentSchedule(caseId, assessment.id, publishedVersionId, targetSessionId);
       if (result.error) showErrorToast(result.error);
-      else showSuccessToast("Assessment schedule saved.");
+      else { setSavedScheduleSessionId(selectedSessionId); showSuccessToast("Assessment schedule saved."); }
     });
   }
 

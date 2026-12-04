@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 
 import { sendPasswordReset } from "./password-reset-actions";
 import { isValidResetEmail } from "./password-reset";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 export function ForgotPasswordForm() {
   const submitting = useRef(false);
@@ -15,6 +16,7 @@ export function ForgotPasswordForm() {
   const [pending, setPending] = useState(false);
   const [touched, setTouched] = useState(false);
   const valid = isValidResetEmail(email);
+  useUnsavedChanges(Boolean(email) && !submitted, "auth:forgot-password");
   const visibleError = error || (touched && email && !valid ? "Enter a valid email address." : "");
 
   async function submit(event: FormEvent<HTMLFormElement>) {

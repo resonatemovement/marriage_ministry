@@ -33,7 +33,7 @@ describe("Intake referral UI and server-action contract", () => {
     expect(manager).toContain('selection?.status === status ? intakeActionForStatus(status, selection.action, canInvite) : ""');
     expect(manager).toContain("setSelection({ status, action: value as IntakeRequestAction });");
     expect(manager).toContain("function resetFormState()");
-    expect(manager).toContain("setSelection(null);");
+    expect(manager).toContain("setSelection(initialAction ? { status, action: initialAction } : null);");
     expect(manager).toContain('setReasonCode("");');
     expect(manager).toContain('setReasonDetail("");');
     expect(manager).toContain("router.refresh();");

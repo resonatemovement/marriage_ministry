@@ -6,12 +6,11 @@ import { ArrowLeft, ArrowRight, Eye } from "lucide-react";
 
 import { HomeworkEditorProvider, useHomeworkEditorState } from "@/features/homework/homework-editor-state";
 import { editorStateIsDirty, initialSessionEditorState, restoreSessionEditorState, sessionEditorPageIsDirty, sessionEditorServerRevision, sessionPublishError, sessionSaveError, type SessionEditorState, type StagedMaterialBlock } from "./editor-model";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { saveSessionBuilderState } from "./save-session-state";
 import { SessionMaterialEditor } from "./session-material-editor";
 import { SessionWorkspaceNavigation } from "./session-workspace-navigation";
-import { eligibleInternalNavigation } from "./navigation-guard";
 import { SessionPreviewProvider, type SessionPreviewTab } from "./session-preview-context";
 import { SessionPreview } from "./session-preview";
 import type { SessionWorkspace } from "./workspace";
@@ -60,19 +59,17 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
   const [counselorBaseline, setCounselorBaseline] = useState<CounselorMaterialState>(counselorMaterial);
   const [pending, startTransition] = useTransition();
   const pendingRef = useRef(false);
-  const [discardOpen, setDiscardOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewTab, setPreviewTab] = useState<SessionPreviewTab>("material");
   const [publishActionError, setPublishActionError] = useState<string | null>(null);
   const [resourceAccess, setResourceAccess] = useState<Record<string, string>>({});
-  const pendingDestinationRef = useRef<string | null>(null);
-  const bypassDestinationRef = useRef<string | null>(null);
   const tabIdRef = useRef<string | null>(null);
   const [syncedSessionRevision, setSyncedSessionRevision] = useState(() => sessionEditorServerRevision(session, blocks, counselorMaterial.draftId, counselorMaterial.publishedVersionNumber));
   const dirty = editorStateIsDirty(editor, baseline);
   const counselorDirty = counselorMaterialIsDirty(counselorEditor, counselorBaseline);
   const counselorHasUnpublishedChanges = counselorMaterialHasUnpublishedChanges(counselorEditor);
   const pageDirty = sessionEditorPageIsDirty(dirty, homeworkDirty) || counselorDirty;
+  const { requestNavigation } = useUnsavedChanges(pageDirty, `session-builder:${session?.id ?? "new"}`);
   const currentSessionRevision = sessionEditorServerRevision(session, blocks, counselorMaterial.draftId, counselorMaterial.publishedVersionNumber);
   if (session && !pageDirty && syncedSessionRevision !== currentSessionRevision) {
     const next = initialSessionEditorState(session, blocks);
@@ -94,23 +91,8 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
     if (!session) return;
     const request = sessionNavigationRequest(sessionId, session.id, activeWorkspace, pageDirty);
     if (!request.destination) return;
-    if (request.requiresConfirmation) {
-      pendingDestinationRef.current = request.destination;
-      setDiscardOpen(true);
-      return;
-    }
-    router.push(request.destination);
+    requestNavigation(request.destination);
   }
-
-  useEffect(() => {
-    if (!pageDirty) return;
-    function warnOnUnload(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    window.addEventListener("beforeunload", warnOnUnload);
-    return () => window.removeEventListener("beforeunload", warnOnUnload);
-  }, [pageDirty]);
 
   useEffect(() => {
     if (!session?.id) return;
@@ -151,37 +133,6 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
     return () => window.removeEventListener("storage", refreshAfterOtherTabMove);
   }, [session?.id, pageDirty, router]);
 
-  useEffect(() => {
-    if (!pageDirty) return;
-    function interceptInternalNavigation(event: MouseEvent) {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      const link = target.closest("a");
-      if (!link) return;
-      const destination = eligibleInternalNavigation({
-        href: link.href,
-        currentHref: window.location.href,
-        button: event.button,
-        metaKey: event.metaKey,
-        ctrlKey: event.ctrlKey,
-        shiftKey: event.shiftKey,
-        altKey: event.altKey,
-        target: link.target,
-        download: link.hasAttribute("download"),
-        sessionId: editor.sessionId ?? session?.id ?? undefined,
-      });
-      if (!destination) return;
-      if (bypassDestinationRef.current === destination) {
-        bypassDestinationRef.current = null;
-        return;
-      }
-      event.preventDefault();
-      pendingDestinationRef.current = destination;
-      setDiscardOpen(true);
-    }
-    document.addEventListener("click", interceptInternalNavigation, true);
-    return () => document.removeEventListener("click", interceptInternalNavigation, true);
-  }, [pageDirty, editor.sessionId, session?.id]);
 
   function updateEditor(update: (current: SessionEditorState) => SessionEditorState) {
     setPublishActionError(null);
@@ -342,7 +293,7 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
 
     <div className="mt-8 flex flex-wrap items-center justify-end gap-3 border-t border-border pt-5">
       {pageDirty ? <span role="status" className="mr-auto text-xs font-medium text-text-muted">Unsaved changes</span> : null}
-      {firstSave ? <button type="button" onClick={() => router.push("/session-builder")} className="min-h-10 rounded-md px-3 py-2 text-sm font-semibold text-text-muted transition hover:bg-surface-muted hover:text-text-primary">Cancel</button> : <button type="button" onClick={() => { discardLocalChanges(); homeworkEditor.discard(); }} disabled={!pageDirty || pending} className="min-h-10 rounded-md px-3 py-2 text-sm font-semibold text-text-muted transition hover:bg-surface-muted hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50">Discard Changes</button>}
+      {firstSave ? <button type="button" onClick={() => requestNavigation("/session-builder")} className="min-h-10 rounded-md px-3 py-2 text-sm font-semibold text-text-muted transition hover:bg-surface-muted hover:text-text-primary">Cancel</button> : <button type="button" onClick={() => { discardLocalChanges(); homeworkEditor.discard(); }} disabled={!pageDirty || pending} className="min-h-10 rounded-md px-3 py-2 text-sm font-semibold text-text-muted transition hover:bg-surface-muted hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50">Discard Changes</button>}
       {!archived && activeWorkspace === "counselor-material" && canManageCounselorMaterial ? <>
         <button type="button" onClick={() => save("save")} disabled={pending || !counselorDirty} className="min-h-10 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primary/90 disabled:opacity-60">
           {pending ? "Saving..." : counselorEditor.draftId ? "Save Changes" : "Save Draft"}
@@ -362,8 +313,5 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
     </div>
 
     </section>
-    <AlertDialog open={discardOpen} onOpenChange={(open) => { setDiscardOpen(open); if (!open) pendingDestinationRef.current = null; }}>
-      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle><AlertDialogDescription>You have changes that haven’t been saved.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel onClick={() => { pendingDestinationRef.current = null; }}>Keep Editing</AlertDialogCancel><AlertDialogAction onClick={() => { const destination = pendingDestinationRef.current; pendingDestinationRef.current = null; setDiscardOpen(false); if (destination) { bypassDestinationRef.current = destination; router.push(destination); queueMicrotask(() => { if (bypassDestinationRef.current === destination) bypassDestinationRef.current = null; }); } }}>Discard Changes</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
-    </AlertDialog>
   </div>;
 }

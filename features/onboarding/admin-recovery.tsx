@@ -10,6 +10,7 @@ import { formatPhoneInput } from "./phone";
 import { PhoneInput } from "./phone-input";
 import { profilePhotoSourceError } from "./profile-photo-contract";
 import { photoSelectionFeedback, photoUploadFailed, photoUploadStarted, photoUploadSucceeded, PHOTO_UPLOAD_SUCCESS } from "./photo-feedback";
+import { useFormUnsavedChanges, useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 type Campus = { id: string; name: string; active: boolean };
 type Props = { profileId: string; firstName: string; lastName: string; phone: string | null; campusId: string | null; email: string | null; missing: string[]; readinessVerified: boolean; stateEligible: boolean; completionEligible: boolean; campuses: Campus[] };
@@ -24,6 +25,9 @@ export function AdminOnboardingRecovery({ profileId, firstName, lastName, phone,
   const [pending, startTransition] = useTransition();
   const [phoneValue, setPhoneValue] = useState(formatPhoneInput(phone ?? ""));
   const photoInput = useRef<HTMLInputElement>(null);
+  const recoveryFormRef = useRef<HTMLFormElement>(null);
+  const { dirty, requestDiscard, markSaved } = useFormUnsavedChanges(recoveryFormRef, `admin-onboarding-recovery:${profileId}`, open);
+  useUnsavedChanges(Boolean(open && selectedPhoto), `admin-onboarding-photo:${profileId}`);
 
   const requirementsComplete = readinessVerified && completionEligible;
 
@@ -50,7 +54,10 @@ export function AdminOnboardingRecovery({ profileId, firstName, lastName, phone,
       }
       setPhotoFeedback(photoUploadSucceeded());
       setSelectedPhoto(null);
-      if (photoInput.current) photoInput.current.value = "";
+      if (photoInput.current) {
+        photoInput.current.value = "";
+        photoInput.current.dispatchEvent(new Event("change", { bubbles: true }));
+      }
       setError("");
       router.refresh();
     });
@@ -59,10 +66,10 @@ export function AdminOnboardingRecovery({ profileId, firstName, lastName, phone,
   return <section className="mt-5 min-w-0 rounded-md border border-warning-strong/25 bg-warning-soft p-4">
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
       <div className="min-w-0"><p className="text-sm font-semibold text-text-primary">{!readinessVerified ? "Unable to verify onboarding readiness" : requirementsComplete ? "Onboarding ready to complete" : "Onboarding incomplete"}</p>{!readinessVerified ? <p className="mt-1 text-sm text-text-muted">Refresh this page and try again. Completion is unavailable until requirements can be verified.</p> : requirementsComplete ? <p className="mt-1 text-sm text-text-muted">All required onboarding fields are present.</p> : <p className="mt-1 text-sm text-text-muted">Missing: {missing.join(", ")}</p>}<p className="mt-1 text-xs text-text-muted">Email is read-only: {email ?? "Not provided"}</p></div>
-      {readinessVerified && !requirementsComplete && stateEligible ? <button type="button" onClick={() => setOpen((value) => !value)} className="min-h-9 rounded-md bg-brand-primary px-3 py-1.5 text-sm font-semibold text-white">{open ? "Close" : "Recover onboarding"}</button> : null}
+      {readinessVerified && !requirementsComplete && stateEligible ? <button type="button" onClick={() => { if (open) requestDiscard(() => setOpen(false), dirty || Boolean(selectedPhoto)); else setOpen(true); }} className="min-h-9 rounded-md bg-brand-primary px-3 py-1.5 text-sm font-semibold text-white">{open ? "Close" : "Recover onboarding"}</button> : null}
     </div>
     {open && !requirementsComplete ? <>
-      <form className="mt-4 grid min-w-0 gap-3" onSubmit={(event) => { event.preventDefault(); setError(""); const data = new FormData(event.currentTarget); startTransition(async () => { const result = await recoverIncompleteProfile(data); if ("error" in result) return setError(result.error); setError("Details saved. Supply the required photo, then complete onboarding."); }); }}>
+      <form ref={recoveryFormRef} className="mt-4 grid min-w-0 gap-3" onSubmit={(event) => { event.preventDefault(); setError(""); const data = new FormData(event.currentTarget); startTransition(async () => { const result = await recoverIncompleteProfile(data); if ("error" in result) return setError(result.error); markSaved(); setError("Details saved. Supply the required photo, then complete onboarding."); }); }}>
         <input type="hidden" name="profileId" value={profileId} />
         <label className="grid min-w-0 gap-1 text-sm font-medium">First name<input name="firstName" defaultValue={firstName} required className="min-h-10 w-full min-w-0 rounded-md border border-border bg-white px-3" /></label>
         <label className="grid min-w-0 gap-1 text-sm font-medium">Last name<input name="lastName" defaultValue={lastName} required className="min-h-10 w-full min-w-0 rounded-md border border-border bg-white px-3" /></label>

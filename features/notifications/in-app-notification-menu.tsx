@@ -7,6 +7,7 @@ import { Bell } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { markInAppNotificationRead } from "./in-app-actions";
 import { showErrorToast } from "@/lib/toast";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 export type InAppNotification = {
   id: string;
@@ -26,22 +27,25 @@ export function InAppNotificationMenu({ notifications }: { notifications: InAppN
   const [rows, setRows] = useState(notifications);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
+  const { requestDiscard } = useUnsavedChanges(false);
   const unread = rows.filter((notification) => !notification.read_at).length;
 
   function openNotification(notification: InAppNotification) {
     const href = inAppNotificationHref(notification);
-    if (notification.read_at) {
-      router.push(href);
-      return;
-    }
-    startTransition(async () => {
-      const result = await markInAppNotificationRead(notification.id);
-      if (!result.success) {
-        showErrorToast("This notification could not be opened. Refresh the page and try again.");
+    requestDiscard(() => {
+      if (notification.read_at) {
+        router.push(href);
         return;
       }
-      setRows((current) => current.map((row) => row.id === notification.id ? { ...row, read_at: new Date().toISOString() } : row));
-      router.push(href);
+      startTransition(async () => {
+        const result = await markInAppNotificationRead(notification.id);
+        if (!result.success) {
+          showErrorToast("This notification could not be opened. Refresh the page and try again.");
+          return;
+        }
+        setRows((current) => current.map((row) => row.id === notification.id ? { ...row, read_at: new Date().toISOString() } : row));
+        router.push(href);
+      });
     });
   }
 

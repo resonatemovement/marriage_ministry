@@ -7,12 +7,14 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 import { uploadOwnProfilePhoto } from "./actions";
 import { profilePhotoPath, profilePhotoSourceError } from "./profile-photo-contract";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 type Props = { profileId: string; hasPhoto: boolean; photoUrl: string | null; onSaved: (url: string) => void };
 
 export function ProfilePhotoField({ profileId, hasPhoto, photoUrl, onSaved }: Props) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  useUnsavedChanges(busy, `profile-photo-upload:${profileId}`);
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];

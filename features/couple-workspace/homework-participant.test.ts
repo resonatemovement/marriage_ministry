@@ -308,9 +308,8 @@ describe("participant Homework presentation", () => {
   });
 
   it("warns only while assignment answers are dirty", () => {
-    expect(participantSource).toContain("if (!dirty) return;");
-    expect(participantSource).toContain('window.addEventListener("beforeunload"');
-    expect(participantSource).toContain("eligibleInternalNavigation");
+    expect(participantSource).toContain('useUnsavedChanges(dirty, `couple-homework:${homework.progressId}`)');
+    expect(participantSource).not.toContain('window.addEventListener("beforeunload"');
   });
 
   it("keeps submitted selection answers visible and read-only", () => {

@@ -21,6 +21,7 @@ import { CLOSE_REASONS, intakeActionForStatus, intakeActionLabel, intakeRequestA
 import { INTAKE_STATUS_LABEL, type IntakeRequestStatus } from "./model";
 import { sendIntakeRequestInvite, takeIntakeRequestAction } from "./status-actions";
 import { DeleteIntakeRequest } from "./delete-request";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 type ActionSelection = { status: IntakeRequestStatus; action: IntakeRequestAction };
 type IntakeStatusManagerProps = { requestId: string; status: IntakeRequestStatus; isSuperAdmin: boolean; coupleName: string; deleteEligible: boolean; canInvite?: boolean };
@@ -41,6 +42,8 @@ function IntakeStatusForm({ requestId, status, isSuperAdmin, coupleName, deleteE
   const invited = status === "invited";
   const unavailable = status === "ready_to_invite";
   const validReferralReason = normalizeIntakeReferralReason(reasonDetail) !== null;
+  const initialAction = actions[0] ?? "";
+  useUnsavedChanges(Boolean(selectedAction !== initialAction || reasonCode || reasonDetail), `intake-review:${requestId}`);
 
   function successMessage(completedAction: IntakeRequestAction) {
     if (completedAction === "start_review") return "Intake request review started successfully.";
@@ -50,7 +53,7 @@ function IntakeStatusForm({ requestId, status, isSuperAdmin, coupleName, deleteE
   }
 
   function resetFormState() {
-    setSelection(null);
+    setSelection(initialAction ? { status, action: initialAction } : null);
     setReasonCode("");
     setReasonDetail("");
     setConfirmReferral(false);

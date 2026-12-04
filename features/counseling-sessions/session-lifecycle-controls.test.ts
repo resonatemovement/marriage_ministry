@@ -12,7 +12,7 @@ describe("lifecycle scheduling date control", () => {
     expect(controls).toContain('<DatePicker label="Meeting date" value={meetingDate} required minDate={minimumMeetingDate} error={dateError}');
     expect(controls.match(/<DatePicker\b/g)).toHaveLength(1);
     expect(controls).toContain('<input type="hidden" name="date" value={meetingDate} />');
-    expect(controls).toContain('<form noValidate');
+    expect(controls).toContain('<form ref={lifecycleFormRef} noValidate');
     expect(controls).toContain('onSubmit={submit}');
     expect(controls).not.toContain('action={submit}');
     expect(controls).toContain("event.preventDefault()");

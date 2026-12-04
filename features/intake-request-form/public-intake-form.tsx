@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
 
 import { DatePicker } from "@/components/ui/date-picker";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 import {
   Select,
   SelectContent,
@@ -299,6 +300,7 @@ export function PublicIntakeForm({ campuses }: { campuses: Campus[] }) {
   const finalErrors = getVisibleSubmissionErrors(draft, touchedFields, activeCampusIds);
   const canContinue = canAdvanceIntakeStep(step, draft, activeCampusIds);
   const canSubmit = canSubmitIntake(draft, activeCampusIds);
+  useUnsavedChanges(!submitted && JSON.stringify(draft) !== JSON.stringify(emptyDraft()), "public-intake-request");
   const setDraft = (next: IntakeDraft) => {
     setDraftState(next);
     setSubmissionError(null);

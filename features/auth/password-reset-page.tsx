@@ -10,6 +10,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 import { saveResetPassword, verifyPasswordRecovery } from "./password-reset";
 import { passwordError } from "./password-validation";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 export function PasswordResetPage({ tokenHash, type }: { tokenHash: string | null; type: string | null }) {
   const router = useRouter();
@@ -20,6 +21,7 @@ export function PasswordResetPage({ tokenHash, type }: { tokenHash: string | nul
   const [error, setError] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [savedCredentials, setSavedCredentials] = useState({ password: "", confirmation: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [pending, setPending] = useState(false);
@@ -30,6 +32,8 @@ export function PasswordResetPage({ tokenHash, type }: { tokenHash: string | nul
     : confirmation.length > 0 && password !== confirmation
       ? "Passwords do not match."
       : "";
+  const dirty = password !== savedCredentials.password || confirmation !== savedCredentials.confirmation;
+  useUnsavedChanges(validRecovery && !updated && dirty, "auth:password-reset");
 
   useEffect(() => {
     if (verificationStarted.current) return;
@@ -78,11 +82,13 @@ export function PasswordResetPage({ tokenHash, type }: { tokenHash: string | nul
     }
 
     if (result.status === "updated-signout-failed") {
+      setSavedCredentials({ password, confirmation });
       setUpdated(true);
       setError("Your password was updated, but we could not end this recovery session. Please try again before signing in.");
       return;
     }
 
+    setSavedCredentials({ password, confirmation });
     router.replace("/login?passwordReset=success");
     router.refresh();
   }

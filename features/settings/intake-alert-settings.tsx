@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 
 import { Input } from "@/components/ui/input";
 import { showErrorToast, showSuccessToast } from "@/lib/toast";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 import { saveIntakeAlertSettings } from "./intake-alert-settings-actions";
 import { INTAKE_ALERT_HOURS_MAX, INTAKE_ALERT_HOURS_MIN, type IntakeAlertSettings, type IntakeAlertSettingsErrors } from "./intake-alert-settings-model";
@@ -34,6 +35,7 @@ export function IntakeAlertSettingsForm({ initialSettings }: { initialSettings: 
   };
   const valid = fields.every(([key]) => !clientError(value[key]));
   const dirty = fields.some(([key]) => Number(value[key]) !== saved[key]);
+  useUnsavedChanges(dirty, "settings:intake-alerts");
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

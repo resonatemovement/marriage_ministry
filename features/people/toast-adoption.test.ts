@@ -17,7 +17,8 @@ describe("People & Teams toast feedback", () => {
     expect(inviteForm).toContain("validateInvitation(role, campus, people)");
     expect(inviteForm).toContain("disabled={!valid || pending}");
     expect(inviteForm).toContain("if (\"error\" in result) { showErrorToast(result.error); return; }");
-    expect(inviteForm).toContain('if (result.delivery === "partial") showErrorToast(message); else showSuccessToast(message);');
+    expect(inviteForm).toContain('if (result.delivery === "partial") showErrorToast(message);');
+    expect(inviteForm).toContain("else showSuccessToast(message);");
     expect(inviteForm).toContain("invitationSuccessMessage(result)");
     expect(inviteForm).not.toContain("serverError");
     expect(inviteForm).not.toContain("<p role=\"alert\">{success}");

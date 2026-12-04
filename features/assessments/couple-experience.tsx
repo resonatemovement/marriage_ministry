@@ -7,6 +7,7 @@ import { RadioGroup } from "radix-ui";
 import { ArrowLeft, ArrowRight, Check, ClipboardCheck, RotateCcw } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { AssessmentSummary, assessmentViewResultsClassName } from "./assessment-summary";
 import { assessmentCanSubmit, assessmentResumeIndex, assessmentResultsAreAvailable, assessmentResultsInDisplayOrder, coupleAssessmentNavigationReducer, nextAssessmentQuestionIndex, previousAssessmentQuestionIndex, type CoupleAssessmentHistoryItem, type CoupleAssessmentResult, type CoupleAssessmentStatus } from "./couple-model";
 import type { CoupleAssessmentData, CoupleAssessmentSummary } from "./couple-queries";
@@ -137,14 +138,9 @@ export function CoupleAssessmentExperience({ assessment }: { assessment: CoupleA
 
   const currentAnswer = question ? answers[question.id] : undefined;
   const currentAnswerSaved = Boolean(question && currentAnswer && savedAnswers[question.id] === currentAnswer);
+  useUnsavedChanges(Boolean(attemptId && question && currentAnswer && !currentAnswerSaved), `couple-assessment:${attemptId ?? "none"}`);
   const canReview = questions.length > 0 && questions.every((item) => Boolean(savedAnswers[item.id]));
   const progress = questions.length ? Math.round(((review ? questions.length : questionIndex + 1) / questions.length) * 100) : 0;
-  useEffect(() => {
-    if (!question || !currentAnswer || currentAnswerSaved) return;
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
-    window.addEventListener("beforeunload", warnBeforeUnload);
-    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
-  }, [question, currentAnswer, currentAnswerSaved]);
   if (assessment.status === "unavailable") return <AssessmentPageShell assessment={assessment}><Card className="p-5"><h2 className="font-heading text-xl font-bold text-text-primary">Assessment unavailable</h2><p className="mt-2 text-sm text-text-muted">This Assessment does not have published questions yet. Please contact your Counselor.</p></Card></AssessmentPageShell>;
   if (submitted) return <AssessmentPageShell assessment={assessment} eyebrow="ASSESSMENT">
     <div className={assessment.partnerResults ? "grid gap-5 md:grid-cols-2" : "space-y-5"}>

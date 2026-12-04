@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 
 import { emptyDraft } from "./validation";
 import {
@@ -27,6 +28,11 @@ function validDraft() {
 }
 
 describe("intake submission validation and mapping", () => {
+  it("registers the in-progress public intake draft with the shared unsaved-change guard", () => {
+    const component = readFileSync("features/intake-request-form/public-intake-form.tsx", "utf8");
+    expect(component).toContain('useUnsavedChanges(!submitted && JSON.stringify(draft) !== JSON.stringify(emptyDraft()), "public-intake-request")');
+  });
+
   it("normalizes a complete form and maps date-only values for the RPC", () => {
     const draft = validDraft();
     expect(canSubmitIntake(draft, [campusId])).toBe(true);

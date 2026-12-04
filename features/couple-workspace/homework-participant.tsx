@@ -10,8 +10,8 @@ import { HomeworkPageNavigation } from "@/features/homework/homework-page-naviga
 import { homeworkProgressLabel, type HomeworkProgressStatus } from "@/features/homework/presentation";
 import type { HomeworkAnswerChoice, HomeworkResponseValue } from "@/features/homework/selection-question";
 import type { HomeworkPage } from "@/features/homework/homework-editor-model";
-import { eligibleInternalNavigation } from "@/features/session-builder/navigation-guard";
 import { showErrorToast, showSuccessToast } from "@/lib/toast";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { RichTextReadOnly } from "@/features/session-builder/rich-text-editor";
 import type { Json } from "@/types/database.generated";
 import { sideBySideAnswerColumn, sideBySideAnswerRows, type SideBySideAnswerRow, type SideBySideResponseConfig, type SideBySideResponseSide } from "@/features/homework/side-by-side-response";
@@ -238,25 +238,7 @@ function HomeworkAssignment({ homework, readOnly, showHeader, onDirtyChange, onS
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
-    const warnBeforeNavigation = (event: MouseEvent) => {
-      const anchor = event.target instanceof Element ? event.target.closest("a") : null;
-      if (!anchor) return;
-      const destination = eligibleInternalNavigation({ href: anchor.href, currentHref: window.location.href, button: event.button, metaKey: event.metaKey, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey, altKey: event.altKey, target: anchor.target, download: anchor.hasAttribute("download") });
-      if (destination && !window.confirm("You have unsaved Homework changes. Leave without saving?")) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    };
-    window.addEventListener("beforeunload", warnBeforeUnload);
-    document.addEventListener("click", warnBeforeNavigation, true);
-    return () => {
-      window.removeEventListener("beforeunload", warnBeforeUnload);
-      document.removeEventListener("click", warnBeforeNavigation, true);
-    };
-  }, [dirty]);
+  useUnsavedChanges(dirty, `couple-homework:${homework.progressId}`);
 
   function updateAnswer(blockId: string, answer: ParticipantHomeworkAnswer) {
     setAnswers((current) => ({ ...current, [blockId]: answer }));

@@ -12,12 +12,13 @@ vi.mock("@/components/ui/select", () => ({
   SelectContent: ({ children }: { children: ReactNode }) => createElement("div", null, children),
   SelectItem: ({ children }: { children: ReactNode }) => createElement("div", null, children),
 }));
-vi.mock("radix-ui", () => {
+vi.mock("radix-ui", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("radix-ui")>();
   const Wrapper = ({ children }: { children: ReactNode }) => createElement("div", null, children);
   const Trigger = ({ children }: { children: ReactNode }) => createElement("div", null, children);
   const Content = ({ children }: { children: ReactNode }) => createElement("div", { role: "dialog" }, children);
   const Close = ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) => createElement("button", props, children);
-  return { Dialog: { Root: Wrapper, Trigger, Portal: Wrapper, Overlay: () => null, Content, Title: Wrapper, Description: Wrapper, Close } };
+  return { ...actual, Dialog: { Root: Wrapper, Trigger, Portal: Wrapper, Overlay: () => null, Content, Title: Wrapper, Description: Wrapper, Close } };
 });
 vi.mock("./counselor-management-actions", () => ({ saveCaseAssessmentSchedule: vi.fn(), saveCounselorAssessmentPreference: vi.fn() }));
 

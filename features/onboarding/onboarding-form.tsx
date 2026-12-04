@@ -9,16 +9,20 @@ import { PhotoHandoff } from "./photo-handoff";
 import { formatPhoneInput } from "./phone";
 import { PhoneInput } from "./phone-input";
 import { validateOnboarding } from "./validation";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 type Props = { firstName: string; lastName: string; phone: string; email: string; campus: string; profileId: string; hasPhoto: boolean; photoUrl: string | null };
 
 export function OnboardingForm({ firstName, lastName, phone, email, campus, profileId, hasPhoto, photoUrl }: Props) {
   const router = useRouter();
   const [fields, setFields] = useState({ firstName, lastName, phone: formatPhoneInput(phone) });
+  const [persistedFields, setPersistedFields] = useState({ firstName, lastName, phone: formatPhoneInput(phone) });
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const [photo, setPhoto] = useState({ saved: hasPhoto, url: photoUrl });
+  const dirty = fields.firstName !== persistedFields.firstName || fields.lastName !== persistedFields.lastName || fields.phone !== persistedFields.phone;
+  useUnsavedChanges(dirty, `onboarding-profile:${profileId}`);
 
   function update(field: keyof typeof fields, value: string) {
     setFields((current) => ({ ...current, [field]: value }));
@@ -32,6 +36,7 @@ export function OnboardingForm({ firstName, lastName, phone, email, campus, prof
     startTransition(async () => {
       const result = await saveOnboardingProfile(fields);
       if (!result.success) return setError(result.error);
+      setPersistedFields(fields);
       setSaved(true);
     });
   }
@@ -43,6 +48,7 @@ export function OnboardingForm({ firstName, lastName, phone, email, campus, prof
     startTransition(async () => {
       const draft = await saveOnboardingProfile(fields);
       if (!draft.success) return setError(draft.error);
+      setPersistedFields(fields);
       const result = await completeOnboarding();
       if (!result.success) return setError(result.error);
       router.replace("/workspace"); router.refresh();

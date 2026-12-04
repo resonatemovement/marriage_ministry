@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { showErrorToast, showSuccessToast } from "@/lib/toast";
 
@@ -14,6 +14,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { DatePicker } from "@/components/ui/date-picker";
 import { TimeInput } from "@/components/ui/time-input";
 import { homeworkProgressLabel } from "@/features/homework/presentation";
+import { useFormUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { MeetingNotificationResendMenuItems, resendableMeetingNotificationPartners, type MeetingNotificationDelivery, type MeetingNotificationPartner } from "./meeting-notification-status";
 
 import { closeCounselingCaseIncomplete, completeCounselingProgram, completeInitialMeeting, completeSessionScheduleNext, rescheduleSessionMeeting, scheduleFollowupMeeting, scheduleInitialMeeting } from "./actions";
@@ -98,6 +99,7 @@ function AssessmentPrerequisiteNotice({ unavailable, assessments }: { unavailabl
 }
 
 export function SessionLifecycleControls({ card, partners = [], deliveries = [], assessmentPrerequisites = null, heading = "Next Step" }: { card: LifecycleCard; partners?: MeetingNotificationPartner[]; deliveries?: MeetingNotificationDelivery[]; assessmentPrerequisites?: AssessmentPrerequisites; heading?: string }) {
+  const lifecycleFormRef = useRef<HTMLFormElement>(null);
   const initialSessionId = card.state.nextSession?.id ?? card.publishedSessions[0]?.id ?? "";
   const initialSession = card.publishedSessions.find((session) => session.id === initialSessionId);
   const [mode, setMode] = useState<Mode | null>(null);
@@ -117,6 +119,7 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
   const [pending, startTransition] = useTransition();
   const meeting = card.state.meeting;
   const open = mode;
+  const { dirty, requestDiscard } = useFormUnsavedChanges(lifecycleFormRef, `session-lifecycle:${card.caseId}`, Boolean(open));
   const isInitial = card.state.kind === "initial";
   const isAuthored = card.state.kind === "session";
   const isFinalSession = Boolean(card.state.caseSession?.isFinal);
@@ -260,13 +263,13 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
         </div>
       </> : <p className="mt-2 text-sm text-text-muted">{primaryDescription}</p>}
     </Card>
-    <Sheet open={Boolean(open)} onOpenChange={(nextOpen) => { if (!nextOpen) close(); }}>
+    <Sheet open={Boolean(open)} onOpenChange={(nextOpen) => { if (!nextOpen) requestDiscard(close, dirty); }}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
           <SheetTitle>{open ? title[open] : "Meeting"}</SheetTitle>
           {open && open !== "complete-program" && open !== "close-case" ? <SheetDescription>Schedule a one-hour, in-person meeting.</SheetDescription> : null}
         </SheetHeader>
-        {open ? <form noValidate className="grid gap-4 px-6 pb-6" onSubmit={submit}>
+        {open ? <form ref={lifecycleFormRef} noValidate className="grid gap-4 px-6 pb-6" onSubmit={submit}>
           <input type="hidden" name="caseId" value={card.caseId} />
           {open === "reschedule-meeting" && meeting ? <input type="hidden" name="meetingId" value={meeting.id} /> : null}
           {open === "complete-session" && card.state.caseSession ? <input type="hidden" name="caseSessionId" value={card.state.caseSession.id} /> : null}

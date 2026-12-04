@@ -7,13 +7,17 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 import { enterOnboardingAfterPassword } from "./create-password-actions";
 import { passwordError } from "./password-validation";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 export function CreatePasswordForm() {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [savedCredentials, setSavedCredentials] = useState({ password: "", confirmation: "" });
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const dirty = password !== savedCredentials.password || confirmation !== savedCredentials.confirmation;
+  useUnsavedChanges(dirty, "auth:create-password");
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -26,6 +30,7 @@ export function CreatePasswordForm() {
       setPending(false);
       return setError("We could not save your password. Please try again.");
     }
+    setSavedCredentials({ password, confirmation });
     const result = await enterOnboardingAfterPassword();
     setPending(false);
     if (!result.success) return setError(result.error);

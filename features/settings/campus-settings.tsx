@@ -7,6 +7,7 @@ import { Pencil, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { showErrorToast, showSuccessToast } from "@/lib/toast";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 import { addCampus, renameCampus, setCampusActive } from "./campus-actions";
 import type { CampusListItem } from "./campus-queries";
@@ -17,18 +18,21 @@ export function CampusSettings({ initialCampuses }: { initialCampuses: CampusLis
   const router = useRouter();
   const [mode, setMode] = useState<Mode | null>(null);
   const [editing, setEditing] = useState<CampusListItem | null>(null);
+  const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const pendingRef = useRef(false);
+  const { requestDiscard } = useUnsavedChanges(Boolean(mode && name !== (editing?.name ?? "")), `campus-settings:${editing?.id ?? "new"}`);
 
   function open(modeValue: Mode, campus?: CampusListItem) {
     setError(null);
     setEditing(campus ?? null);
+    setName(campus?.name ?? "");
     setMode(modeValue);
   }
 
   function close() {
-    if (!pending && !pendingRef.current) setMode(null);
+    if (!pending && !pendingRef.current) requestDiscard(() => { setMode(null); setEditing(null); setName(""); }, Boolean(mode && name !== (editing?.name ?? "")));
   }
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -57,6 +61,7 @@ export function CampusSettings({ initialCampuses }: { initialCampuses: CampusLis
 
       setMode(null);
       setEditing(null);
+      setName("");
       showSuccessToast("Settings saved successfully.");
       router.refresh();
     });
@@ -131,7 +136,7 @@ export function CampusSettings({ initialCampuses }: { initialCampuses: CampusLis
         </SheetHeader>
         <form key={String(mode) + ":" + (editing?.id ?? "new")} onSubmit={submit} className="grid gap-4 p-6">
           <input type="hidden" name="id" value={editing?.id ?? ""} />
-          <label className="grid gap-1.5 text-sm font-medium text-text-primary">Campus name<input required name="name" maxLength={120} defaultValue={editing?.name ?? ""} className="min-h-10 rounded-md border border-border bg-white px-3 text-sm text-text-primary outline-none focus-visible:border-brand-primary focus-visible:ring-2 focus-visible:ring-brand-primary/20" /></label>
+          <label className="grid gap-1.5 text-sm font-medium text-text-primary">Campus name<input required name="name" maxLength={120} value={name} onChange={(event) => setName(event.target.value)} className="min-h-10 rounded-md border border-border bg-white px-3 text-sm text-text-primary outline-none focus-visible:border-brand-primary focus-visible:ring-2 focus-visible:ring-brand-primary/20" /></label>
           {error ? <p role="alert" className="text-sm text-danger-strong">{error}</p> : null}
           <div className="flex justify-end gap-3">
             <button type="button" onClick={close} disabled={pending} className="min-h-10 rounded-md px-3 text-sm font-semibold text-text-muted hover:bg-surface-muted">Cancel</button>

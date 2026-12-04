@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Download, ExternalLink, FileAudio, FileText, Pencil, RotateCcw, Save, Trash2, Upload } from "lucide-react";
 
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -11,6 +11,7 @@ import { formatResourceFileSize } from "./policy";
 import type { ResourceLibraryItem } from "./presentation";
 import { loadResourceDetail, removeResource, saveResourceMetadata, setResourceArchived } from "./actions";
 import { showErrorToast, showSuccessToast } from "@/lib/toast";
+import { useFormUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 type Detail = {
   title: string;
@@ -51,6 +52,8 @@ export function ResourceDetailSheet({ item, isAdmin, onClose, onChanged, onRepla
   const [pendingAction, setPendingAction] = useState<"archive" | "restore" | "delete" | null>(null);
   const [actionPending, setActionPending] = useState(false);
   const resourceId = item?.id;
+  const metadataFormRef = useRef<HTMLFormElement>(null);
+  const { dirty: metadataDirty, requestDiscard } = useFormUnsavedChanges(metadataFormRef, `resource-metadata:${resourceId ?? "none"}`, editing);
 
   useEffect(() => {
     let current = true;
@@ -135,7 +138,7 @@ export function ResourceDetailSheet({ item, isAdmin, onClose, onChanged, onRepla
   } satisfies Detail : null);
 
   return <>
-    <Sheet open={item !== null} onOpenChange={(open) => { if (!open && !actionPending) onClose(); }}>
+    <Sheet open={item !== null} onOpenChange={(open) => { if (!open && !actionPending) requestDiscard(onClose, metadataDirty); }}>
       <SheetContent side="right" className="w-[min(32rem,100vw)] max-w-none overflow-y-auto p-0 sm:w-[min(32rem,88vw)]">
         {activeDetail ? <>
           <SheetHeader className="border-b border-border px-5 py-5 pr-14 sm:px-6">
@@ -159,10 +162,10 @@ export function ResourceDetailSheet({ item, isAdmin, onClose, onChanged, onRepla
             </dl>
             {activeDetail.canManage ? <section className="grid gap-3 border-t border-border pt-4">
               <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-heading font-bold text-text-primary">Manage resource</h3><span className="text-xs text-text-muted">Updated {dateLabel(activeDetail.updatedAt)}</span></div>
-              {editing ? <form onSubmit={(event) => void saveDetails(event)} className="grid gap-3">
+              {editing ? <form ref={metadataFormRef} onSubmit={(event) => void saveDetails(event)} className="grid gap-3">
                 <label className="grid gap-1.5 text-sm font-medium">Title<input name="title" required maxLength={180} defaultValue={activeDetail.title} className="min-h-10 rounded-md border border-border bg-white px-3 outline-none focus:border-brand-primary" /></label>
                 <label className="grid gap-1.5 text-sm font-medium">Description<textarea name="description" maxLength={4000} rows={4} defaultValue={activeDetail.description ?? ""} className="resize-y rounded-md border border-border bg-white px-3 py-2 outline-none focus:border-brand-primary" /></label>
-                <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={() => setEditing(false)} className="min-h-10 rounded-md px-3 text-sm font-semibold text-text-muted">Cancel</button><button type="submit" disabled={saving} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-brand-primary px-3.5 text-sm font-semibold text-white disabled:opacity-60"><Save className="size-4" aria-hidden="true" />{saving ? "Saving..." : "Save details"}</button></div>
+                <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={() => requestDiscard(() => setEditing(false), metadataDirty)} className="min-h-10 rounded-md px-3 text-sm font-semibold text-text-muted">Cancel</button><button type="submit" disabled={saving} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-brand-primary px-3.5 text-sm font-semibold text-white disabled:opacity-60"><Save className="size-4" aria-hidden="true" />{saving ? "Saving..." : "Save details"}</button></div>
               </form> : <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-sidebar-accent px-3.5 text-sm font-semibold text-sidebar-active focus-visible:bg-surface-muted"><Pencil className="size-4" aria-hidden="true" />Edit details</button>
                 {!activeDetail.archivedAt && item ? <button type="button" onClick={() => onReplace(item)} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-sidebar-accent px-3.5 text-sm font-semibold text-sidebar-active focus-visible:bg-surface-muted"><Upload className="size-4" aria-hidden="true" />Replace file</button> : null}

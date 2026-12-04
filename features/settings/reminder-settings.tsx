@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { showErrorToast, showSuccessToast } from "@/lib/toast";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 import { saveReminderSettings } from "./reminder-settings-actions";
 import { REMINDER_HOURS_MAX, REMINDER_HOURS_MIN, type ReminderSettings as ReminderSettingsValue, type ReminderSettingsErrors } from "./reminder-settings-model";
@@ -28,6 +29,7 @@ export function ReminderSettings({ initialSettings }: { initialSettings: Reminde
   const [errors, setErrors] = useState<ReminderSettingsErrors>({});
   const [pending, startTransition] = useTransition();
   const dirty = JSON.stringify(value) !== JSON.stringify(saved);
+  useUnsavedChanges(dirty, "settings:reminders");
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

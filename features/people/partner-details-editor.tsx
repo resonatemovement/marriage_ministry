@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { formatPhoneInput, normalizePhone } from "@/features/onboarding/phone";
 import { showErrorToast, showSuccessToast } from "@/lib/toast";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { updateCouplePartnerDetails } from "./detail-actions";
 import { hasPartnerDetailsChanges, validatePartnerDetails, type PartnerDetailsFields } from "./partner-details-editor-model";
 
@@ -36,6 +37,7 @@ export function PartnerDetailsEditor({ coupleGroupId, profileId, firstName, last
   const original = fieldsFromProps(firstName, lastName, phone ?? "", gender);
   const errors = validatePartnerDetails(values);
   const changed = hasPartnerDetailsChanges(values, original);
+  const { requestDiscard } = useUnsavedChanges(open && changed, `partner-details:${profileId}`);
   const valid = Object.keys(errors).length === 0;
 
   function setField(field: Field, value: string) {
@@ -77,7 +79,7 @@ export function PartnerDetailsEditor({ coupleGroupId, profileId, firstName, last
     <button type="button" onClick={openEditor} aria-label={`Edit details for ${[firstName, lastName].filter(Boolean).join(" ")}`} className="mt-4 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-md border border-border bg-surface px-3 text-sm font-semibold text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted">
       <Pencil className="size-4" aria-hidden="true" />Edit Details
     </button>
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={(next) => { if (next) setOpen(true); else requestDiscard(() => setOpen(false), changed); }}>
       <SheetContent side="right" className="overflow-y-auto p-0">
         <SheetHeader className="border-b border-border px-6 py-5">
           <SheetTitle>Edit partner details</SheetTitle>
@@ -113,7 +115,7 @@ export function PartnerDetailsEditor({ coupleGroupId, profileId, firstName, last
             {fieldError("gender") ? <span id={`partner-gender-error-${profileId}`} role="alert" className="font-normal text-danger-strong">{fieldError("gender")}</span> : null}
           </div>
           <div className="flex flex-wrap justify-end gap-3 pt-2">
-            <button type="button" onClick={() => setOpen(false)} disabled={pending} className="min-h-10 rounded-md px-3 text-sm font-semibold text-text-muted hover:bg-surface-muted">Cancel</button>
+            <button type="button" onClick={() => requestDiscard(() => setOpen(false))} disabled={pending} className="min-h-10 rounded-md px-3 text-sm font-semibold text-text-muted hover:bg-surface-muted">Cancel</button>
             <button type="submit" disabled={pending || !valid || !changed} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
               <Save className="size-4" aria-hidden="true" />{pending ? "Saving..." : "Save Changes"}
             </button>

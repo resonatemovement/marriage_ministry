@@ -12,6 +12,7 @@ import { ParticipantHomeworkContent } from "./homework-participant";
 import type { CoupleSessionViewData } from "./queries";
 import { CoupleBreadcrumb } from "./couple-breadcrumb";
 import { HomeworkProgressRealtime } from "@/features/counseling-sessions/homework-progress-realtime";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 export function CoupleSessionView({ session, initialTab = "material" }: { session: CoupleSessionViewData; initialTab?: "material" | "homework" }) {
   const completed = session.status === "completed";
@@ -20,6 +21,7 @@ export function CoupleSessionView({ session, initialTab = "material" }: { sessio
   const shouldScrollToMaterialPage = useRef(false);
   const materialPageHeadingRef = useRef<HTMLHeadingElement>(null);
   const [homeworkDirty, setHomeworkDirty] = useState(false);
+  const { requestDiscard } = useUnsavedChanges(homeworkDirty, `couple-session-homework:${session.id}`);
   const [homeworkStatus, setHomeworkStatus] = useState(session.homework?.status ?? null);
   const materialPages = session.materials.filter((block) => block.blockType === "rich_text");
   const totalPages = materialPages.length;
@@ -62,8 +64,7 @@ export function CoupleSessionView({ session, initialTab = "material" }: { sessio
       </div>
     </header>
     <Tabs value={activeTab} onValueChange={(value) => {
-      if (activeTab === "homework" && value === "material" && homeworkDirty && !window.confirm("You have unsaved Homework changes. Leave without saving?")) return;
-      setActiveTab(value as "material" | "homework");
+      requestDiscard(() => setActiveTab(value as "material" | "homework"));
     }}>
       <div className="flex w-full flex-wrap items-center justify-between gap-3">
         <TabsListViewport className="w-full sm:w-auto">

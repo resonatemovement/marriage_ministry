@@ -5,6 +5,7 @@ import { FileUp } from "lucide-react";
 
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { showErrorToast } from "@/lib/toast";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { RESOURCE_POLICY, formatResourceFileSize, resourceCategoryForMime, resourceFileAccept, resourceTitleFromFilename, validateResourceFile, validateResourceMetadata } from "./policy";
 import type { ResourceLibraryItem } from "./presentation";
@@ -27,6 +28,8 @@ export function ResourceUploadSheet({ open, onOpenChange, replacement, onFinishe
   const [error, setError] = useState<string | null>(null);
 
   const busy = stage !== "idle";
+  const dirty = open && Boolean(file || title || description);
+  const { requestDiscard } = useUnsavedChanges(dirty, `resource-upload:${replacement?.id ?? "new"}`);
 
   function reset() {
     setFile(null);
@@ -39,8 +42,8 @@ export function ResourceUploadSheet({ open, onOpenChange, replacement, onFinishe
 
   function changeOpen(nextOpen: boolean) {
     if (busy) return;
-    if (!nextOpen) reset();
-    onOpenChange(nextOpen);
+    if (!nextOpen) requestDiscard(() => { reset(); onOpenChange(false); }, dirty);
+    else onOpenChange(true);
   }
 
   function chooseFile(nextFile: File | null) {
