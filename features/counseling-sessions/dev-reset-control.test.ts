@@ -9,6 +9,8 @@ const unassignmentMigration = readFileSync("supabase/migrations/20261012161000_d
 const cleanSlateMigration = readFileSync("supabase/migrations/20261012162000_dev_reset_clean_slate_audit_cleanup.sql", "utf8");
 const notificationResetMigration = readFileSync("supabase/migrations/20261125172835_dev_reset_homework_completion_notification_cleanup.sql", "utf8");
 const sessionDependencyResetMigration = readFileSync("supabase/migrations/20261125174005_dev_reset_session_dependent_records.sql", "utf8");
+const counselorSnapshotResetMigration = readFileSync("supabase/migrations/20261204015249_dev_reset_counselor_material_snapshot_cleanup.sql", "utf8");
+const resetRuntimeVerifier = readFileSync("supabase/tests/homework_completion_recipient_delivery_runtime.sql", "utf8");
 
 describe("DEV counseling journey reset", () => {
   it("renders only behind the server-side DEV Super Admin condition and requires exact confirmation", () => {
@@ -132,5 +134,32 @@ describe("DEV counseling journey reset", () => {
     ].map((fragment) => sessionDependencyResetMigration.indexOf(fragment));
     expect(cleanupBeforeSessionDelete.every((index) => index >= 0)).toBe(true);
     expect(cleanupBeforeSessionDelete).toEqual([...cleanupBeforeSessionDelete].sort((left, right) => left - right));
+  });
+
+  it("deletes only selected Case Session Counselor Material snapshots before lifecycle deletion", () => {
+    const cleanupOrder = [
+      "delete from public.case_session_counselor_material_snapshots snapshot",
+      "perform public.reset_counseling_journey_impl(target_case_id, reset_confirmation)",
+    ].map((fragment) => counselorSnapshotResetMigration.indexOf(fragment));
+    expect(cleanupOrder.every((index) => index >= 0)).toBe(true);
+    expect(cleanupOrder).toEqual([...cleanupOrder].sort((left, right) => left - right));
+    expect(counselorSnapshotResetMigration).toContain("snapshot.case_session_id = any(lifecycle_session_ids)");
+    expect(counselorSnapshotResetMigration).toContain("private.current_user_has_role(array['super_admin']::public.app_role[])");
+    expect(counselorSnapshotResetMigration).toContain("auth.jwt() ->> 'iss' is distinct from 'https://lctkqjjkhpyootwvttvj.supabase.co/auth/v1'");
+    expect(counselorSnapshotResetMigration).toContain("reset_confirmation is distinct from 'RESET'");
+    expect(counselorSnapshotResetMigration).toContain("where case_row.id = target_case_id\n  for update");
+    expect(counselorSnapshotResetMigration).toContain("grant execute on function public.reset_counseling_journey(uuid, text) to authenticated");
+    expect(counselorSnapshotResetMigration).not.toMatch(/delete\s+from\s+public\.session_counselor_material_(versions|pages)/i);
+    expect(counselorSnapshotResetMigration).not.toMatch(/(?:delete|update)\s+public\.(case_assignments|assessment_documents|profiles|groups|sessions|session_material_blocks)/i);
+  });
+
+  it("verifies snapshot reset, published-version retention, rollback, and no-snapshot compatibility", () => {
+    expect(resetRuntimeVerifier).toContain("begin;");
+    expect(resetRuntimeVerifier).toContain("insert into public.case_session_counselor_material_snapshots");
+    expect(resetRuntimeVerifier).toContain("'completed',(ctx->>'revision')::uuid");
+    expect(resetRuntimeVerifier).toContain("Successful reset retained a Case Session Counselor Material snapshot");
+    expect(resetRuntimeVerifier).toContain("Reset removed the reusable published Counselor Material version");
+    expect(resetRuntimeVerifier).toContain("$reset_without_counselor_material$");
+    expect(resetRuntimeVerifier.trimEnd().endsWith("rollback;")).toBe(true);
   });
 });

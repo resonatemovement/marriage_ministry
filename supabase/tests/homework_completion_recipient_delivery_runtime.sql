@@ -40,6 +40,9 @@ returns jsonb language sql security definer set search_path = '' as $$
     'inApp', (select count(*) from public.in_app_notifications inbox
       join public.case_sessions session_row on session_row.id = inbox.case_session_id
       where session_row.counseling_case_id <> target_case_id),
+    'counselorSnapshots', (select count(*) from public.case_session_counselor_material_snapshots snapshot
+      join public.case_sessions session_row on session_row.id = snapshot.case_session_id
+      where session_row.counseling_case_id <> target_case_id),
     'assessmentSchedules', (select count(*) from public.assessment_case_schedules where counseling_case_id <> target_case_id),
     'assessmentAssignments', (select count(*) from public.assessment_participant_assignments where counseling_case_id <> target_case_id),
     'assessmentAttempts', (select count(*) from public.assessment_attempts attempt
@@ -74,6 +77,16 @@ returns jsonb language sql security definer set search_path = '' as $$
       where notification.counseling_case_id=target_case_id),
     'inApp',(select count(*) from public.in_app_notifications inbox
       join public.case_sessions session_row on session_row.id=inbox.case_session_id
+      where session_row.counseling_case_id=target_case_id),
+    'counselorSnapshots',(select count(*) from public.case_session_counselor_material_snapshots snapshot
+      join public.case_sessions session_row on session_row.id=snapshot.case_session_id
+      where session_row.counseling_case_id=target_case_id),
+    'counselorVersions',(select count(*) from public.session_counselor_material_versions version
+      join public.case_sessions session_row on session_row.session_id=version.session_id
+      where session_row.counseling_case_id=target_case_id),
+    'counselorPages',(select count(*) from public.session_counselor_material_pages page
+      join public.session_counselor_material_versions version on version.id=page.version_id
+      join public.case_sessions session_row on session_row.session_id=version.session_id
       where session_row.counseling_case_id=target_case_id),
     'caseSessions',(select count(*) from public.case_sessions where counseling_case_id=target_case_id),
     'homeworkAssignments',(select count(*) from public.homework_assignments where counseling_case_id=target_case_id),
@@ -180,6 +193,8 @@ do $link_session$
 declare
   ctx jsonb:=current_setting('homework_recipient_runtime.ctx')::jsonb;
   target_case_session_id uuid;
+  completed_case_session_id uuid;
+  counselor_material_version_id uuid;
   target_schedule_id uuid;
   assignment_a uuid;
   assignment_b uuid;
@@ -190,6 +205,27 @@ begin
     homework_assignment_revision_id,material_released_at,homework_released_at,activated_at,activated_by)
   values((ctx->>'case')::uuid,(ctx->>'session')::uuid,1,1,'Synthetic recipient delivery session',(ctx->>'revision')::uuid,
     now(),now(),now(),(ctx->>'admin')::uuid) returning id into target_case_session_id;
+  insert into public.case_sessions(counseling_case_id,session_id,actual_sequence,template_sequence_number,title,status,
+    homework_assignment_revision_id,material_released_at,homework_released_at,activated_at,activated_by,completed_at,completed_by)
+  values((ctx->>'case')::uuid,(ctx->>'session')::uuid,2,1,'Synthetic completed Session',
+    'completed',(ctx->>'revision')::uuid,now(),now(),now(),(ctx->>'admin')::uuid,now(),(ctx->>'admin')::uuid)
+  returning id into completed_case_session_id;
+  insert into public.session_counselor_material_versions(session_id,version_number,status,created_by,published_at,published_by)
+  values((ctx->>'session')::uuid,1,'draft',(ctx->>'admin')::uuid,null,null)
+  returning id into counselor_material_version_id;
+  insert into public.session_counselor_material_pages(version_id,page_id,position,title,rich_text_content)
+  values(counselor_material_version_id,gen_random_uuid(),0,'Synthetic counselor guidance',
+    '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Private synthetic guidance"}]}]}'::jsonb);
+  update public.session_counselor_material_versions
+  set status='published',published_at=now(),published_by=(ctx->>'admin')::uuid
+  where id=counselor_material_version_id;
+  insert into public.case_session_counselor_material_snapshots(case_session_id,source_version_id,pages)
+  values
+    (target_case_session_id,counselor_material_version_id,
+      '[{"pageId":"synthetic-active-page","title":"Synthetic counselor guidance","richTextContent":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Private synthetic guidance"}]}]}}]'::jsonb),
+    (completed_case_session_id,counselor_material_version_id,
+      '[{"pageId":"synthetic-completed-page","title":"Synthetic counselor guidance","richTextContent":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Private synthetic guidance"}]}]}}]'::jsonb);
+  perform set_config('homework_recipient_runtime.counselor_version',counselor_material_version_id::text,true);
   select schedule.id
     into target_schedule_id
     from public.assessment_case_schedules schedule
@@ -217,6 +253,7 @@ begin
   insert into public.assessment_attempts(participant_assignment_id,profile_id,attempt_number)
   values(assignment_b,(ctx->>'b')::uuid,1) returning id into attempt_b;
   perform set_config('homework_recipient_runtime.ctx',(ctx||jsonb_build_object('case_session',target_case_session_id,
+    'completed_case_session',completed_case_session_id,
     'assessment_schedule',target_schedule_id,'assessment_assignment_a',assignment_a,
     'assessment_assignment_b',assignment_b,'assessment_attempt_a',attempt_a,'assessment_attempt_b',attempt_b))::text,true);
 end;
@@ -732,6 +769,15 @@ begin
     'Successful reset retained a selected-case completion cycle';
   assert not exists(select 1 from public.in_app_notifications where case_session_id=target_case_session),
     'Successful reset retained a Session-scoped inbox notification';
+  assert not exists(select 1 from public.case_session_counselor_material_snapshots
+      where case_session_id in (target_case_session,(ctx->>'completed_case_session')::uuid)),
+    'Successful reset retained a Case Session Counselor Material snapshot';
+  assert exists(select 1 from public.session_counselor_material_versions
+      where id=current_setting('homework_recipient_runtime.counselor_version')::uuid and status='published'),
+    'Reset removed the reusable published Counselor Material version';
+  assert exists(select 1 from public.session_counselor_material_pages
+      where version_id=current_setting('homework_recipient_runtime.counselor_version')::uuid),
+    'Reset removed reusable published Counselor Material pages';
   assert (select count(*)=(snapshot->>'assessmentSchedules')::bigint
       from public.assessment_case_schedules where counseling_case_id=target_case),
     'Reset removed an assessment schedule';
@@ -845,5 +891,32 @@ begin
     'A new post-reset cycle did not seed two independent recipient deliveries';
 end;
 $restart_cycle_assertions$;
+
+-- A second reset covers a fresh journey with no Counselor Material snapshot.
+-- This remains rollback-only with the enclosing verifier transaction.
+set local role authenticated;
+do $reset_without_counselor_material$
+declare ctx jsonb:=current_setting('homework_recipient_runtime.ctx')::jsonb;
+begin
+  perform set_config('request.jwt.claim.sub',ctx->>'admin',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',ctx->>'admin','role','authenticated',
+    'iss','https://lctkqjjkhpyootwvttvj.supabase.co/auth/v1')::text,true);
+  perform public.reset_counseling_journey((ctx->>'case')::uuid,'RESET');
+end;
+$reset_without_counselor_material$;
+reset role;
+
+do $reset_without_counselor_material_assertions$
+declare ctx jsonb:=current_setting('homework_recipient_runtime.ctx')::jsonb;
+begin
+  assert (select status='matched' and closed_at is null from public.counseling_cases where id=(ctx->>'case')::uuid),
+    'Reset without a Counselor Material snapshot did not restore Matched';
+  assert not exists(select 1 from public.case_sessions where counseling_case_id=(ctx->>'case')::uuid),
+    'Reset without a Counselor Material snapshot retained a Case Session';
+  assert exists(select 1 from public.session_counselor_material_versions
+      where id=current_setting('homework_recipient_runtime.counselor_version')::uuid and status='published'),
+    'Second reset removed the reusable published Counselor Material version';
+end;
+$reset_without_counselor_material_assertions$;
 
 rollback;
