@@ -11,7 +11,11 @@ describe("shared Rich Text document formatting", () => {
     expect(richTextDocumentContentClassName).toContain("[&_.tiptap_h1]:font-normal");
     expect(richTextDocumentContentClassName).toContain("[&_.tiptap_h2]:font-normal");
     expect(richTextDocumentContentClassName).toContain("[&_.tiptap_h3]:font-normal");
-    expect(richTextDocumentContentClassName).toContain("[&_.tiptap_p+p]:mt-3");
+    expect(richTextDocumentContentClassName).toContain("[&_.tiptap_p+p]:mt-4");
+    expect(richTextDocumentContentClassName).toContain("[&_.tiptap_h1]:mt-8 [&_.tiptap_h1]:mb-3");
+    expect(richTextDocumentContentClassName).toContain("[&_.tiptap_h2]:mt-8 [&_.tiptap_h2]:mb-3");
+    expect(richTextDocumentContentClassName).toContain("[&_.tiptap_h3]:mt-6 [&_.tiptap_h3]:mb-3");
+    expect(richTextDocumentContentClassName).toContain("[&_.tiptap_ul]:my-4");
     expect(richTextDocumentContentClassName).toContain("[&_.tiptap_h2]:text-2xl");
     expect(richTextDocumentContentClassName).toContain("[&_.tiptap_h3]:text-lg");
     expect(richTextDocumentContentClassName).toContain("[&_.tiptap_ul]:list-disc [&_.tiptap_ul]:pl-6");

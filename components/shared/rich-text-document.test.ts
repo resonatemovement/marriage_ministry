@@ -17,8 +17,8 @@ describe("RichTextDocument", () => {
       title: "  A Session Page  ", content: { type: "doc", content: [] },
     }));
 
-    expect(markup).toContain('class="rich-text-document min-w-0 overflow-hidden rounded-lg border border-border bg-white p-4 mx-auto w-full max-w-[43.333rem]"');
-    expect(markup).toContain('<h2 class="rich-text-document-title break-words text-xl font-bold text-text-primary mb-4">A Session Page</h2>');
+    expect(markup).toContain('class="rich-text-document min-w-0 overflow-hidden rounded-lg border border-border bg-white p-5 sm:p-8 mx-auto w-full max-w-[43.333rem]"');
+    expect(markup).toContain('<h2 class="rich-text-document-title break-words text-xl font-bold text-text-primary mb-6 sm:mb-8">A Session Page</h2>');
     expect(markup).toContain('data-rich-text-document="{&quot;type&quot;:&quot;doc&quot;,&quot;content&quot;:[]}" class="p-0"');
   });
 
