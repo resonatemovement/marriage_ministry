@@ -32,6 +32,18 @@ function childrenOf(node: RichNode): unknown[] {
   return Array.isArray(node.content) ? node.content : [];
 }
 
+function withoutTrailingEmptyTextBlocks(nodes: unknown[]): unknown[] {
+  let end = nodes.length;
+  while (end > 0) {
+    const node = nodes[end - 1];
+    if (!node || typeof node !== "object") break;
+    const value = node as RichNode;
+    if ((value.type !== "paragraph" && value.type !== "heading") || nodeText(value).trim() !== "") break;
+    end -= 1;
+  }
+  return nodes.slice(0, end);
+}
+
 function nodeText(node: unknown): string {
   if (!node || typeof node !== "object") return "";
   const value = node as RichNode;
@@ -208,7 +220,7 @@ function renderRichNode(doc: PDFKit.PDFDocument, node: unknown, layout: Layout, 
 
   switch (value.type) {
     case "doc":
-      renderRichChildren(doc, children, layout);
+      renderRichChildren(doc, withoutTrailingEmptyTextBlocks(children), layout);
       return;
     case "paragraph":
       renderRuns(doc, collectInlineRuns(value), layout, (value.attrs as Record<string, unknown> | undefined)?.textSize === "small" ? smallTextFontSize : bodyFontSize, ink, layout.paragraphGap ?? paragraphGap);

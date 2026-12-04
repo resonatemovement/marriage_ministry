@@ -40,6 +40,32 @@ function decodedPageTexts(pdf: Buffer) {
 }
 
 describe("assigned Session Materials PDF", () => {
+  it("keeps a 15-item Counselor Material checklist on one physical page when its trailing paragraph is empty", async () => {
+    const checklist = Array.from({ length: 15 }, (_, index) => ({
+      type: "listItem",
+      content: [{ type: "paragraph", content: [{
+        type: "text",
+        text: index === 0 || index === 14
+          ? `Checklist item ${index + 1}: Reflect together.`
+          : index < 2
+          ? `Checklist item ${index + 1}: Review the counselor's observations and invite the couple to reflect on the communication patterns discussed during this session.`
+          : `Checklist item ${index + 1}: Discuss the counselor's observations and reflect on communication patterns from this session.`,
+      }] }],
+    }));
+    const { bytes } = await buildCounselorMaterialPdf([
+      { id: "session-1-overview", title: "Session 1 Overview", richTextContent: { type: "doc", content: [
+        { type: "bulletList", content: checklist },
+        { type: "paragraph" },
+      ] } },
+    ], "https://app.example");
+    const pageTexts = decodedPageTexts(bytes);
+
+    expect(pageTexts).toHaveLength(1);
+    for (let index = 1; index <= 15; index++) expect(pageTexts[0]).toContain(`Checklist item ${index}:`);
+    expect(pageTexts[0]).toContain("1 / 1");
+    expect(pageTexts[0]).not.toContain("2 / 2");
+  });
+
   it("does not create a blank trailing page for a single short Counselor Material document", async () => {
     const { bytes } = await buildCounselorMaterialPdf([
       { id: "short", title: "Short guidance", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "One concise counseling instruction." }] }] } },
