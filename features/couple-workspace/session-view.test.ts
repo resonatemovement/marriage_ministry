@@ -57,12 +57,14 @@ describe("Couple Session View", () => {
     const tabRow = materialHtml.slice(materialHtml.indexOf('class="flex w-full flex-wrap items-center justify-between gap-3"'), materialHtml.indexOf('role="tabpanel"'));
     expect(tabRow).toContain('aria-label="Session sections"');
     expect(tabRow).toContain("w-full sm:w-auto");
-    expect(tabRow).toContain('aria-label="Session Material page controls"');
-    expect(tabRow).toContain('aria-label="Previous Session Material page"');
-    expect(tabRow).toContain('aria-label="Next Session Material page"');
-    expect(tabRow).toMatch(/aria-label="Previous Session Material page"[^>]*disabled=""/);
-    expect(tabRow).not.toMatch(/aria-label="Next Session Material page"[^>]*disabled=""/);
-    expect(tabRow.indexOf("Session Material")).toBeLessThan(tabRow.indexOf("Page 1 of 3"));
+    expect(materialHtml).toContain('data-preview-page-navigation="Session Material"');
+    expect(materialHtml).toContain('class="[overflow-anchor:none]"');
+    expect(materialHtml).toContain('aria-label="Previous Session Material page"');
+    expect(materialHtml).toContain('aria-label="Select Session Material page"');
+    expect(materialHtml).toContain('aria-label="Next Session Material page"');
+    expect(materialHtml).toMatch(/aria-label="Previous Session Material page"[^>]*disabled=""/);
+    expect(materialHtml).not.toMatch(/aria-label="Next Session Material page"[^>]*disabled=""/);
+    expect(materialHtml.indexOf("Session Material")).toBeLessThan(materialHtml.indexOf("Page 1 of 3"));
     expect(materialHtml.match(/Page 1 of 3/g)).toHaveLength(1);
     expect(materialHtml).toContain("flex-wrap items-center justify-between gap-3");
     expect(materialHtml).not.toContain("px-4 py-5");
@@ -84,17 +86,14 @@ describe("Couple Session View", () => {
   it("keeps one-page Material controls present but disabled and shares page-change scrolling between top and bottom controls", () => {
     const singlePageSession = { ...session, materials: session.materials.slice(0, 1) };
     const html = renderToStaticMarkup(createElement(CoupleSessionView, { session: singlePageSession, initialTab: "material" }));
-    const tabRow = html.slice(html.indexOf('class="flex w-full flex-wrap items-center justify-between gap-3"'), html.indexOf('role="tabpanel"'));
-    expect(tabRow).toContain("Page 1 of 1");
-    expect(tabRow).toMatch(/aria-label="Previous Session Material page"[^>]*disabled=""/);
-    expect(tabRow).toMatch(/aria-label="Next Session Material page"[^>]*disabled=""/);
+    expect(html).toContain("Page 1 of 1");
+    expect(html).toMatch(/aria-label="Previous Session Material page"[^>]*disabled=""/);
+    expect(html).toMatch(/aria-label="Next Session Material page"[^>]*disabled=""/);
 
     const viewSource = readFileSync("features/couple-workspace/session-view.tsx", "utf8");
     const previewSource = readFileSync("features/session-builder/session-preview.tsx", "utf8");
     expect(viewSource).toContain("onPageSelect={selectMaterialPage}");
-    expect(viewSource).toContain('<SessionMaterialPageControls');
-    expect(viewSource).toContain('onPrevious={() => navigateMaterialPage(-1)}');
-    expect(viewSource).toContain('onNext={() => navigateMaterialPage(1)}');
+    expect(viewSource).toContain('<SessionPreviewPageNavigation pages={materialPages.map((page) => ({ id: page.key, title: page.title }))}');
     expect(viewSource).toContain("shouldScrollToMaterialPage.current = true");
     expect(viewSource).toContain("scrollToSessionMaterialHeading(materialPageHeadingRef.current)");
     expect(viewSource).toContain("}, [currentMaterialPageKey]);");

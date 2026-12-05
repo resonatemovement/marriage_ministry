@@ -6,7 +6,6 @@ import { RadioGroup } from "radix-ui";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { VideoLinkPreview } from "@/features/homework/homework-preview";
-import { HomeworkPageNavigation } from "@/features/homework/homework-page-navigation";
 import { homeworkProgressLabel, type HomeworkProgressStatus } from "@/features/homework/presentation";
 import type { HomeworkAnswerChoice, HomeworkResponseValue } from "@/features/homework/selection-question";
 import type { HomeworkPage } from "@/features/homework/homework-editor-model";
@@ -19,6 +18,7 @@ import { SideBySideResponseFields } from "@/features/homework/side-by-side-respo
 
 import { persistParticipantHomework, type ParticipantHomeworkIntent } from "./homework-participant-actions";
 import { HomeworkProgressRealtime } from "@/features/counseling-sessions/homework-progress-realtime";
+import { SessionPreviewPageNavigation } from "@/features/session-builder/session-preview-page-navigation";
 
 export type ParticipantHomeworkAnswer = HomeworkResponseValue;
 export type ParticipantHomeworkAnswers = Record<string, ParticipantHomeworkAnswer>;
@@ -280,8 +280,11 @@ function HomeworkAssignment({ homework, readOnly, showHeader, onDirtyChange, onS
 
   return <section aria-label="Your Homework">
     {showHeader ? <header className="mb-6"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Session Homework</p><h2 className="font-heading mt-2 text-2xl font-bold text-text-primary">{homework.title}</h2><p className="mt-2 text-sm text-text-muted">Status: <span className="font-medium text-text-primary">{homeworkProgressLabel(status)}</span></p></header> : null}
-    <div className="min-w-0">
-      <HomeworkPageNavigation pages={pages} pageIndex={pageIndex} onPageIndexChange={setPageIndex} />
+    <div className="min-w-0 [overflow-anchor:none]">
+      <SessionPreviewPageNavigation pages={pages.map(({ id, title }) => ({ id, title }))} selectedPageId={currentPage.id} label="Homework" onSelect={(pageId) => {
+        const nextPageIndex = pages.findIndex((page) => page.id === pageId);
+        if (nextPageIndex >= 0) setPageIndex(nextPageIndex);
+      }} />
       <form noValidate onSubmit={(event) => event.preventDefault()}>
         <div className="grid gap-4">{homework.blocks.filter((block) => (block.pageId ?? pages[0]!.id) === currentPage.id).map((block) => <Card key={block.id} className="p-5">
           <HomeworkBlockContent block={block} answers={answers} errors={fieldErrors} locked={locked} updateAnswer={updateAnswer} />
