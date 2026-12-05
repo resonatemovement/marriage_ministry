@@ -285,12 +285,12 @@ function HomeworkAssignment({ homework, readOnly, showHeader, onDirtyChange, onS
         const nextPageIndex = pages.findIndex((page) => page.id === pageId);
         if (nextPageIndex >= 0) setPageIndex(nextPageIndex);
       }} />
-      <form noValidate onSubmit={(event) => event.preventDefault()}>
-        <div className="grid gap-4">{homework.blocks.filter((block) => (block.pageId ?? pages[0]!.id) === currentPage.id).map((block) => <Card key={block.id} className="p-5">
+      <form className="mt-6" noValidate onSubmit={(event) => event.preventDefault()}>
+        <div className="grid gap-4">{homework.blocks.filter((block) => (block.pageId ?? pages[0]!.id) === currentPage.id).map((block) => <Card key={block.id} className="p-5 sm:p-6">
           <HomeworkBlockContent block={block} answers={answers} errors={fieldErrors} locked={locked} updateAnswer={updateAnswer} />
         </Card>)}</div>
         {locked ? <p className="mt-5 text-sm text-text-muted">Submitted Homework is read-only.</p> : <>
-          <div className="mt-5 flex flex-wrap items-center gap-3"><button type="button" onClick={() => persist("save")} disabled={pending || !dirty} className="min-h-10 cursor-pointer rounded-md border border-border bg-surface px-4 text-sm font-semibold text-text-primary hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60">{pending ? "Saving…" : "Save Draft"}</button>{pageIndex === pages.length - 1 ? <button type="button" onClick={() => persist("submit")} disabled={pending || submitHasRequiredErrors} className="min-h-10 cursor-pointer rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 disabled:cursor-not-allowed disabled:opacity-60">{pending ? "Submitting…" : "Submit Homework"}</button> : null}</div>
+          <div className="mt-6 flex flex-wrap items-center gap-3"><button type="button" onClick={() => persist("save")} disabled={pending || !dirty} className="min-h-10 cursor-pointer rounded-md border border-border bg-surface px-4 text-sm font-semibold text-text-primary hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60">{pending ? "Saving…" : "Save Draft"}</button>{pageIndex === pages.length - 1 ? <button type="button" onClick={() => persist("submit")} disabled={pending || submitHasRequiredErrors} className="min-h-10 cursor-pointer rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 disabled:cursor-not-allowed disabled:opacity-60">{pending ? "Submitting…" : "Submit Homework"}</button> : null}</div>
           {missingRequirements.length ? <p className="mt-3 text-sm text-text-muted" role="status">Complete these required responses to submit: {missingRequirements.join("; ")}.</p> : null}
         </>}
         {message ? <p role={message.kind === "error" ? "alert" : "status"} className={`mt-3 text-sm ${message.kind === "error" ? "text-danger" : "text-success-strong"}`}>{message.text}</p> : null}

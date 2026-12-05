@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode, type Ref } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Image from "next/image";
 
@@ -116,11 +116,7 @@ export function SessionMaterialPageControls({ currentPage, totalPages, canPrevio
   </nav>;
 }
 
-export function scrollToSessionMaterialHeading(heading: Pick<HTMLElement, "scrollIntoView"> | null) {
-  heading?.scrollIntoView({ behavior: "instant", block: "start" });
-}
-
-export function SessionMaterialPreviewContent({ blocks, resourceAccess = {}, fullWidth = false, pageCountPlacement = "inside", onPageChange, selectedPageKey, onPageSelect, pageHeadingRef }: { blocks: StagedMaterialBlock[]; resourceAccess?: Record<string, string>; fullWidth?: boolean; pageCountPlacement?: "inside" | "external"; onPageChange?: (page: number) => void; selectedPageKey?: string | null; onPageSelect?: (pageKey: string) => void; pageHeadingRef?: Ref<HTMLElement> }) {
+export function SessionMaterialPreviewContent({ blocks, resourceAccess = {}, fullWidth = false, pageCountPlacement = "inside", onPageChange, selectedPageKey, onPageSelect }: { blocks: StagedMaterialBlock[]; resourceAccess?: Record<string, string>; fullWidth?: boolean; pageCountPlacement?: "inside" | "external"; onPageChange?: (page: number) => void; selectedPageKey?: string | null; onPageSelect?: (pageKey: string) => void }) {
   const pages = blocks.filter((block) => block.blockType === "rich_text");
   const resources = blocks.filter((block) => block.blockType !== "rich_text");
   const [internalPageKey, setInternalPageKey] = useState<string | null>(null);
@@ -138,9 +134,9 @@ export function SessionMaterialPreviewContent({ blocks, resourceAccess = {}, ful
     onPageChange?.(pages.findIndex(({ key }) => key === targetKey) + 1);
   }
   return <div className={fullWidth ? "grid w-full gap-8" : "mx-auto grid max-w-3xl gap-8"}>
-    {page ? <section ref={pageHeadingRef} aria-label="Session Material Page" className="scroll-mt-20 grid gap-5">
+    {page ? <section aria-label="Session Material Page" className="grid gap-5">
       {pageCountPlacement === "inside" ? <p className="text-sm font-medium text-text-muted">Page {pageIndex + 1} of {pages.length}</p> : null}
-      {page.richTextContent ? <RichTextDocument title={page.title} content={page.richTextContent} /> : null}
+      {page.richTextContent ? <RichTextDocument title={page.title} content={page.richTextContent} presentation="session-material" /> : null}
       <nav aria-label="Page navigation" className="flex items-center justify-between gap-3">
         <button type="button" disabled={pageIndex === 0} onClick={() => navigatePage(-1)} className="min-h-10 rounded-md border border-border px-4 py-2 text-sm font-semibold text-text-primary disabled:cursor-not-allowed disabled:opacity-50">Previous Page</button>
         <button type="button" disabled={pageIndex >= pages.length - 1} onClick={() => navigatePage(1)} className="min-h-10 rounded-md border border-border px-4 py-2 text-sm font-semibold text-text-primary disabled:cursor-not-allowed disabled:opacity-50">Next Page</button>

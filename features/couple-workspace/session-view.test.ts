@@ -83,7 +83,7 @@ describe("Couple Session View", () => {
     expect(homeworkHtml.match(/Testing Homework/g)).toHaveLength(1);
   });
 
-  it("keeps one-page Material controls present but disabled and shares page-change scrolling between top and bottom controls", () => {
+  it("keeps one-page Material controls present but disabled and changes pages without forced scrolling", () => {
     const singlePageSession = { ...session, materials: session.materials.slice(0, 1) };
     const html = renderToStaticMarkup(createElement(CoupleSessionView, { session: singlePageSession, initialTab: "material" }));
     expect(html).toContain("Page 1 of 1");
@@ -94,11 +94,12 @@ describe("Couple Session View", () => {
     const previewSource = readFileSync("features/session-builder/session-preview.tsx", "utf8");
     expect(viewSource).toContain("onPageSelect={selectMaterialPage}");
     expect(viewSource).toContain('<SessionPreviewPageNavigation pages={materialPages.map((page) => ({ id: page.key, title: page.title }))}');
-    expect(viewSource).toContain("shouldScrollToMaterialPage.current = true");
-    expect(viewSource).toContain("scrollToSessionMaterialHeading(materialPageHeadingRef.current)");
-    expect(viewSource).toContain("}, [currentMaterialPageKey]);");
+    expect(viewSource).not.toContain("scrollIntoView");
+    expect(viewSource).not.toContain("shouldScrollToMaterialPage");
+    expect(viewSource).toContain("setCurrentMaterialPageKey(pageKey)");
+    expect(viewSource).not.toContain("scrollToSessionMaterialHeading");
     expect(previewSource).toContain("onPageSelect?.(targetKey)");
-    expect(previewSource).toContain('className="scroll-mt-20 grid gap-5"');
+    expect(previewSource).toContain('className="grid gap-5"');
   });
 
   it("adds a Sessions breadcrumb only for completed historical Sessions and uses the pinned authored number", () => {

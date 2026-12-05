@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsListViewport, TabsTrigger } from "@/components/ui/tabs";
 import { CaseLifecycleRealtime } from "@/features/counseling-sessions/case-lifecycle-realtime";
 import { homeworkProgressBadgeClass, homeworkProgressLabel, participantHomeworkTitle } from "@/features/homework/presentation";
-import { scrollToSessionMaterialHeading, sessionPreviewPagePosition, SessionMaterialPreviewContent } from "@/features/session-builder/session-preview";
+import { sessionPreviewPagePosition, SessionMaterialPreviewContent } from "@/features/session-builder/session-preview";
 import { SessionPreviewPageNavigation } from "@/features/session-builder/session-preview-page-navigation";
 import { ExportSessionMaterialsButton } from "@/features/session-materials-export/export-session-materials-button";
 import { ParticipantHomeworkContent } from "./homework-participant";
@@ -19,8 +19,6 @@ export function CoupleSessionView({ session, initialTab = "material" }: { sessio
   const completed = session.status === "completed";
   const [activeTab, setActiveTab] = useState(initialTab);
   const [currentMaterialPageKey, setCurrentMaterialPageKey] = useState<string | null>(null);
-  const shouldScrollToMaterialPage = useRef(false);
-  const materialPageHeadingRef = useRef<HTMLHeadingElement>(null);
   const [homeworkDirty, setHomeworkDirty] = useState(false);
   const { requestDiscard } = useUnsavedChanges(homeworkDirty, `couple-session-homework:${session.id}`);
   const [homeworkStatus, setHomeworkStatus] = useState(session.homework?.status ?? null);
@@ -35,15 +33,8 @@ export function CoupleSessionView({ session, initialTab = "material" }: { sessio
     ? homeworkProgressBadgeClass(homeworkStatus)
     : completed ? "bg-surface-muted text-text-muted" : "bg-info-soft text-info-strong";
 
-  useEffect(() => {
-    if (!shouldScrollToMaterialPage.current) return;
-    shouldScrollToMaterialPage.current = false;
-    scrollToSessionMaterialHeading(materialPageHeadingRef.current);
-  }, [currentMaterialPageKey]);
-
   function selectMaterialPage(pageKey: string) {
     if (materialPages[pagePosition.index]?.key === pageKey) return;
-    shouldScrollToMaterialPage.current = true;
     setCurrentMaterialPageKey(pageKey);
   }
 
@@ -72,7 +63,7 @@ export function CoupleSessionView({ session, initialTab = "material" }: { sessio
       </div>
       <TabsContent value="material" forceMount>
         {activeTab === "material" && totalPages > 0 ? <div className="mb-5 min-w-0"><SessionPreviewPageNavigation pages={materialPages.map((page) => ({ id: page.key, title: page.title }))} selectedPageId={materialPages[pagePosition.index]?.key ?? null} label="Session Material" onSelect={selectMaterialPage} /></div> : null}
-        <div className="[overflow-anchor:none]"><SessionMaterialPreviewContent blocks={session.materials} fullWidth pageCountPlacement="external" selectedPageKey={currentMaterialPageKey} onPageSelect={selectMaterialPage} pageHeadingRef={materialPageHeadingRef} /></div>
+        <div className="[overflow-anchor:none]"><SessionMaterialPreviewContent blocks={session.materials} fullWidth pageCountPlacement="external" selectedPageKey={currentMaterialPageKey} onPageSelect={selectMaterialPage} /></div>
       </TabsContent>
       <TabsContent value="homework">
         <ParticipantHomeworkContent homework={session.homework} emptyTitle={session.homeworkRequired ? "Homework unavailable" : "No Homework for this Session"} emptyDescription={session.homeworkRequired ? "Your assigned Homework could not be loaded. Please contact your counseling team." : "There’s nothing you need to complete before your next meeting."} readOnly={completed} showHeader={false} onDirtyChange={setHomeworkDirty} onStatusChange={setHomeworkStatus} />

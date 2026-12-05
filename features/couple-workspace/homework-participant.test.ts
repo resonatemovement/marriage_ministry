@@ -53,8 +53,8 @@ const homework = (blocks: ParticipantHomeworkBlock[], status: ParticipantHomewor
 });
 
 describe("participant Homework presentation", () => {
-  it("uses compact Rich Text and naturally sized outer blocks", () => {
-    expect(participantSource).toContain('<Card key={block.id} className="p-5">');
+  it("uses compact Rich Text and responsive outer block padding", () => {
+    expect(participantSource).toContain('<Card key={block.id} className="p-5 sm:p-6">');
     expect(participantSource).not.toContain('className="min-h-40');
     expect(participantSource).toContain('compact contentClassName="p-0" />');
   });
@@ -119,6 +119,10 @@ describe("participant Homework presentation", () => {
     expect(markup).toContain('aria-label="Next Homework page"');
     expect(markup).not.toContain('aria-label="Your Homework pages"');
     expect(markup).toContain("Save Draft");
+    expect(markup).toContain('class="mt-6"');
+    expect(markup).toContain('p-5 sm:p-6');
+    expect(markup).toContain('class="grid gap-4"');
+    expect(markup).toContain('class="mt-6 flex flex-wrap items-center gap-3"');
     expect(markup).not.toContain("Submit Homework");
     expect(markup).toContain("First prompt");
     expect(markup).not.toContain('for="answer-second"');

@@ -7,6 +7,7 @@
   --brand-gold: #efb24a;
   --surface: #ffffff;
   --surface-muted: #f4f1eb;
+  --session-material-canvas: #e0dcd5;
   --text-primary: #2d2e2c;
   --text-muted: #6f6c66;
   --background: #faf8f4;
@@ -55,6 +56,7 @@
   --color-brand-gold: var(--brand-gold);
   --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
+  --color-session-material-canvas: var(--session-material-canvas);
   --color-text-primary: var(--text-primary);
   --color-text-muted: var(--text-muted);
   --color-sidebar: var(--sidebar);

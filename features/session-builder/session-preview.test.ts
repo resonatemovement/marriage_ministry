@@ -20,7 +20,7 @@ vi.mock("@/components/ui/select", async () => {
   };
 });
 
-import { scrollToSessionMaterialHeading, SessionMaterialPreviewContent, sessionPreviewPagePosition, sessionPreviewTargetPage, SessionPreviewTabs } from "./session-preview";
+import { SessionMaterialPreviewContent, sessionPreviewPagePosition, sessionPreviewTargetPage, SessionPreviewTabs } from "./session-preview";
 import type { StagedMaterialBlock } from "./editor-model";
 import type { ResourceCategory } from "@/features/resource-library/policy";
 
@@ -74,8 +74,10 @@ describe("Session Material Preview", () => {
     const markup = render([page("p1", "Communication and Expectations", "Staged Page text"), page("p2", "Second Page", "Second staged text")]);
     expect(markup).toContain("Page 1 of 2");
     expect(markup).toContain("Communication and Expectations");
-    expect(markup).toMatch(/<article class="rich-text-document min-w-0 overflow-hidden rounded-lg border border-border bg-white p-5 sm:p-8 mx-auto w-full max-w-\[43\.333rem\]"><h2 class="rich-text-document-title [^"]*text-xl [^"]*">Communication and Expectations<\/h2>/);
-    expect(markup).toContain('aria-label="Session Material Page" class="scroll-mt-20 grid gap-5"');
+    expect(markup).toContain('data-document-presentation="session-material" class="mx-auto w-full max-w-[1100px] rounded-xl bg-session-material-canvas p-3 sm:p-5 lg:p-8"');
+    expect(markup).toContain('<article class="rich-text-document min-w-0 overflow-hidden rounded-lg border border-border bg-white p-5 sm:p-8 w-full shadow-sm">');
+    expect(markup).toMatch(/<h2 class="rich-text-document-title [^"]*text-xl [^"]*">Communication and Expectations<\/h2>/);
+    expect(markup).toContain('aria-label="Session Material Page" class="grid gap-5"');
     expect(markup).toContain("Staged Page text");
     expect(markup).not.toContain("Second Page");
     expect(markup).not.toContain("Second staged text");
@@ -83,12 +85,15 @@ describe("Session Material Preview", () => {
     expect(markup).toContain(">Next Page</button>");
   });
 
-  it("keeps the Builder preview centered while allowing the participant reader to use full width", () => {
+  it("uses a shared wide document surface for Builder and Couple Session Material views", () => {
     const blocks = [page("p1", "First", "Body")];
-    expect(render(blocks)).toContain('class="mx-auto grid max-w-3xl gap-8"');
+    const builderMarkup = renderToStaticMarkup(createElement(SessionMaterialPreviewContent, { blocks, fullWidth: true }));
+    expect(builderMarkup).toContain('class="grid w-full gap-8"');
+    expect(builderMarkup).toContain('data-document-presentation="session-material"');
     const participantMarkup = renderToStaticMarkup(createElement(SessionMaterialPreviewContent, { blocks, fullWidth: true }));
     expect(participantMarkup).toContain('class="grid w-full gap-8"');
-    expect(participantMarkup).not.toContain("max-w-3xl");
+    expect(participantMarkup).toContain("max-w-[1100px]");
+    expect(participantMarkup).not.toContain("scrollIntoView");
   });
 
   it("supports an external page-count row without changing the page navigation controls", () => {
@@ -215,13 +220,6 @@ describe("Session Material Preview", () => {
     expect(adminMarkup).toContain("Never visible to Couples");
     expect(participantMarkup).not.toContain("Counselor Material");
     expect(participantMarkup).not.toContain("Never visible to Couples");
-  });
-
-  it("scrolls immediately to the page heading and safely ignores a missing heading", () => {
-    const scrollIntoView = vi.fn();
-    scrollToSessionMaterialHeading({ scrollIntoView });
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "instant", block: "start" });
-    expect(() => scrollToSessionMaterialHeading(null)).not.toThrow();
   });
 
   it("accepts the Couple view's controlled page key and reports the selected Page", () => {
