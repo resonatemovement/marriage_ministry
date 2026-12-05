@@ -45,7 +45,7 @@ export type HomeworkEditorState = {
 
 export const HOMEWORK_AUTHORING_BLOCK_TYPES = ["rich_text", "video_link", "long_answer", "checkbox_question", "radio_question", "side_by_side_response"] as const;
 
-export function homeworkEditorStateFromRows(versionId: string, rows: HomeworkDraftBlock[], versionStatus: "draft" | "published" = "draft", savedPages?: HomeworkPage[] | null): HomeworkEditorState {
+export function homeworkEditorStateFromRows(versionId: string | null, rows: HomeworkDraftBlock[], versionStatus: "draft" | "published" = "draft", savedPages?: HomeworkPage[] | null): HomeworkEditorState {
   const pages = savedPages?.length ? normalizeHomeworkPages(savedPages) : [{ id: "00000000-0000-4000-8000-000000000001", title: "Page 1", position: 0 }];
   const blocks = groupSideBySideRows(rows.map((row) => ({ ...row, type: row.blockType }))).map((group) => {
     if (group.kind === "pair") return {
@@ -102,7 +102,7 @@ export function persistHomeworkEditorState(state: HomeworkEditorState, rows: Hom
   return { versionId, versionStatus, blocks, pages: structuredClone(next.pages), selectedPageId: state.selectedPageId, baseline: structuredClone(blocks), pageBaseline: structuredClone(next.pages), deletedPageIds: [], pageDeletionConfirmed: false, editingKey: null, editingOriginal: null };
 }
 
-export function initializeHomeworkEditorState(current: HomeworkEditorState, versionId: string, rows: HomeworkDraftBlock[], status: "draft" | "published" = "draft", pages?: HomeworkPage[]) {
+export function initializeHomeworkEditorState(current: HomeworkEditorState, versionId: string | null, rows: HomeworkDraftBlock[], status: "draft" | "published" = "draft", pages?: HomeworkPage[]) {
   if (current.versionId === versionId && homeworkEditorIsDirty(current)) return current;
   return homeworkEditorStateFromRows(versionId, rows, status, pages);
 }

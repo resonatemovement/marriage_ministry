@@ -139,6 +139,33 @@ describe("Session Material Preview", () => {
     expect(markup).toContain("Homework");
   });
 
+  it("renders saved content from all three workspaces in Preview regardless of the selected preview tab", () => {
+    const homeworkBlock = {
+      key: "homework-rich", persistedId: "homework-rich", homeworkBlockId: "homework-rich", blockType: "rich_text",
+      position: 0, title: "Homework reading", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Saved Homework body" }] }] },
+      url: null, description: null, questionChoices: [], isRequired: true, pageId: "homework-page", sideBySideConfig: null, sideBySideResponseIds: null,
+    };
+    const preview = (tab: "material" | "homework" | "counselor-material") => renderToStaticMarkup(createElement(SessionPreviewTabs, {
+      tab, onTabChange: vi.fn(),
+      materialBlocks: [page("material-page", "Saved Material", "Saved Session Material body")],
+      homeworkBlocks: [homeworkBlock], homeworkPages: [{ id: "homework-page", title: "Saved Homework Page", position: 0 }],
+      counselorMaterialPages: [{ id: "counselor-page", title: "Saved Counselor Page", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Saved Counselor guidance" }] }] } }],
+      canPreviewCounselorMaterial: true,
+    }));
+
+    expect(preview("material")).toContain("Saved Session Material body");
+    expect(preview("homework")).toContain("Saved Homework body");
+    expect(preview("counselor-material")).toContain("Saved Counselor guidance");
+  });
+
+  it("does not present failed Homework loading as an empty Homework draft", () => {
+    const markup = renderToStaticMarkup(createElement(SessionPreviewTabs, {
+      tab: "homework", onTabChange: vi.fn(), materialBlocks: [], homeworkBlocks: [], homeworkPages: [], homeworkPreviewUnavailable: true,
+    }));
+    expect(markup).toContain("Homework preview could not be loaded. Please try again.");
+    expect(markup).not.toContain("No homework content yet.");
+  });
+
   it("keeps Counselor Material preview content behind its authoring-only capability", () => {
     const privatePages = [{ id: "private-page", title: "Private counselor guidance", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Never visible to Couples" }] }] } }];
     const adminMarkup = renderToStaticMarkup(createElement(SessionPreviewTabs, {

@@ -14,7 +14,7 @@ type HomeworkEditorContextValue = {
   sideBySideHeadingsValid: boolean;
   canCommit: boolean;
   canPublish: boolean;
-  initialize: (versionId: string, blocks: HomeworkDraftBlock[], status: "draft" | "published", pages?: HomeworkEditorState["pages"]) => void;
+  initialize: (versionId: string | null, blocks: HomeworkDraftBlock[], status: "draft" | "published", pages?: HomeworkEditorState["pages"]) => void;
   addPage: () => void;
   renamePage: (pageId: string, title: string) => void;
   reorderPage: (pageId: string, direction: -1 | 1) => void;
@@ -39,9 +39,9 @@ type HomeworkEditorContextValue = {
 
 const HomeworkEditorContext = createContext<HomeworkEditorContextValue | null>(null);
 
-export function HomeworkEditorProvider({ children, initialDraft }: { children?: ReactNode; initialDraft?: { id: string; status?: "draft" | "published"; blocks: HomeworkDraftBlock[] } }) {
-  const [state, setState] = useState<HomeworkEditorState>(() => initialDraft ? homeworkEditorStateFromRows(initialDraft.id, initialDraft.blocks, initialDraft.status) : { versionId: null, versionStatus: null, blocks: [], pages: [{ id: "00000000-0000-4000-8000-000000000001", title: "Page 1", position: 0 }], selectedPageId: "00000000-0000-4000-8000-000000000001", baseline: [], pageBaseline: [{ id: "00000000-0000-4000-8000-000000000001", title: "Page 1", position: 0 }], deletedPageIds: [], pageDeletionConfirmed: false, editingKey: null, editingOriginal: null });
-  const initialize = useCallback((versionId: string, rows: HomeworkDraftBlock[], status: "draft" | "published", pages?: HomeworkEditorState["pages"]) => {
+export function HomeworkEditorProvider({ children, initialDraft }: { children?: ReactNode; initialDraft?: { id: string | null; status?: "draft" | "published"; blocks: HomeworkDraftBlock[]; pages?: HomeworkEditorState["pages"] } }) {
+  const [state, setState] = useState<HomeworkEditorState>(() => initialDraft ? homeworkEditorStateFromRows(initialDraft.id, initialDraft.blocks, initialDraft.status, initialDraft.pages) : { versionId: null, versionStatus: null, blocks: [], pages: [{ id: "00000000-0000-4000-8000-000000000001", title: "Page 1", position: 0 }], selectedPageId: "00000000-0000-4000-8000-000000000001", baseline: [], pageBaseline: [{ id: "00000000-0000-4000-8000-000000000001", title: "Page 1", position: 0 }], deletedPageIds: [], pageDeletionConfirmed: false, editingKey: null, editingOriginal: null });
+  const initialize = useCallback((versionId: string | null, rows: HomeworkDraftBlock[], status: "draft" | "published", pages?: HomeworkEditorState["pages"]) => {
     setState((current) => initializeHomeworkEditorState(current, versionId, rows, status, pages));
   }, []);
   const addPage = useCallback(() => setState((current) => addHomeworkPage(current)), []);

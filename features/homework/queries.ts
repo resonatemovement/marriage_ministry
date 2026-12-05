@@ -40,7 +40,7 @@ export type HomeworkDraftLoadResult =
   | { draft: HomeworkDraftContext }
   | { error: "withdrawn" | "unavailable" };
 
-export const initializeHomeworkDraftForSession = cache(async (sessionId: string, sessionStatus: "draft" | "published" = "draft"): Promise<HomeworkDraftLoadResult> => {
+async function loadHomeworkDraftForSession(sessionId: string, sessionStatus: "draft" | "published", createMissingDraft: boolean): Promise<HomeworkDraftLoadResult> {
   try {
     const supabase = await createServerSupabaseClient();
     const { data: homework, error: homeworkError } = await supabase.from("homeworks")
@@ -62,6 +62,10 @@ export const initializeHomeworkDraftForSession = cache(async (sessionId: string,
       const existingDraft = versions?.find((version) => version.status === "draft");
       const latestPublished = versions?.find((version) => version.status === "published");
       selectedVersion = (existingDraft ?? (sessionStatus === "published" ? latestPublished ?? null : null)) as typeof selectedVersion;
+    }
+
+    if (!selectedVersion && !createMissingDraft) {
+      return { draft: { id: null, status: "draft", updatedAt: null, basedOnVersionNumber: null, blocks: [], pages: [] } };
     }
 
     if (!selectedVersion) {
@@ -114,4 +118,10 @@ export const initializeHomeworkDraftForSession = cache(async (sessionId: string,
   } catch {
     return { error: "unavailable" };
   }
-});
+}
+
+export const initializeHomeworkDraftForSession = cache((sessionId: string, sessionStatus: "draft" | "published" = "draft") =>
+  loadHomeworkDraftForSession(sessionId, sessionStatus, true));
+
+export const getHomeworkDraftForPreview = cache((sessionId: string, sessionStatus: "draft" | "published" = "draft") =>
+  loadHomeworkDraftForSession(sessionId, sessionStatus, false));

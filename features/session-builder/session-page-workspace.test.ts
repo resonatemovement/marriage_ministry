@@ -2,14 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactElement, ReactNode } from "react";
 
-const { getSession, getSessionMaterialBlocks, getSessions } = vi.hoisted(() => ({ getSession: vi.fn(), getSessionMaterialBlocks: vi.fn(), getSessions: vi.fn() }));
+const { getSession, getSessionMaterialBlocks, getSessions, getHomeworkDraftForPreview, initializeHomeworkDraftForSession } = vi.hoisted(() => ({ getSession: vi.fn(), getSessionMaterialBlocks: vi.fn(), getSessions: vi.fn(), getHomeworkDraftForPreview: vi.fn(async () => ({ draft: { id: "homework-version", status: "draft", updatedAt: null, basedOnVersionNumber: null, blocks: [], pages: [] } })), initializeHomeworkDraftForSession: vi.fn(async () => ({ draft: { id: "homework-version", status: "draft", updatedAt: null, basedOnVersionNumber: null, blocks: [], pages: [] } })) }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("not found"); } }));
 vi.mock("@/features/session-builder/access", () => ({ requireSessionBuilderAccess: vi.fn(async () => ({ workspace: "author", identity: { roles: ["author"] } })) }));
 vi.mock("@/features/session-builder/queries", () => ({ getSession, getSessionMaterialBlocks, getSessions }));
+vi.mock("@/features/homework/queries", () => ({ getHomeworkDraftForPreview, initializeHomeworkDraftForSession }));
 vi.mock("@/features/session-builder/counselor-material-actions", () => ({ getCounselorMaterialDraft: vi.fn(), saveCounselorMaterialDraft: vi.fn() }));
 vi.mock("@/components/navigation/workspace-shell", () => ({ WorkspaceShell: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/features/session-builder/session-editor", () => ({ SessionEditor: () => null }));
-vi.mock("@/features/homework/homework-builder", () => ({ HomeworkBuilder: () => null }));
+vi.mock("@/features/homework/homework-builder-content", () => ({ HomeworkBuilderContent: () => null }));
 vi.mock("./counselor-material-actions", () => ({ getCounselorMaterialDraft: vi.fn(), saveCounselorMaterialDraft: vi.fn() }));
 
 import SessionDetailPage from "@/app/session-builder/[sessionId]/page";

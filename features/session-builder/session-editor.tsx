@@ -26,26 +26,35 @@ import { sessionBuilderDirtyMarkerKey, sessionBuilderMoveEventKey, SESSION_BUILD
 import { CounselorMaterialEditor } from "./counselor-material-editor";
 import { counselorMaterialHasUnpublishedChanges, counselorMaterialIsDirty, counselorMaterialPublishError, emptyCounselorMaterialState, type CounselorMaterialState } from "./counselor-material-model";
 import { saveCounselorMaterialDraft } from "./counselor-material-actions";
+import type { HomeworkDraftLoadResult } from "@/features/homework/queries";
 
-export function SessionEditor({ session, sessions = [], blocks = [], activeWorkspace = "material", homework, canManageRecommendations = false, counselorMaterial = emptyCounselorMaterialState, canManageCounselorMaterial = false }: {
+export function SessionEditor({ session, sessions = [], blocks = [], activeWorkspace = "material", homework, homeworkDraft, canManageRecommendations = false, counselorMaterial = emptyCounselorMaterialState, canManageCounselorMaterial = false }: {
   session: SessionSummary | null;
   sessions?: SessionSummary[];
   blocks?: SessionMaterialBlock[];
   activeWorkspace?: SessionWorkspace;
   homework?: ReactNode;
+  homeworkDraft?: HomeworkDraftLoadResult;
   canManageRecommendations?: boolean;
   counselorMaterial?: CounselorMaterialState;
   canManageCounselorMaterial?: boolean;
 }) {
-  return <HomeworkEditorProvider key={session?.id ?? "new-session"}><SessionEditorContent session={session} sessions={sessions} blocks={blocks} activeWorkspace={activeWorkspace} homework={homework} canManageRecommendations={canManageRecommendations} counselorMaterial={counselorMaterial} canManageCounselorMaterial={canManageCounselorMaterial} /></HomeworkEditorProvider>;
+  const homeworkInitialDraft = homeworkDraft && "draft" in homeworkDraft ? {
+    id: homeworkDraft.draft.id,
+    status: homeworkDraft.draft.status,
+    blocks: homeworkDraft.draft.blocks,
+    pages: homeworkDraft.draft.pages,
+  } : undefined;
+  return <HomeworkEditorProvider key={session?.id ?? "new-session"} initialDraft={homeworkInitialDraft}><SessionEditorContent session={session} sessions={sessions} blocks={blocks} activeWorkspace={activeWorkspace} homework={homework} homeworkPreviewUnavailable={Boolean(homeworkDraft && "error" in homeworkDraft)} canManageRecommendations={canManageRecommendations} counselorMaterial={counselorMaterial} canManageCounselorMaterial={canManageCounselorMaterial} /></HomeworkEditorProvider>;
 }
 
-function SessionEditorContent({ session, sessions, blocks, activeWorkspace, homework, canManageRecommendations, counselorMaterial, canManageCounselorMaterial }: {
+function SessionEditorContent({ session, sessions, blocks, activeWorkspace, homework, homeworkPreviewUnavailable, canManageRecommendations, counselorMaterial, canManageCounselorMaterial }: {
   session: SessionSummary | null;
   sessions: SessionSummary[];
   blocks: SessionMaterialBlock[];
   activeWorkspace: SessionWorkspace;
   homework?: ReactNode;
+  homeworkPreviewUnavailable: boolean;
   canManageRecommendations: boolean;
   counselorMaterial: CounselorMaterialState;
   canManageCounselorMaterial: boolean;
@@ -289,7 +298,7 @@ function SessionEditorContent({ session, sessions, blocks, activeWorkspace, home
         : activeWorkspace === "homework" ? homework : <CounselorMaterialEditor state={counselorEditor} onChange={setCounselorEditor} archived={archived || !canManageCounselorMaterial} />}
       </SessionBuilderMoveProvider>
     </SessionPreviewProvider>
-    <SessionPreview open={previewOpen} onOpenChange={setPreviewOpen} tab={previewTab} onTabChange={setPreviewTab} materialBlocks={editor.blocks} homeworkBlocks={homeworkEditor.state.blocks} homeworkPages={homeworkEditor.state.pages} counselorMaterialPages={counselorEditor.pages} canPreviewCounselorMaterial={canManageCounselorMaterial} resourceAccess={resourceAccess} />
+    <SessionPreview open={previewOpen} onOpenChange={setPreviewOpen} tab={previewTab} onTabChange={setPreviewTab} materialBlocks={editor.blocks} homeworkBlocks={homeworkEditor.state.blocks} homeworkPages={homeworkEditor.state.pages} homeworkPreviewUnavailable={homeworkPreviewUnavailable} counselorMaterialPages={counselorEditor.pages} canPreviewCounselorMaterial={canManageCounselorMaterial} resourceAccess={resourceAccess} />
 
     <div className="mt-8 flex flex-wrap items-center justify-end gap-3 border-t border-border pt-5">
       {pageDirty ? <span role="status" className="mr-auto text-xs font-medium text-text-muted">Unsaved changes</span> : null}

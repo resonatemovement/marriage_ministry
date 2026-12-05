@@ -6,7 +6,7 @@ const { rpc, from, select, eq, maybeSingle, order } = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: vi.fn(async () => ({ rpc, from })) }));
 
-import { initializeHomeworkDraftForSession } from "./queries";
+import { getHomeworkDraftForPreview, initializeHomeworkDraftForSession } from "./queries";
 
 const methods = () => ({ eq, maybeSingle, order });
 
@@ -69,5 +69,15 @@ describe("Homework version initialization", () => {
 
     maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "permission denied" } });
     await expect(initializeHomeworkDraftForSession("session-id")).resolves.toEqual({ error: "unavailable" });
+  });
+
+  it("loads saved Homework for Preview without creating a missing draft", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { id: "homework-id", withdrawn_at: null }, error: null });
+    order.mockResolvedValueOnce({ data: [], error: null });
+
+    await expect(getHomeworkDraftForPreview("session-id", "draft")).resolves.toEqual({
+      draft: { id: null, status: "draft", updatedAt: null, basedOnVersionNumber: null, blocks: [], pages: [] },
+    });
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

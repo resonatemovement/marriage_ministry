@@ -24,7 +24,7 @@ export function sessionPreviewPagePosition(pages: StagedMaterialBlock[], current
   return { index, pageNumber: pages.length ? index + 1 : 0, canPrevious: index > 0, canNext: index < pages.length - 1 };
 }
 
-export function SessionPreview({ open, onOpenChange, tab, onTabChange, materialBlocks, homeworkBlocks, homeworkPages, counselorMaterialPages = [], canPreviewCounselorMaterial = false, resourceAccess = {} }: {
+export function SessionPreview({ open, onOpenChange, tab, onTabChange, materialBlocks, homeworkBlocks, homeworkPages, homeworkPreviewUnavailable = false, counselorMaterialPages = [], canPreviewCounselorMaterial = false, resourceAccess = {} }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tab: "material" | "homework" | "counselor-material";
@@ -32,6 +32,7 @@ export function SessionPreview({ open, onOpenChange, tab, onTabChange, materialB
   materialBlocks: StagedMaterialBlock[];
   homeworkBlocks: StagedHomeworkBlock[];
   homeworkPages: HomeworkPage[];
+  homeworkPreviewUnavailable?: boolean;
   counselorMaterialPages?: CounselorMaterialPage[];
   canPreviewCounselorMaterial?: boolean;
   resourceAccess?: Record<string, string>;
@@ -45,18 +46,19 @@ export function SessionPreview({ open, onOpenChange, tab, onTabChange, materialB
         <SheetClose asChild><button ref={backToEditing} type="button" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-semibold text-brand-primary hover:bg-surface-muted focus-visible:bg-sidebar-accent focus-visible:text-brand-primary"><ArrowLeft className="size-4" aria-hidden="true" />Back to Editing</button></SheetClose>
       </SheetHeader>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-8 sm:py-7">
-        <SessionPreviewTabs tab={tab} onTabChange={onTabChange} materialBlocks={materialBlocks} homeworkBlocks={homeworkBlocks} homeworkPages={homeworkPages} counselorMaterialPages={counselorMaterialPages} canPreviewCounselorMaterial={canPreviewCounselorMaterial} resourceAccess={resourceAccess} />
+        <SessionPreviewTabs tab={tab} onTabChange={onTabChange} materialBlocks={materialBlocks} homeworkBlocks={homeworkBlocks} homeworkPages={homeworkPages} homeworkPreviewUnavailable={homeworkPreviewUnavailable} counselorMaterialPages={counselorMaterialPages} canPreviewCounselorMaterial={canPreviewCounselorMaterial} resourceAccess={resourceAccess} />
       </div>
     </SheetContent>
   </Sheet>;
 }
 
-export function SessionPreviewTabs({ tab, onTabChange, materialBlocks, homeworkBlocks, homeworkPages, counselorMaterialPages = [], canPreviewCounselorMaterial = false, resourceAccess = {} }: {
+export function SessionPreviewTabs({ tab, onTabChange, materialBlocks, homeworkBlocks, homeworkPages, homeworkPreviewUnavailable = false, counselorMaterialPages = [], canPreviewCounselorMaterial = false, resourceAccess = {} }: {
   tab: "material" | "homework" | "counselor-material";
   onTabChange: (tab: "material" | "homework" | "counselor-material") => void;
   materialBlocks: StagedMaterialBlock[];
   homeworkBlocks: StagedHomeworkBlock[];
   homeworkPages: HomeworkPage[];
+  homeworkPreviewUnavailable?: boolean;
   counselorMaterialPages?: CounselorMaterialPage[];
   canPreviewCounselorMaterial?: boolean;
   resourceAccess?: Record<string, string>;
@@ -91,7 +93,7 @@ export function SessionPreviewTabs({ tab, onTabChange, materialBlocks, homeworkB
             {tab === "material" && materialPages.length ? <SessionMaterialPageControls currentPage={materialPagePosition.pageNumber} totalPages={materialPages.length} canPrevious={materialPagePosition.canPrevious} canNext={materialPagePosition.canNext} onPrevious={() => navigateMaterialPage(-1)} onNext={() => navigateMaterialPage(1)} className="ml-auto" /> : null}
           </div>
           <TabsContent value="material"><SessionMaterialPreviewContent blocks={materialBlocks} resourceAccess={resourceAccess} fullWidth pageCountPlacement="external" selectedPageKey={selectedMaterialPageKey} onPageSelect={selectMaterialPage} pageHeadingRef={materialPageHeadingRef} /></TabsContent>
-          <TabsContent value="homework"><HomeworkPreviewContent blocks={homeworkBlocks} pages={homeworkPages} selectedPageIndex={selectedHomeworkPageIndex} onPageIndexChange={setSelectedHomeworkPageIndex} /></TabsContent>
+          <TabsContent value="homework">{homeworkPreviewUnavailable ? <p role="alert" className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-text-muted">Homework preview could not be loaded. Please try again.</p> : <HomeworkPreviewContent blocks={homeworkBlocks} pages={homeworkPages} selectedPageIndex={selectedHomeworkPageIndex} onPageIndexChange={setSelectedHomeworkPageIndex} />}</TabsContent>
           {canPreviewCounselorMaterial ? <TabsContent value="counselor-material"><CounselorMaterialPagesView pages={counselorMaterialPages} emptyMessage="No Counselor Material pages in this draft." /></TabsContent> : null}
   </Tabs>;
 }
