@@ -1,6 +1,4 @@
-import Link from "next/link";
-
-import { GroupedAvatars } from "@/components/shared/grouped-avatars";
+import { CounselingCaseOverview } from "@/components/shared/counseling-case-overview";
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Card } from "@/components/ui/card";
@@ -26,10 +24,6 @@ import { CaseDetailTabs } from "./case-detail-tabs";
 import { HomeworkSessionBrowser } from "./homework-session-browser";
 import { CounselorMaterialCaseViewer } from "@/features/counseling-sessions/counselor-material-viewer";
 import type { CounselorMaterialPage } from "@/features/session-builder/counselor-material-model";
-
-function PartnerPhotos({ card }: { card: CounselingSessionCard }) {
-  return <GroupedAvatars people={couplePhotoSlots(card.partners)} label={`${card.coupleName} partner photos`} />;
-}
 
 function PrepareEnrichCard({ caseId, document }: { caseId: string; document: PrepareEnrichDocument | null }) {
   return <Card className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Prepare &amp; Enrich</p><p className="font-heading mt-2 text-base font-bold text-text-primary">Counselor Copy</p>{document ? <><p className="mt-1 break-all text-sm text-text-muted">{document.fileName}</p><a href={`/workspace/cases/${caseId}/prepare-enrich`} className="mt-4 inline-flex min-h-10 items-center rounded-md bg-brand-primary px-3 text-sm font-semibold text-white hover:bg-brand-primary/90">View / Download</a></> : <p className="mt-1 text-sm text-text-muted">No document uploaded.</p>}</Card>;
@@ -82,14 +76,6 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
       }))),
     }))
     : assessmentManagement ? [] : null;
-  const coupleIdentityContent = <>
-    <PartnerPhotos card={card} />
-    <div className="min-w-0">
-      <p className="font-heading text-xs font-extrabold uppercase tracking-widest text-brand-secondary">Counseling case</p>
-      <h1 className="font-heading mt-1 text-3xl font-bold text-text-primary">{card.coupleName}</h1>
-      <p className="mt-2 text-sm text-text-muted">Counseling Sessions and care details for this couple.</p>
-    </div>
-  </>;
   const upcomingMeeting = card.state.meeting;
   const sessionMaterialItems = [...card.materialSessions].sort((left, right) => {
     if (left.id === activeCaseSessionId) return -1;
@@ -137,14 +123,17 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
     <Breadcrumb className="mb-5"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/workspace">Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href="/workspace">Sessions</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{card.coupleName}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
     <section className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-6">
       <div className="min-w-0 space-y-4">
-        <Card className="p-5">
-          {showCoupleContactLink ? <Link href={`/workspace/contacts/${card.caseId}/${card.coupleId}`} className="flex min-w-0 flex-col gap-4 rounded-md sm:flex-row sm:items-center">{coupleIdentityContent}</Link> : <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">{coupleIdentityContent}</div>}
-          <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
-            <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counseling Status</p><p className="mt-1 truncate text-sm font-semibold text-text-primary">{caseStatus}</p></div>
-            <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Current Session</p><p className="mt-1 truncate text-sm font-semibold text-text-primary">{currentSessionTitle}</p></div>
-            <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Upcoming Meeting</p><p className="mt-1 truncate text-sm font-semibold text-text-primary">{upcomingMeeting ? `${formatCounselingMeetingDateTime(upcomingMeeting.startsAt)} · ${upcomingMeeting.location}` : "Not scheduled"}</p></div>
-          </div>
-        </Card>
+        <CounselingCaseOverview
+          coupleName={card.coupleName}
+          partners={couplePhotoSlots(card.partners)}
+          eyebrow="Counseling case"
+          description="Counseling Sessions and care details for this couple."
+          counselingStatus={caseStatus}
+          currentSession={currentSessionTitle}
+          currentSessionDetail={activeAuthoredSession ? presentation.progress : null}
+          upcomingMeeting={upcomingMeeting ? `${formatCounselingMeetingDateTime(upcomingMeeting.startsAt)} · ${upcomingMeeting.location}` : "Not scheduled"}
+          identityHref={showCoupleContactLink ? `/workspace/contacts/${card.caseId}/${card.coupleId}` : null}
+        />
         <Card className="min-w-0 p-5"><CaseDetailTabs session={sessionTab} homework={<HomeworkSessionBrowser key={activeCaseSessionId ?? "no-active-session"} card={card} canReopenHomework={canReopenHomework} />} counselorMaterial={counselorMaterialTab} meetings={meetingsTab} settings={settingsTab} /></Card>
       </div>
 

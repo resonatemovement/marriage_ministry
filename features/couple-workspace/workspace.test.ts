@@ -39,13 +39,13 @@ describe("CoupleWorkspace", () => {
     expect(html).toContain("Your Session Material and completed Homework will remain available whenever you&#x27;d like to revisit them.");
     expect(html).toContain('href="/workspace/sessions"');
     expect(html).toContain("Review Session Material");
-    expect(html).not.toContain(">Current Session</p>");
+    expect(html).toContain(">Current Session</p>");
     expect(html).not.toContain(">Homework</p>");
     expect(html).not.toContain(">Next Meeting</p>");
     expect(html).not.toContain(">Counseling Progress</p>");
     const rail = html.slice(html.indexOf("<aside"), html.indexOf("</aside>"));
-    expect(rail).toContain("Counseling Status");
-    expect(rail).toContain("Completed");
+    expect(rail).not.toContain("Counseling Status");
+    expect(html).toContain("Completed");
     expect(rail).toContain("Counseling Team");
     expect(rail).toContain("Prepare &amp; Enrich");
   });
@@ -58,7 +58,7 @@ describe("CoupleWorkspace", () => {
     expect(html).not.toContain("Congratulations!");
     expect(html).toContain(">Current Session</p>");
     expect(html).toContain(">Homework</p>");
-    expect(html).toContain(">Next Meeting</p>");
+    expect(html).toContain(">Upcoming Meeting</p>");
     expect(html).toContain(">Counseling Progress</p>");
   });
 
@@ -70,7 +70,7 @@ describe("CoupleWorkspace", () => {
     expect(html).toContain('class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]"');
     expect(html).toContain("Assessments");
     expect(html).toContain("No Assessments assigned");
-    expect(html).toContain('class="space-y-6"');
+    expect(html).toContain('class="min-w-0 space-y-4"');
     expect(html).toContain('rounded-lg border border-black/[0.04] bg-surface');
     expect(html.indexOf("Couple Workspace")).toBeLessThan(html.indexOf("Alex &amp; Jordan"));
     expect(html.indexOf("Alex &amp; Jordan")).toBeLessThan(html.indexOf("Counseling Status"));
@@ -82,13 +82,13 @@ describe("CoupleWorkspace", () => {
     expect(html).toContain(`${homeworkProgressBadgeClass("not_started")}">Not Started</span>`);
     expect(html).not.toContain("Homework · Not Started");
     expect(html).toContain('href="/workspace/sessions/case-session-1?tab=homework"');
-    expect(html).toContain("Next Meeting");
+    expect(html).toContain("Upcoming Meeting");
     expect(html).toContain('data-meeting-case="case-1"');
     expect(html).toContain('data-lifecycle-case="case-1"');
     expect(html).toContain(formattedMeeting(data.nextMeeting.startsAt));
     expect(html).toContain("Counseling Progress");
     expect(html).toContain('class="grid items-stretch gap-4 sm:grid-cols-2"');
-    expect(html.match(/h-full p-5/g)).toHaveLength(4);
+    expect(html.match(/h-full p-5/g)).toHaveLength(2);
     expect(html).toContain("-space-x-3");
     expect(html.match(/border-2 border-white/g)).toHaveLength(2);
     expect(html).toContain("Not Started");
@@ -97,11 +97,12 @@ describe("CoupleWorkspace", () => {
     expect(html).not.toContain("Session Material Page");
     expect(html).not.toContain("Your response");
     expect(html.indexOf("Current Session")).toBeLessThan(html.indexOf("Homework"));
-    expect(html.indexOf("Homework")).toBeLessThan(html.indexOf("Next Meeting"));
-    expect(html.indexOf("Next Meeting")).toBeLessThan(html.indexOf("Counseling Progress"));
+    expect(html.indexOf("Upcoming Meeting")).toBeLessThan(html.indexOf("Homework"));
+    expect(html.indexOf("Homework")).toBeLessThan(html.indexOf("Counseling Progress"));
     const rail = html.slice(html.indexOf("<aside"), html.indexOf("</aside>"));
-    expect(rail.indexOf("Counseling Status")).toBeLessThan(rail.indexOf("Counseling Team"));
     expect(rail.indexOf("Counseling Team")).toBeLessThan(rail.indexOf("Prepare &amp; Enrich"));
+    expect(rail).not.toContain("Counseling Status");
+    expect((html.match(/>Counseling Status<\/p>/g) ?? [])).toHaveLength(1);
     expect(rail).not.toContain("Next Step");
     expect(html).not.toContain("Schedule");
     expect(html).not.toContain("Close Case");
@@ -125,7 +126,7 @@ describe("CoupleWorkspace", () => {
     const html = renderToStaticMarkup(createElement(CoupleWorkspace, { data, prepareEnrich: null }));
     const shellStart = html.indexOf('class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]"');
     const mainColumn = html.slice(shellStart, html.indexOf("<aside", shellStart));
-    expect(mainColumn).toContain('class="space-y-6"');
+    expect(mainColumn).toContain('class="min-w-0 space-y-4"');
     expect(mainColumn).toContain("p-5");
     expect(mainColumn).toContain('aria-label="Alex &amp; Jordan partner photos"');
     expect(mainColumn).toContain("Follow your counseling journey, current Session, and next meeting.");
@@ -187,7 +188,8 @@ describe("CoupleWorkspace", () => {
     expect(html).toContain("Session 2 of 2");
     expect(html).not.toContain("2 of 2 Sessions");
     expect(html).toContain('style="width:100%"');
-    expect(html).toContain(">Current</span>");
+    expect(html).toContain("Current Session");
+    expect(html).toContain("Session 2: Connection");
     expect(html).not.toContain("Counseling journey complete");
   });
 });

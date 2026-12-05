@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { CalendarDays, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
-import { GroupedAvatars } from "@/components/shared/grouped-avatars";
+import { CounselingCaseOverview } from "@/components/shared/counseling-case-overview";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { counselingStatusLabel } from "@/lib/counseling/domain";
@@ -26,10 +26,6 @@ function PrepareEnrichCard({ document }: { document: PrepareEnrichDocument | nul
   return <Card className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Prepare &amp; Enrich</p><p className="font-heading mt-2 text-base font-bold text-text-primary">Couple Version</p>{document ? <><p className="mt-1 break-all text-sm text-text-muted">{document.fileName}</p><a href="/workspace/prepare-enrich" className="mt-4 inline-flex min-h-10 items-center rounded-md bg-brand-primary px-3 text-sm font-semibold text-white hover:bg-brand-primary/90">View / Download</a></> : <p className="mt-1 text-sm text-text-muted">No document uploaded.</p>}</Card>;
 }
 
-function CurrentSessionCard({ data }: { data: CoupleWorkspaceData }) {
-  return <Card id="current-session" className="h-full p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Current Session</p>{data.completed ? <p className="font-heading mt-2 text-xl font-bold text-text-primary">Counseling journey complete</p> : data.currentSession ? <><div className="mt-2 flex flex-wrap items-center gap-2"><h2 className="font-heading text-xl font-bold text-text-primary">Session {data.currentSession.number}: {data.currentSession.title}</h2><Badge className="bg-info-soft text-info-strong">Current</Badge></div><Link href={`/workspace/sessions/${data.currentSession.caseSessionId}`} className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90">Open Session<ArrowRight className="size-4" aria-hidden="true" /></Link></> : <><p className="font-heading mt-2 text-xl font-bold text-text-primary">Initial Meeting</p><p className="mt-2 text-sm text-text-muted">Your counseling team will share Session Materials and Homework after Session 1 is scheduled.</p></>}</Card>;
-}
-
 function HomeworkSummaryCard({ data }: { data: CoupleWorkspaceData }) {
   const emptyState = !data.currentSession ? "Homework will appear when your first Session begins." : !data.homeworkRequired ? "No Homework for this Session" : null;
   const content = <><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Homework</p>{emptyState ? <p className="font-heading mt-2 text-base font-bold text-text-primary">{emptyState}</p> : <div className="mt-2 flex flex-wrap items-center gap-2"><h2 className="font-heading text-base font-bold text-text-primary">Homework</h2>{data.homework ? <Badge className={homeworkProgressBadgeClass(data.homework.status)}>{homeworkProgressLabel(data.homework.status)}</Badge> : <p className="font-heading text-base font-bold text-text-primary">Homework status unavailable</p>}</div>}{data.currentSession ? <p className="mt-2 text-sm text-text-muted">Private to you</p> : null}</>;
@@ -45,11 +41,26 @@ export function CoupleWorkspace({ data, prepareEnrich }: { data: CoupleWorkspace
   const status = counselingStatusLabel(data.status, Boolean(data.team.counselor), false) ?? data.status;
   const progress = data.currentSession ? `Session ${data.currentSession.actualSequence} of ${data.totalSessions}` : `Session 0 of ${data.totalSessions}`;
   const progressValue = data.totalSessions ? Math.min(100, ((data.currentSession?.actualSequence ?? 0) / data.totalSessions) * 100) : 0;
+  const currentSession = data.completed ? "Counseling journey complete" : data.currentSession ? `Session ${data.currentSession.number}: ${data.currentSession.title}` : "Initial Meeting";
   return <main className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10">
     <MeetingRealtime caseId={data.caseId} />
     <CaseLifecycleRealtime caseId={data.caseId} />
     {data.homeworkRevisionId ? <HomeworkProgressRealtime assignmentRevisionId={data.homeworkRevisionId} /> : null}
     <CoupleBreadcrumb parent="Workspace" current="Couple Workspace" />
-    <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]"><div className="space-y-6"><Card className="p-5"><header className="flex flex-col gap-5 sm:flex-row sm:items-center"><GroupedAvatars people={data.partners} label={`${data.coupleName} partner photos`} /><div><p className="font-heading text-xs font-extrabold uppercase tracking-widest text-brand-secondary">Couple Workspace</p><h1 className="font-heading mt-1 text-3xl font-bold text-text-primary">{data.coupleName}</h1><p className="mt-2 text-sm text-text-muted">Follow your counseling journey, current Session, and next meeting.</p></div></header></Card>{data.completed ? <CompletedJourneyCard /> : <div className="grid items-stretch gap-4 sm:grid-cols-2"><CurrentSessionCard data={data} /><HomeworkSummaryCard data={data} /><Card className="h-full p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Next Meeting</p><p className="mt-2 flex items-start gap-2 text-sm font-medium text-text-primary">{data.nextMeeting ? <><CalendarDays className="mt-0.5 size-4 shrink-0 text-text-muted" />{dateTime(data.nextMeeting.startsAt)} · {data.nextMeeting.location}</> : "No meeting scheduled"}</p></Card><Card className="h-full p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counseling Progress</p><p className="font-heading mt-2 text-lg font-bold text-text-primary">{progress}</p><div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-muted"><div className="h-full bg-brand-primary" style={{ width: `${progressValue}%` }} /></div></Card></div>}<AssessmentList assessments={data.assessments} /></div><aside className="space-y-4"><Card className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counseling Status</p><p className="font-heading mt-2 text-base font-bold text-text-primary">{status}</p></Card><TeamCard team={data.team} /><PrepareEnrichCard document={prepareEnrich} /></aside></section>
+    <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]"><div className="min-w-0 space-y-4">
+      <CounselingCaseOverview
+        coupleName={data.coupleName}
+        partners={data.partners}
+        eyebrow="Couple Workspace"
+        description="Follow your counseling journey, current Session, and next meeting."
+        counselingStatus={status}
+        currentSession={currentSession}
+        currentSessionDetail={!data.completed && !data.currentSession ? "Your counseling team will share Session Materials and Homework after Session 1 is scheduled." : null}
+        upcomingMeeting={data.nextMeeting ? `${dateTime(data.nextMeeting.startsAt)} · ${data.nextMeeting.location}` : "Not scheduled"}
+      />
+      {data.currentSession ? <div className="flex justify-end"><Link href={`/workspace/sessions/${data.currentSession.caseSessionId}`} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:bg-brand-primary/90 focus-visible:outline-none">Open Session<ArrowRight className="size-4" aria-hidden="true" /></Link></div> : null}
+      {data.completed ? <CompletedJourneyCard /> : <div className="grid items-stretch gap-4 sm:grid-cols-2"><HomeworkSummaryCard data={data} /><Card className="h-full p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counseling Progress</p><p className="font-heading mt-2 text-lg font-bold text-text-primary">{progress}</p><div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-muted"><div className="h-full bg-brand-primary" style={{ width: `${progressValue}%` }} /></div></Card></div>}
+      <AssessmentList assessments={data.assessments} />
+    </div><aside className="min-w-0 space-y-4"><TeamCard team={data.team} /><PrepareEnrichCard document={prepareEnrich} /></aside></section>
   </main>;
 }

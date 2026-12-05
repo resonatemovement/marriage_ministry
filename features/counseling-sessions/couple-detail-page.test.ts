@@ -70,6 +70,16 @@ describe("Counseling couple detail foundation", () => {
     expect(markup).toContain("Download PDF");
   });
 
+  it("uses the shared responsive overview in the role-aware case detail and preserves its identity link", () => {
+    const markup = renderToStaticMarkup(createElement(CounselingCoupleDetailPage, { card }));
+    expect(markup).toContain('href="/workspace/contacts/case-1/couple-1"');
+    expect(markup).toContain("grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-3");
+    expect(markup).toContain("Counseling Sessions and care details for this couple.");
+    expect(markup.match(/>Counseling Status<\/p>/g) ?? []).toHaveLength(1);
+    expect(markup).toContain("Session 2: Communication");
+    expect(markup).toContain("Oct 12, 2026");
+  });
+
   it("shows one Session Materials heading and keeps completed Session exports separate and accessible", () => {
     const markup = renderToStaticMarkup(createElement(CounselingCoupleDetailPage, { card }));
     const section = markup.slice(markup.indexOf('aria-label="Session Materials"'), markup.indexOf("aria-label=\"Current Session Homework summary\""));
