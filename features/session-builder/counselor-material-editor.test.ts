@@ -25,6 +25,7 @@ describe("Counselor Material page editor and viewer", () => {
       state: { ...emptyCounselorMaterialState, pages }, onChange: vi.fn(), archived: false,
     }));
     expect(markup).toContain('aria-label="Counselor Material Pages"');
+    expect(markup).toContain("bg-material-document-canvas p-4 sm:p-5");
     expect(markup).toContain("Session opening");
     expect(markup).toContain("Page content");
     expect(markup).toContain("data-editor-content=");
@@ -39,6 +40,9 @@ describe("Counselor Material page editor and viewer", () => {
 
   it("presents only the Preview-selected Counselor Material page and explicitly reports an empty state", () => {
     const markup = renderToStaticMarkup(createElement(CounselorMaterialPagesView, { pages, selectedPageId: "page-two" }));
+    expect(markup).toContain('data-document-presentation="material"');
+    expect(markup).toContain("bg-material-document-canvas");
+    expect(markup).toContain("max-w-[43.333rem]");
     expect(markup).toContain('aria-label="Second page"');
     expect(markup).toContain("Second private resource");
     expect(markup).not.toContain("Private opening exercise");

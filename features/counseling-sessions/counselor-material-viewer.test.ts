@@ -46,6 +46,7 @@ describe("Counselor Material modal viewer", () => {
     expect(source).toContain("cache: \"no-store\"");
     expect(source).toContain("pendingAction !== null");
     expect(source).toContain('<RichTextDocument title={selected.title} content={selected.richTextContent} />');
+    expect(source).not.toContain("presentation=\"standard\"");
   });
 
   it("shows an informative empty state rather than offering an empty PDF", () => {

@@ -4,7 +4,8 @@ import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { DestructiveConfirmationDialog } from "@/components/shared/destructive-confirmation-dialog";
 import { PageNavigation } from "@/components/shared/page-navigation";
-import { RichTextEditor, RichTextReadOnly } from "./rich-text-editor";
+import { RichTextEditor } from "./rich-text-editor";
+import { RichTextDocument } from "@/components/shared/rich-text-document";
 import { SessionMaterialPdfImport } from "./pdf-import/import-dialog";
 import type { ImportedPdfPage } from "./pdf-import/types";
 import { reorderCounselorMaterialPage, type CounselorMaterialPage, type CounselorMaterialState } from "./counselor-material-model";
@@ -44,7 +45,7 @@ export function CounselorMaterialEditor({ state, onChange, archived }: { state: 
       <PageNavigation ariaLabel="Counselor Material Pages" pages={state.pages.map(({ id, title }) => ({ id, title: title.trim() || "Untitled Page" }))} selectedPageId={selected?.id} emptyMessage="No Pages yet."
         onSelect={setSelectedPageId} onAddPage={!archived ? () => addPage({ id: crypto.randomUUID(), title: "", richTextContent: { type: "doc", content: [{ type: "paragraph" }] } }) : undefined}
         footerAction={!archived ? <SessionMaterialPdfImport onImport={importPages} /> : undefined} />
-      <section aria-label="Selected Counselor Material page editor" className="min-w-0 rounded-lg border border-border bg-surface-muted/30 p-4 sm:p-5">
+      <section aria-label="Selected Counselor Material page editor" className="min-w-0 rounded-lg border border-border bg-material-document-canvas p-4 sm:p-5">
         {selected ? <>
           <div className="grid gap-4">
             <label className="grid gap-1.5 text-sm font-medium text-text-primary">Page title
@@ -66,11 +67,5 @@ export function CounselorMaterialEditor({ state, onChange, archived }: { state: 
 export function CounselorMaterialPagesView({ pages, selectedPageId, emptyMessage = "No Counselor Material was published when this Session was activated." }: { pages: CounselorMaterialPage[]; selectedPageId?: string | null; emptyMessage?: string }) {
   const selected = pages.find((page) => page.id === selectedPageId) ?? pages[0] ?? null;
   if (!pages.length) return <p className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-text-muted">{emptyMessage}</p>;
-  return <section className="min-w-0 rounded-lg border border-border bg-white p-4 sm:p-5" aria-label={selected?.title || "Counselor Material page"}>
-      {selected ? <>{selected.title.trim() ? <h2 className="font-heading mb-3 text-xl font-bold text-text-primary">{selected.title}</h2> : null}<CounselorMaterialReadOnly content={selected.richTextContent} /></> : null}
-    </section>
-}
-
-function CounselorMaterialReadOnly({ content }: { content: Record<string, unknown> }) {
-  return <RichTextReadOnly content={content} />;
+  return selected ? <section aria-label={selected.title || "Counselor Material page"}><RichTextDocument title={selected.title} content={selected.richTextContent} /></section> : null;
 }

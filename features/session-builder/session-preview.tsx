@@ -136,7 +136,7 @@ export function SessionMaterialPreviewContent({ blocks, resourceAccess = {}, ful
   return <div className={fullWidth ? "grid w-full gap-8" : "mx-auto grid max-w-3xl gap-8"}>
     {page ? <section aria-label="Session Material Page" className="grid gap-5">
       {pageCountPlacement === "inside" ? <p className="text-sm font-medium text-text-muted">Page {pageIndex + 1} of {pages.length}</p> : null}
-      {page.richTextContent ? <RichTextDocument title={page.title} content={page.richTextContent} presentation="session-material" /> : null}
+      {page.richTextContent ? <RichTextDocument title={page.title} content={page.richTextContent} /> : null}
       <nav aria-label="Page navigation" className="flex items-center justify-between gap-3">
         <button type="button" disabled={pageIndex === 0} onClick={() => navigatePage(-1)} className="min-h-10 rounded-md border border-border px-4 py-2 text-sm font-semibold text-text-primary disabled:cursor-not-allowed disabled:opacity-50">Previous Page</button>
         <button type="button" disabled={pageIndex >= pages.length - 1} onClick={() => navigatePage(1)} className="min-h-10 rounded-md border border-border px-4 py-2 text-sm font-semibold text-text-primary disabled:cursor-not-allowed disabled:opacity-50">Next Page</button>

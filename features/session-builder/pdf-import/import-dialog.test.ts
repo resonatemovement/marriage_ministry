@@ -40,7 +40,7 @@ describe("shared PDF Import review integration", () => {
   });
 
   it("uses the same shared document frame as the Admin and participant preview instead of custom Rich Text styles", () => {
-    expect(dialog).toContain("<RichTextDocument title={selected.title || \"Untitled Page\"} content={selected.content} />");
+    expect(dialog).toContain("<RichTextDocument title={selected.title || \"Untitled Page\"} content={selected.content} presentation=\"standard\" />");
     expect(dialog).not.toContain("[&_.tiptap_h2]:text-xl");
     expect(dialog).not.toContain("<h2 className=\"font-heading text-xl font-bold text-text-primary\">");
   });

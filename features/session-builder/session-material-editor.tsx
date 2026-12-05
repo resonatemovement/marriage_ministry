@@ -132,7 +132,7 @@ export function SessionMaterialEditor({ blocks, archived, canManageRecommendatio
           updateBlocks((current) => [...current, ...sessionMaterialPagesFromPdfImport(importedPages)]);
         }} /> : undefined}
       />
-      <section aria-labelledby="session-page-editor-heading" className="min-w-0 rounded-lg border border-border bg-surface-muted/30 p-4 sm:p-5">
+      <section aria-labelledby="session-page-editor-heading" className="min-w-0 rounded-lg border border-border bg-material-document-canvas p-4 sm:p-5">
         {editing?.blockType === "rich_text" ? <><h3 id="session-page-editor-heading" className="font-heading text-lg font-bold text-text-primary">{selectedPage ? `Page ${selectedPageIndex + 1}: ${selectedPage.title.trim() || "Untitled Page"}` : "Session Material Page"}</h3>{openEditing}</>
           : selectedPage ? <MaterialRows blockType="rich_text" blocks={selectedPageBlocks} orderingBlocks={pages} archived={archived} canManageRecommendations={canManageRecommendations} updateBlocks={updateBlocks} edit={(key) => { setSelectedPageKey(key); setEditingKey(key); }} moveContext={moveContext} />
             : <><h3 id="session-page-editor-heading" className="font-heading text-lg font-bold text-text-primary">Session Material Page</h3><p className="mt-4 rounded-md border border-dashed border-border p-5 text-sm text-text-muted">Add a Page to begin building Session Material.</p></>}

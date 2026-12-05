@@ -78,6 +78,7 @@ describe("Session Material Builder rows", () => {
       blocks: [page, video], archived: false, canManageRecommendations: true, updateBlocks: vi.fn(),
     }));
 
+    expect(markup).toContain("bg-material-document-canvas p-4 sm:p-5");
     const header = markup.indexOf('<header class="grid min-w-0 gap-2 sm:flex sm:items-center sm:justify-between">');
     const heading = markup.indexOf(`Page 1: ${longTitle}`);
     const include = markup.indexOf("Include by Default");
