@@ -12,6 +12,7 @@ import type { HomeworkPage, StagedHomeworkBlock } from "@/features/homework/home
 import type { StagedMaterialBlock } from "./editor-model";
 import { CounselorMaterialPagesView } from "./counselor-material-editor";
 import type { CounselorMaterialPage } from "./counselor-material-model";
+import { SessionPreviewPageNavigation, previewPagePosition } from "./session-preview-page-navigation";
 import { formatResourceFileSize, formatResourceFileType } from "@/features/resource-library/policy";
 
 export function sessionPreviewTargetPage(pages: StagedMaterialBlock[], currentKey: string | null, direction: -1 | 1) {
@@ -65,10 +66,18 @@ export function SessionPreviewTabs({ tab, onTabChange, materialBlocks, homeworkB
 }) {
   const materialPages = materialBlocks.filter((block) => block.blockType === "rich_text");
   const [selectedMaterialPageKey, setSelectedMaterialPageKey] = useState<string | null>(null);
-  const [selectedHomeworkPageIndex, setSelectedHomeworkPageIndex] = useState(0);
+  const [selectedHomeworkPageId, setSelectedHomeworkPageId] = useState<string | null>(null);
+  const [selectedCounselorMaterialPageId, setSelectedCounselorMaterialPageId] = useState<string | null>(null);
   const shouldScrollToMaterialPage = useRef(false);
   const materialPageHeadingRef = useRef<HTMLElement>(null);
   const materialPagePosition = sessionPreviewPagePosition(materialPages, selectedMaterialPageKey);
+  const selectedMaterialPageKeyForControls = materialPages[materialPagePosition.index]?.key ?? null;
+  const visibleHomeworkPages = homeworkPages.length ? homeworkPages : [{ id: "00000000-0000-4000-8000-000000000001", title: "Page 1", position: 0 }];
+  const homeworkNavigationPages = homeworkPages.length || homeworkBlocks.length ? visibleHomeworkPages : [];
+  const homeworkPagePosition = previewPagePosition(visibleHomeworkPages, selectedHomeworkPageId);
+  const selectedHomeworkPageIdForControls = homeworkPagePosition.page?.id ?? null;
+  const counselorMaterialPagePosition = previewPagePosition(counselorMaterialPages, selectedCounselorMaterialPageId);
+  const selectedCounselorMaterialPageIdForControls = counselorMaterialPagePosition.page?.id ?? null;
 
   useEffect(() => {
     if (!shouldScrollToMaterialPage.current) return;
@@ -82,19 +91,17 @@ export function SessionPreviewTabs({ tab, onTabChange, materialBlocks, homeworkB
     setSelectedMaterialPageKey(pageKey);
   }
 
-  function navigateMaterialPage(direction: -1 | 1) {
-    const pageKey = sessionPreviewTargetPage(materialPages, materialPages[materialPagePosition.index]?.key ?? null, direction);
-    if (pageKey) selectMaterialPage(pageKey);
+  function selectHomeworkPage(pageId: string) {
+    if (visibleHomeworkPages.some((page) => page.id === pageId)) setSelectedHomeworkPageId(pageId);
   }
 
   return <Tabs value={tab} onValueChange={(value) => onTabChange(value as "material" | "homework" | "counselor-material")}>
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
             <TabsListViewport className="w-full sm:w-auto"><TabsList aria-label="Preview sections" className="w-full sm:w-auto"><TabsTrigger value="material" className="flex-1 sm:flex-none">Session Material</TabsTrigger><TabsTrigger value="homework" className="flex-1 sm:flex-none">Homework</TabsTrigger>{canPreviewCounselorMaterial ? <TabsTrigger value="counselor-material" className="flex-1 sm:flex-none">Counselor Material</TabsTrigger> : null}</TabsList></TabsListViewport>
-            {tab === "material" && materialPages.length ? <SessionMaterialPageControls currentPage={materialPagePosition.pageNumber} totalPages={materialPages.length} canPrevious={materialPagePosition.canPrevious} canNext={materialPagePosition.canNext} onPrevious={() => navigateMaterialPage(-1)} onNext={() => navigateMaterialPage(1)} className="ml-auto" /> : null}
           </div>
-          <TabsContent value="material"><SessionMaterialPreviewContent blocks={materialBlocks} resourceAccess={resourceAccess} fullWidth pageCountPlacement="external" selectedPageKey={selectedMaterialPageKey} onPageSelect={selectMaterialPage} pageHeadingRef={materialPageHeadingRef} /></TabsContent>
-          <TabsContent value="homework">{homeworkPreviewUnavailable ? <p role="alert" className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-text-muted">Homework preview could not be loaded. Please try again.</p> : <HomeworkPreviewContent blocks={homeworkBlocks} pages={homeworkPages} selectedPageIndex={selectedHomeworkPageIndex} onPageIndexChange={setSelectedHomeworkPageIndex} />}</TabsContent>
-          {canPreviewCounselorMaterial ? <TabsContent value="counselor-material"><CounselorMaterialPagesView pages={counselorMaterialPages} emptyMessage="No Counselor Material pages in this draft." /></TabsContent> : null}
+          <TabsContent value="material"><div className="grid min-w-0 gap-5"><SessionPreviewPageNavigation pages={materialPages.map((page) => ({ id: page.key, title: page.title }))} selectedPageId={selectedMaterialPageKeyForControls} label="Session Material" onSelect={selectMaterialPage} /><SessionMaterialPreviewContent blocks={materialBlocks} resourceAccess={resourceAccess} fullWidth pageCountPlacement="external" selectedPageKey={selectedMaterialPageKeyForControls} onPageSelect={selectMaterialPage} pageHeadingRef={materialPageHeadingRef} /></div></TabsContent>
+          <TabsContent value="homework">{homeworkPreviewUnavailable ? <p role="alert" className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-text-muted">Homework preview could not be loaded. Please try again.</p> : <div className="grid min-w-0 gap-5"><SessionPreviewPageNavigation pages={homeworkNavigationPages.map(({ id, title }) => ({ id, title }))} selectedPageId={selectedHomeworkPageIdForControls} label="Homework" onSelect={selectHomeworkPage} /><HomeworkPreviewContent blocks={homeworkBlocks} pages={visibleHomeworkPages} selectedPageIndex={homeworkPagePosition.index} onPageIndexChange={(pageIndex) => selectHomeworkPage(visibleHomeworkPages[pageIndex]!.id)} showPageControls={false} showPageCounter={false} /></div>}</TabsContent>
+          {canPreviewCounselorMaterial ? <TabsContent value="counselor-material"><div className="grid min-w-0 gap-5"><SessionPreviewPageNavigation pages={counselorMaterialPages.map(({ id, title }) => ({ id, title }))} selectedPageId={selectedCounselorMaterialPageIdForControls} label="Counselor Material" onSelect={setSelectedCounselorMaterialPageId} /><CounselorMaterialPagesView pages={counselorMaterialPages} selectedPageId={selectedCounselorMaterialPageIdForControls} emptyMessage="No Counselor Material pages in this draft." /></div></TabsContent> : null}
   </Tabs>;
 }
 

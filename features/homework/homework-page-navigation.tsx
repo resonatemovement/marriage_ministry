@@ -11,10 +11,12 @@ export function adjacentHomeworkPageIndex(pageIndex: number, direction: -1 | 1, 
   return Math.max(0, Math.min(pageCount - 1, pageIndex + direction));
 }
 
-export function HomeworkPageNavigation({ pages, pageIndex, onPageIndexChange }: {
+export function HomeworkPageNavigation({ pages, pageIndex, onPageIndexChange, showControls = true, showPageCounter = true }: {
   pages: HomeworkPage[];
   pageIndex: number;
   onPageIndexChange: (pageIndex: number) => void;
+  showControls?: boolean;
+  showPageCounter?: boolean;
 }) {
   const currentPage = pages[pageIndex] ?? pages[0];
   if (!currentPage) return null;
@@ -22,9 +24,9 @@ export function HomeworkPageNavigation({ pages, pageIndex, onPageIndexChange }: 
   return <header className="mb-4 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
     <div className="min-w-0">
       <h3 className="font-heading break-words text-xl font-bold text-text-primary">{currentPage.title || `Page ${pageIndex + 1}`}</h3>
-      {pages.length > 1 ? <p className="mt-1 text-sm font-medium text-text-muted">Page {pageIndex + 1} of {pages.length}</p> : null}
+      {showPageCounter && pages.length > 1 ? <p className="mt-1 text-sm font-medium text-text-muted">Page {pageIndex + 1} of {pages.length}</p> : null}
     </div>
-    {pages.length > 1 ? <nav aria-label="Homework page navigation" className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+    {showControls && pages.length > 1 ? <nav aria-label="Homework page navigation" className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
       <Select value={currentPage.id} onValueChange={(pageId) => {
         const nextPageIndex = homeworkPageIndexForId(pages, pageId);
         if (nextPageIndex >= 0) onPageIndexChange(nextPageIndex);

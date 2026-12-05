@@ -37,12 +37,12 @@ describe("Counselor Material page editor and viewer", () => {
     expect(markup).not.toContain("Second private resource");
   });
 
-  it("presents only the selected published snapshot page and explicitly reports no-snapshot history", () => {
-    const markup = renderToStaticMarkup(createElement(CounselorMaterialPagesView, { pages }));
-    expect(markup).toContain('aria-label="Counselor Material Pages"');
-    expect(markup).toContain("Page 1 of 2");
-    expect(markup).toContain("Private opening exercise");
-    expect(markup).not.toContain("Second private resource");
+  it("presents only the Preview-selected Counselor Material page and explicitly reports an empty state", () => {
+    const markup = renderToStaticMarkup(createElement(CounselorMaterialPagesView, { pages, selectedPageId: "page-two" }));
+    expect(markup).toContain('aria-label="Second page"');
+    expect(markup).toContain("Second private resource");
+    expect(markup).not.toContain("Private opening exercise");
+    expect(markup).not.toContain('aria-label="Counselor Material Pages"');
     expect(renderToStaticMarkup(createElement(CounselorMaterialPagesView, { pages: [] }))).toContain("No Counselor Material was published when this Session was activated.");
   });
 });

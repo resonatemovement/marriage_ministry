@@ -1,12 +1,26 @@
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/features/session-builder/rich-text-editor", () => ({
   RichTextReadOnly: ({ content }: { content: Record<string, unknown> }) => createElement("pre", null, JSON.stringify(content)),
 }));
+vi.mock("@/components/ui/select", async () => {
+  const React = await import("react");
+  const SelectedValue = React.createContext<string | null>(null);
+  return {
+    Select: ({ value, children }: { value: string; children: ReactNode }) => React.createElement(SelectedValue.Provider, { value }, React.createElement("div", { "data-select-value": value }, children)),
+    SelectContent: ({ children }: { children: ReactNode }) => React.createElement("div", { role: "listbox" }, children),
+    SelectItem: ({ value, children }: { value: string; children: ReactNode }) => React.createElement("div", { role: "option", "data-value": value }, children),
+    SelectTrigger: ({ "aria-label": ariaLabel }: { "aria-label": string }) => React.createElement("button", { "aria-label": ariaLabel }),
+    SelectValue: () => {
+      const value = React.useContext(SelectedValue);
+      return React.createElement("span", { "data-selected-value": value }, value);
+    },
+  };
+});
 
-import { scrollToSessionMaterialHeading, SessionMaterialPageControls, SessionMaterialPreviewContent, sessionPreviewPagePosition, sessionPreviewTargetPage, SessionPreviewTabs } from "./session-preview";
+import { scrollToSessionMaterialHeading, SessionMaterialPreviewContent, sessionPreviewPagePosition, sessionPreviewTargetPage, SessionPreviewTabs } from "./session-preview";
 import type { StagedMaterialBlock } from "./editor-model";
 import type { ResourceCategory } from "@/features/resource-library/policy";
 
@@ -103,21 +117,6 @@ describe("Session Material Preview", () => {
     expect(sessionPreviewPagePosition([], null)).toEqual({ index: 0, pageNumber: 0, canPrevious: false, canNext: false });
   });
 
-  it("shares accessible top page controls with Couple Session Material, including disabled boundaries", () => {
-    const firstPageMarkup = renderToStaticMarkup(createElement(SessionMaterialPageControls, {
-      currentPage: 1, totalPages: 2, canPrevious: false, canNext: true, onPrevious: vi.fn(), onNext: vi.fn(),
-    }));
-    const lastPageMarkup = renderToStaticMarkup(createElement(SessionMaterialPageControls, {
-      currentPage: 2, totalPages: 2, canPrevious: true, canNext: false, onPrevious: vi.fn(), onNext: vi.fn(),
-    }));
-
-    expect(firstPageMarkup).toContain("Page 1 of 2");
-    expect(firstPageMarkup).toMatch(/aria-label="Previous Session Material page"[^>]*disabled=""/);
-    expect(firstPageMarkup).toMatch(/aria-label="Next Session Material page"/);
-    expect(lastPageMarkup).toContain("Page 2 of 2");
-    expect(lastPageMarkup).toMatch(/aria-label="Next Session Material page"[^>]*disabled=""/);
-  });
-
   it("keeps Builder Session Material Preview page-by-page with top and bottom navigation", () => {
     const markup = renderToStaticMarkup(createElement(SessionPreviewTabs, {
       tab: "material",
@@ -156,6 +155,40 @@ describe("Session Material Preview", () => {
     expect(preview("material")).toContain("Saved Session Material body");
     expect(preview("homework")).toContain("Saved Homework body");
     expect(preview("counselor-material")).toContain("Saved Counselor guidance");
+  });
+
+  it.each([
+    ["material", "Session Material", "Saved Material Page", "Saved Material body"],
+    ["homework", "Homework", "Saved Homework Page", "Saved Homework body"],
+    ["counselor-material", "Counselor Material", "Saved Counselor Page", "Saved Counselor guidance"],
+  ] as const)("uses the shared page selector for %s Preview", (tab, label, pageTitle, body) => {
+    const markup = renderToStaticMarkup(createElement(SessionPreviewTabs, {
+      tab, onTabChange: vi.fn(),
+      materialBlocks: [page("material-page", "Saved Material Page", "Saved Material body"), page("material-page-two", "Second Material Page", "Second material body")],
+      homeworkBlocks: [{ key: "homework-rich", persistedId: "homework-rich", homeworkBlockId: "homework-rich", blockType: "rich_text", position: 0, title: "Reading", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Saved Homework body" }] }] }, url: null, description: null, questionChoices: [], isRequired: true, pageId: "homework-page", sideBySideConfig: null, sideBySideResponseIds: null }],
+      homeworkPages: [{ id: "homework-page", title: "Saved Homework Page", position: 0 }, { id: "homework-page-two", title: "Second Homework Page", position: 1 }],
+      counselorMaterialPages: [
+        { id: "counselor-page", title: "Saved Counselor Page", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Saved Counselor guidance" }] }] } },
+        { id: "counselor-page-two", title: "Second Counselor Page", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Second counselor guidance" }] }] } },
+      ],
+      canPreviewCounselorMaterial: true,
+    }));
+
+    expect(markup).toContain(`data-preview-page-navigation="${label}"`);
+    expect(markup).toContain(`aria-label="Select ${label} page"`);
+    expect(markup).toContain(`Page 1: ${pageTitle}`);
+    expect(markup).toContain("Page 1 of 2");
+    expect(markup).toContain(body);
+    expect(markup).not.toContain(`aria-label="${label} Pages"`);
+  });
+
+  it("keeps empty sections free of page navigation while preserving their empty messages", () => {
+    const material = renderToStaticMarkup(createElement(SessionPreviewTabs, { tab: "material", onTabChange: vi.fn(), materialBlocks: [], homeworkBlocks: [], homeworkPages: [], canPreviewCounselorMaterial: false }));
+    const counselor = renderToStaticMarkup(createElement(SessionPreviewTabs, { tab: "counselor-material", onTabChange: vi.fn(), materialBlocks: [], homeworkBlocks: [], homeworkPages: [], counselorMaterialPages: [], canPreviewCounselorMaterial: true }));
+    expect(material).toContain("No Session Material yet.");
+    expect(material).not.toContain("data-preview-page-navigation");
+    expect(counselor).toContain("No Counselor Material pages in this draft.");
+    expect(counselor).not.toContain("data-preview-page-navigation");
   });
 
   it("does not present failed Homework loading as an empty Homework draft", () => {

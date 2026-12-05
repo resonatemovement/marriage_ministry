@@ -63,16 +63,12 @@ export function CounselorMaterialEditor({ state, onChange, archived }: { state: 
   </section>;
 }
 
-export function CounselorMaterialPagesView({ pages, emptyMessage = "No Counselor Material was published when this Session was activated." }: { pages: CounselorMaterialPage[]; emptyMessage?: string }) {
-  const [selectedPageId, setSelectedPageId] = useState<string | null>(null);
+export function CounselorMaterialPagesView({ pages, selectedPageId, emptyMessage = "No Counselor Material was published when this Session was activated." }: { pages: CounselorMaterialPage[]; selectedPageId?: string | null; emptyMessage?: string }) {
   const selected = pages.find((page) => page.id === selectedPageId) ?? pages[0] ?? null;
   if (!pages.length) return <p className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-text-muted">{emptyMessage}</p>;
-  return <div className="grid min-w-0 gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]">
-    <PageNavigation ariaLabel="Counselor Material Pages" pages={pages.map(({ id, title }) => ({ id, title }))} selectedPageId={selected?.id} emptyMessage="No Pages." onSelect={setSelectedPageId} />
-    <section className="min-w-0 rounded-lg border border-border bg-white p-4 sm:p-5" aria-label={selected?.title || "Counselor Material page"}>
-      {selected ? <><p className="mb-3 text-sm font-medium text-text-muted">Page {pages.findIndex((page) => page.id === selected.id) + 1} of {pages.length}</p>{selected.title.trim() ? <h2 className="font-heading mb-3 text-xl font-bold text-text-primary">{selected.title}</h2> : null}<CounselorMaterialReadOnly content={selected.richTextContent} /></> : null}
+  return <section className="min-w-0 rounded-lg border border-border bg-white p-4 sm:p-5" aria-label={selected?.title || "Counselor Material page"}>
+      {selected ? <>{selected.title.trim() ? <h2 className="font-heading mb-3 text-xl font-bold text-text-primary">{selected.title}</h2> : null}<CounselorMaterialReadOnly content={selected.richTextContent} /></> : null}
     </section>
-  </div>;
 }
 
 function CounselorMaterialReadOnly({ content }: { content: Record<string, unknown> }) {

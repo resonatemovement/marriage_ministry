@@ -11,11 +11,13 @@ import { richTextBlockIsComplete, videoLinkIsComplete } from "@/components/share
 import type { HomeworkPage, StagedHomeworkBlock } from "./homework-editor-model";
 import { isValidHomeworkVideoUrl } from "./homework-url";
 
-export function HomeworkPreviewContent({ blocks, pages = [{ id: "00000000-0000-4000-8000-000000000001", title: "Page 1", position: 0 }], selectedPageIndex, onPageIndexChange }: {
+export function HomeworkPreviewContent({ blocks, pages = [{ id: "00000000-0000-4000-8000-000000000001", title: "Page 1", position: 0 }], selectedPageIndex, onPageIndexChange, showPageControls = true, showPageCounter = true }: {
   blocks: StagedHomeworkBlock[];
   pages?: HomeworkPage[];
   selectedPageIndex?: number;
   onPageIndexChange?: (pageIndex: number) => void;
+  showPageControls?: boolean;
+  showPageCounter?: boolean;
 }) {
   const [internalPageIndex, setInternalPageIndex] = useState(0);
   const pageIndex = selectedPageIndex ?? internalPageIndex;
@@ -28,7 +30,7 @@ export function HomeworkPreviewContent({ blocks, pages = [{ id: "00000000-0000-4
   const currentPage = visiblePages[selectedIndex]!;
   const currentBlocks = blocks.filter((block) => block.pageId === currentPage.id || !block.pageId && currentPage.position === 0);
   return <div className="grid w-full gap-4 sm:gap-5">
-    <HomeworkPageNavigation pages={visiblePages} pageIndex={selectedIndex} onPageIndexChange={selectPageIndex} />
+    <HomeworkPageNavigation pages={visiblePages} pageIndex={selectedIndex} onPageIndexChange={selectPageIndex} showControls={showPageControls} showPageCounter={showPageCounter} />
     {currentBlocks.length ? <div className="grid gap-4">{currentBlocks.map((block) => <HomeworkPreviewBlock key={block.key} block={block} />)}</div>
       : <div className="rounded-lg border border-dashed border-border bg-surface p-6 text-center sm:p-8">
         <h2 className="font-heading text-lg font-bold text-text-primary">{blocks.length ? "This page has no content yet." : "No homework content yet."}</h2>
