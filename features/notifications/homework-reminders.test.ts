@@ -47,7 +47,7 @@ describe("reminder scheduling and lifecycle integration", () => {
     expect(readFileSync("features/notifications/homework-reminders.ts", "utf8")).not.toContain("reminder_schedule");
   });
 
-  it("keeps reminder history staff-only and links participants to their own Homework only", () => {
+  it("keeps reminder history staff-only and uses participant-specific Homework status in the workspace", () => {
     const status = readFileSync("features/counseling-sessions/meeting-notification-status.tsx", "utf8");
     const route = readFileSync("app/workspace/homework/page.tsx", "utf8");
     const query = readFileSync("features/couple-workspace/queries.ts", "utf8");
@@ -59,8 +59,9 @@ describe("reminder scheduling and lifecycle integration", () => {
     expect(query).toContain('.eq("participant_progress_id", progress.id)');
     const homeworkPage = readFileSync("features/couple-workspace/homework-participant.tsx", "utf8");
     const actions = readFileSync("features/couple-workspace/homework-participant-actions.ts", "utf8");
-    expect(workspace).toContain("?tab=homework");
-    expect(workspace).toContain("Open Session Homework");
+    expect(workspace).toContain("homeworkProgressLabel(data.homework.status)");
+    expect(workspace).toContain('href={`/workspace/sessions/${session.caseSessionId}`}');
+    expect(workspace).not.toContain("?tab=homework");
     expect(homeworkPage).toContain("Save Draft");
     expect(homeworkPage).toContain("Submit Homework");
     expect(homeworkPage).toContain("Submitted Homework is read-only.");

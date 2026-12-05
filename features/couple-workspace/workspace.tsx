@@ -32,10 +32,9 @@ function CurrentSessionActionCard({ data }: { data: CoupleWorkspaceData }) {
   return <Card className="h-full p-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Current Session</p>
-      {session ? data.homeworkRequired ? data.homework ? <Badge className={homeworkProgressBadgeClass(data.homework.status)}>{homeworkProgressLabel(data.homework.status)}</Badge> : <p className="text-sm text-text-muted">Homework status unavailable</p> : <p className="text-sm text-text-muted">No Homework assigned for this Session</p> : null}
+      {session ? data.homeworkRequired ? data.homework ? <Badge className={homeworkProgressBadgeClass(data.homework.status)}>Homework: {homeworkProgressLabel(data.homework.status)}</Badge> : <p className="text-sm text-text-muted">Homework status unavailable</p> : <p className="text-sm text-text-muted">No Homework assigned for this Session</p> : null}
     </div>
-    {session ? <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-      <Link href={`/workspace/sessions/${session.caseSessionId}?tab=homework`} aria-label="Open Session Homework" className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-brand-primary hover:underline focus-visible:bg-surface-muted">Homework</Link>
+    {session ? <div className="mt-3 flex flex-wrap items-center justify-start gap-3">
       <Link href={`/workspace/sessions/${session.caseSessionId}`} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:bg-brand-primary/90 focus-visible:outline-none">Open Session<ArrowRight className="size-4" aria-hidden="true" /></Link>
     </div> : <p className="mt-3 text-sm text-text-muted">Session access will appear when your first Session is scheduled.</p>}
   </Card>;

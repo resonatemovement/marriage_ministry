@@ -3,6 +3,13 @@ Last updated: December 5, 2026
 Current working branch: feature/counselor-material; Counseling Case, Couple Workspace, and authorized read-only oversight views now use a shared responsive overview summary. The implementation is committed and pushed as `91576f2` (full SHA recorded below); this documentation update records validation and scope. Preserve unrelated dirty AGENTS.md, .env.example, and next-env.d.ts edits and all eight stashes.
 Repository: resonatemovement/marriage_ministry
 
+## Couple Workspace Current Session Card Simplification (December 5, 2026)
+
+- Removed the Homework text link from the Current Session card. The existing primary **Open Session** button is now the sole action, aligned left on the lower row and retaining its current `/workspace/sessions/{caseSessionId}` destination.
+- The upper row retains the Current Session heading at left and aligns the existing partner-specific Homework status badge right. Applicable badge labels now explicitly read `Homework: Not Started`, `Homework: In Progress`, `Homework: Submitted`, or the corresponding existing status; badge colors and data source are unchanged. The card preserves the no-assignment, unavailable-status, and no-active-Session explanations.
+- **Validation:** Focused Couple Workspace and reminder-contract tests pass **20/20**. Full Vitest passes **1,798 tests with 5 skipped (302 passed files, 1 skipped file)**; typecheck, ESLint, production build, and `git diff --check` pass. The reminder-contract assertion was updated to reflect the explicitly removed Homework shortcut while retaining checks for the existing partner-specific status source and Open Session destination. The production build rewrote unrelated local imports in `next-env.d.ts`; the original `.next/dev/types` imports were restored. Browser visual verification has not been performed.
+- **Git/safety:** Continue on `feature/counselor-material` from `d3800f524c03340704baf977daf7bf0099968c9b`, verified synchronized with origin before edits. Preserve eight stashes and unrelated dirty `AGENTS.md`, `.env.example`, and `next-env.d.ts`; exclude them from the feature commit. No migration, database/data changes, Production changes, merge, or deployment.
+
 ## Couple Workspace Current Session Badge Alignment (December 5, 2026)
 
 - Updated only the Current Session action card: its top row places the Current Session heading at left and the existing partner Homework status badge at right. When the current Session has no assigned Homework or its required partner status is missing, the established explanatory state occupies that status position without fabricating a badge.

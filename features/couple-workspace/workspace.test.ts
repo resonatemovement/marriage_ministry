@@ -81,9 +81,9 @@ describe("CoupleWorkspace", () => {
     expect(html).toContain("Open Session");
     expect(html).toContain('href="/workspace/sessions/case-session-1"');
     expect(html).toContain(">Current Session</p>");
-    expect(html).toContain(`${homeworkProgressBadgeClass("not_started")}">Not Started</span>`);
-    expect(html).toContain('href="/workspace/sessions/case-session-1?tab=homework"');
-    expect(html).toContain('aria-label="Open Session Homework"');
+    expect(html).toContain(`${homeworkProgressBadgeClass("not_started")}">Homework: Not Started</span>`);
+    expect(html).not.toContain('href="/workspace/sessions/case-session-1?tab=homework"');
+    expect(html).not.toContain('aria-label="Open Session Homework"');
     expect(html).toContain("Upcoming Meeting");
     expect(html).toContain('data-meeting-case="case-1"');
     expect(html).toContain('data-lifecycle-case="case-1"');
@@ -155,7 +155,7 @@ describe("CoupleWorkspace", () => {
     expect(html).toContain("No Homework assigned for this Session");
     expect(html).not.toContain(`${homeworkProgressBadgeClass("not_started")}">Not Started</span>`);
     expect(html).not.toContain(`${homeworkProgressBadgeClass("submitted")}">Submitted</span>`);
-    expect(html).toContain('href="/workspace/sessions/case-session-1?tab=homework"');
+    expect(html).not.toContain('href="/workspace/sessions/case-session-1?tab=homework"');
     expect(html).not.toContain("Your response");
   });
 
@@ -169,22 +169,21 @@ describe("CoupleWorkspace", () => {
       data: { ...data, homework: { status } },
       prepareEnrich: null,
     }));
-    expect(html).toContain(`<span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${badgeClass}">${label}</span>`);
-    expect(html).toContain('href="/workspace/sessions/case-session-1?tab=homework"');
+    expect(html).toContain(`<span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${badgeClass}">Homework: ${label}</span>`);
+    expect(html).not.toContain('href="/workspace/sessions/case-session-1?tab=homework"');
   });
 
-  it("places the Homework status at top right and the Homework/Open Session actions on the row below", () => {
+  it("places the labeled Homework status at top right and Open Session at the lower left", () => {
     const html = renderToStaticMarkup(createElement(CoupleWorkspace, { data, prepareEnrich: null }));
     const headingIndex = html.indexOf(">Current Session</p>");
-    const badgeIndex = html.indexOf(">Not Started</span>");
-    const homeworkLinkIndex = html.indexOf(">Homework</a>");
+    const badgeIndex = html.indexOf(">Homework: Not Started</span>");
     const openSessionIndex = html.indexOf(">Open Session<");
 
     expect(html).toContain("flex flex-wrap items-center justify-between gap-2");
-    expect(html).toContain("mt-3 flex flex-wrap items-center justify-between gap-3");
+    expect(html).toContain("mt-3 flex flex-wrap items-center justify-start gap-3");
     expect(headingIndex).toBeLessThan(badgeIndex);
-    expect(badgeIndex).toBeLessThan(homeworkLinkIndex);
-    expect(homeworkLinkIndex).toBeLessThan(openSessionIndex);
+    expect(badgeIndex).toBeLessThan(openSessionIndex);
+    expect(html).not.toContain(">Homework</a>");
   });
 
   it("shows unavailable when required Homework has no partner status", () => {
