@@ -3,6 +3,13 @@ Last updated: December 5, 2026
 Current working branch: feature/counselor-material; Counseling Case, Couple Workspace, and authorized read-only oversight views now use a shared responsive overview summary. The implementation is committed and pushed as `91576f2` (full SHA recorded below); this documentation update records validation and scope. Preserve unrelated dirty AGENTS.md, .env.example, and next-env.d.ts edits and all eight stashes.
 Repository: resonatemovement/marriage_ministry
 
+## Couple Workspace Current Session Badge Alignment (December 5, 2026)
+
+- Updated only the Current Session action card: its top row places the Current Session heading at left and the existing partner Homework status badge at right. When the current Session has no assigned Homework or its required partner status is missing, the established explanatory state occupies that status position without fabricating a badge.
+- The lower row places the existing Homework link at left and primary Open Session action at right. Both destinations and authorization behavior remain unchanged. Flexible wrapping and gaps allow the rows to reflow on narrow screens. The shared `CounselingCaseOverview` header and all other dashboard content remain unchanged.
+- **Validation:** Focused Couple Workspace tests pass **16/16**. Full Vitest passes **1,798 tests with 5 skipped (302 passed files, 1 skipped file)**; typecheck, ESLint, production build, and `git diff --check` pass. The build rewrote the pre-existing user-local `.next/dev/types` imports in `next-env.d.ts`; they were restored after build verification. Browser visual verification has not been performed.
+- **Git/safety:** Continue on `feature/counselor-material` from `9521f6685669ec5b0032889d2ed0f5b37554ea1a`, which matched origin before edits. Preserve eight stashes and unrelated dirty `AGENTS.md`, `.env.example`, and `next-env.d.ts`; exclude them from the feature commit. No database, DEV/Production data, merge, or deployment changes.
+
 ## Couple Workspace Session Action Card (December 5, 2026)
 
 - Replaced the Couple Workspace's separate floating **Open Session** button and Homework dashboard tile with a compact **Current Session** card in the same dashboard-grid position. The shared `CounselingCaseOverview` header is unchanged and remains the only place displaying the full current Session title.

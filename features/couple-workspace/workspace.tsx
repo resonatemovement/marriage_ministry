@@ -30,14 +30,14 @@ function CurrentSessionActionCard({ data }: { data: CoupleWorkspaceData }) {
   const session = data.currentSession;
 
   return <Card className="h-full p-5">
-    <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Current Session</p>
-    {session ? <>
-      <Link href={`/workspace/sessions/${session.caseSessionId}?tab=homework`} aria-label="Open Session Homework" className="mt-3 inline-flex min-h-8 flex-wrap items-center gap-2 rounded-sm focus-visible:bg-surface-muted">
-        <span className="text-sm font-medium text-text-primary">Homework</span>
-        {!data.homeworkRequired ? <span className="text-sm text-text-muted">No Homework assigned for this Session</span> : data.homework ? <Badge className={homeworkProgressBadgeClass(data.homework.status)}>{homeworkProgressLabel(data.homework.status)}</Badge> : <span className="text-sm text-text-muted">Homework status unavailable</span>}
-      </Link>
-      <Link href={`/workspace/sessions/${session.caseSessionId}`} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:bg-brand-primary/90 focus-visible:outline-none">Open Session<ArrowRight className="size-4" aria-hidden="true" /></Link>
-    </> : <p className="mt-3 text-sm text-text-muted">Session access will appear when your first Session is scheduled.</p>}
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Current Session</p>
+      {session ? data.homeworkRequired ? data.homework ? <Badge className={homeworkProgressBadgeClass(data.homework.status)}>{homeworkProgressLabel(data.homework.status)}</Badge> : <p className="text-sm text-text-muted">Homework status unavailable</p> : <p className="text-sm text-text-muted">No Homework assigned for this Session</p> : null}
+    </div>
+    {session ? <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <Link href={`/workspace/sessions/${session.caseSessionId}?tab=homework`} aria-label="Open Session Homework" className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-brand-primary hover:underline focus-visible:bg-surface-muted">Homework</Link>
+      <Link href={`/workspace/sessions/${session.caseSessionId}`} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:bg-brand-primary/90 focus-visible:outline-none">Open Session<ArrowRight className="size-4" aria-hidden="true" /></Link>
+    </div> : <p className="mt-3 text-sm text-text-muted">Session access will appear when your first Session is scheduled.</p>}
   </Card>;
 }
 

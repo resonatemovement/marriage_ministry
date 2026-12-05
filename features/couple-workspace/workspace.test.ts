@@ -173,6 +173,20 @@ describe("CoupleWorkspace", () => {
     expect(html).toContain('href="/workspace/sessions/case-session-1?tab=homework"');
   });
 
+  it("places the Homework status at top right and the Homework/Open Session actions on the row below", () => {
+    const html = renderToStaticMarkup(createElement(CoupleWorkspace, { data, prepareEnrich: null }));
+    const headingIndex = html.indexOf(">Current Session</p>");
+    const badgeIndex = html.indexOf(">Not Started</span>");
+    const homeworkLinkIndex = html.indexOf(">Homework</a>");
+    const openSessionIndex = html.indexOf(">Open Session<");
+
+    expect(html).toContain("flex flex-wrap items-center justify-between gap-2");
+    expect(html).toContain("mt-3 flex flex-wrap items-center justify-between gap-3");
+    expect(headingIndex).toBeLessThan(badgeIndex);
+    expect(badgeIndex).toBeLessThan(homeworkLinkIndex);
+    expect(homeworkLinkIndex).toBeLessThan(openSessionIndex);
+  });
+
   it("shows unavailable when required Homework has no partner status", () => {
     const html = renderToStaticMarkup(createElement(CoupleWorkspace, { data: { ...data, homework: null }, prepareEnrich: null }));
     expect(html).toContain("Homework status unavailable");
@@ -184,7 +198,7 @@ describe("CoupleWorkspace", () => {
     const html = renderToStaticMarkup(createElement(CoupleWorkspace, { data, prepareEnrich: null }));
     expect(html).toContain('class="grid items-stretch gap-4 sm:grid-cols-2"');
     expect(html).toContain("h-full p-5");
-    expect(html).toContain('class="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md bg-brand-primary px-4');
+    expect(html).toContain('class="inline-flex min-h-11 items-center gap-2 rounded-md bg-brand-primary px-4');
   });
 
   it("shows a rescheduled authored follow-up Meeting with its location only once", () => {
