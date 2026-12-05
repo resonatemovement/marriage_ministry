@@ -26,10 +26,19 @@ function PrepareEnrichCard({ document }: { document: PrepareEnrichDocument | nul
   return <Card className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Prepare &amp; Enrich</p><p className="font-heading mt-2 text-base font-bold text-text-primary">Couple Version</p>{document ? <><p className="mt-1 break-all text-sm text-text-muted">{document.fileName}</p><a href="/workspace/prepare-enrich" className="mt-4 inline-flex min-h-10 items-center rounded-md bg-brand-primary px-3 text-sm font-semibold text-white hover:bg-brand-primary/90">View / Download</a></> : <p className="mt-1 text-sm text-text-muted">No document uploaded.</p>}</Card>;
 }
 
-function HomeworkSummaryCard({ data }: { data: CoupleWorkspaceData }) {
-  const emptyState = !data.currentSession ? "Homework will appear when your first Session begins." : !data.homeworkRequired ? "No Homework for this Session" : null;
-  const content = <><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Homework</p>{emptyState ? <p className="font-heading mt-2 text-base font-bold text-text-primary">{emptyState}</p> : <div className="mt-2 flex flex-wrap items-center gap-2"><h2 className="font-heading text-base font-bold text-text-primary">Homework</h2>{data.homework ? <Badge className={homeworkProgressBadgeClass(data.homework.status)}>{homeworkProgressLabel(data.homework.status)}</Badge> : <p className="font-heading text-base font-bold text-text-primary">Homework status unavailable</p>}</div>}{data.currentSession ? <p className="mt-2 text-sm text-text-muted">Private to you</p> : null}</>;
-  return <Card className="h-full p-5">{data.currentSession ? <Link href={`/workspace/sessions/${data.currentSession.caseSessionId}?tab=homework`} aria-label="Open Session Homework" className="block rounded-sm focus-visible:bg-surface-muted">{content}</Link> : content}</Card>;
+function CurrentSessionActionCard({ data }: { data: CoupleWorkspaceData }) {
+  const session = data.currentSession;
+
+  return <Card className="h-full p-5">
+    <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Current Session</p>
+    {session ? <>
+      <Link href={`/workspace/sessions/${session.caseSessionId}?tab=homework`} aria-label="Open Session Homework" className="mt-3 inline-flex min-h-8 flex-wrap items-center gap-2 rounded-sm focus-visible:bg-surface-muted">
+        <span className="text-sm font-medium text-text-primary">Homework</span>
+        {!data.homeworkRequired ? <span className="text-sm text-text-muted">No Homework assigned for this Session</span> : data.homework ? <Badge className={homeworkProgressBadgeClass(data.homework.status)}>{homeworkProgressLabel(data.homework.status)}</Badge> : <span className="text-sm text-text-muted">Homework status unavailable</span>}
+      </Link>
+      <Link href={`/workspace/sessions/${session.caseSessionId}`} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:bg-brand-primary/90 focus-visible:outline-none">Open Session<ArrowRight className="size-4" aria-hidden="true" /></Link>
+    </> : <p className="mt-3 text-sm text-text-muted">Session access will appear when your first Session is scheduled.</p>}
+  </Card>;
 }
 
 function CompletedJourneyCard() {
@@ -58,8 +67,7 @@ export function CoupleWorkspace({ data, prepareEnrich }: { data: CoupleWorkspace
         currentSessionDetail={!data.completed && !data.currentSession ? "Your counseling team will share Session Materials and Homework after Session 1 is scheduled." : null}
         upcomingMeeting={data.nextMeeting ? `${dateTime(data.nextMeeting.startsAt)} · ${data.nextMeeting.location}` : "Not scheduled"}
       />
-      {data.currentSession ? <div className="flex justify-end"><Link href={`/workspace/sessions/${data.currentSession.caseSessionId}`} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:bg-brand-primary/90 focus-visible:outline-none">Open Session<ArrowRight className="size-4" aria-hidden="true" /></Link></div> : null}
-      {data.completed ? <CompletedJourneyCard /> : <div className="grid items-stretch gap-4 sm:grid-cols-2"><HomeworkSummaryCard data={data} /><Card className="h-full p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counseling Progress</p><p className="font-heading mt-2 text-lg font-bold text-text-primary">{progress}</p><div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-muted"><div className="h-full bg-brand-primary" style={{ width: `${progressValue}%` }} /></div></Card></div>}
+      {data.completed ? <CompletedJourneyCard /> : <div className="grid items-stretch gap-4 sm:grid-cols-2"><CurrentSessionActionCard data={data} /><Card className="h-full p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counseling Progress</p><p className="font-heading mt-2 text-lg font-bold text-text-primary">{progress}</p><div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-muted"><div className="h-full bg-brand-primary" style={{ width: `${progressValue}%` }} /></div></Card></div>}
       <AssessmentList assessments={data.assessments} />
     </div><aside className="min-w-0 space-y-4"><TeamCard team={data.team} /><PrepareEnrichCard document={prepareEnrich} /></aside></section>
   </main>;

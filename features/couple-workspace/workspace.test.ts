@@ -50,19 +50,21 @@ describe("CoupleWorkspace", () => {
     expect(rail).toContain("Prepare &amp; Enrich");
   });
 
-  it("does not apply the completed-program card to a Closed — Incomplete case", () => {
+  it("shows the Current Session action card without a Homework status before a Session is scheduled", () => {
     const html = renderToStaticMarkup(createElement(CoupleWorkspace, {
       data: { ...data, status: "inactive", completed: false, currentSession: null, homework: null, nextMeeting: null },
       prepareEnrich: null,
     }));
     expect(html).not.toContain("Congratulations!");
     expect(html).toContain(">Current Session</p>");
-    expect(html).toContain(">Homework</p>");
+    expect(html).toContain("Session access will appear when your first Session is scheduled.");
+    expect(html).not.toContain("Homework status unavailable");
+    expect(html).not.toContain(">Open Session</a>");
     expect(html).toContain(">Upcoming Meeting</p>");
     expect(html).toContain(">Counseling Progress</p>");
   });
 
-  it("shows an overview with Current Session and Homework navigation without rendering the reader or form", () => {
+  it("shows a Current Session action card and preserves both Session and Homework navigation", () => {
     const html = renderToStaticMarkup(createElement(CoupleWorkspace, { data, prepareEnrich: null }));
     expect(html).toContain('aria-label="Breadcrumb"');
     expect(html).toContain('href="/workspace"');
@@ -78,10 +80,10 @@ describe("CoupleWorkspace", () => {
     expect(html).toContain("Session 1 of 3");
     expect(html).toContain("Open Session");
     expect(html).toContain('href="/workspace/sessions/case-session-1"');
-    expect(html).toContain(">Homework</h2>");
+    expect(html).toContain(">Current Session</p>");
     expect(html).toContain(`${homeworkProgressBadgeClass("not_started")}">Not Started</span>`);
-    expect(html).not.toContain("Homework · Not Started");
     expect(html).toContain('href="/workspace/sessions/case-session-1?tab=homework"');
+    expect(html).toContain('aria-label="Open Session Homework"');
     expect(html).toContain("Upcoming Meeting");
     expect(html).toContain('data-meeting-case="case-1"');
     expect(html).toContain('data-lifecycle-case="case-1"');
@@ -92,12 +94,12 @@ describe("CoupleWorkspace", () => {
     expect(html).toContain("-space-x-3");
     expect(html.match(/border-2 border-white/g)).toHaveLength(2);
     expect(html).toContain("Not Started");
-    expect(html).toContain("Private to you");
+    expect(html).not.toContain("Private to you");
     expect(html).not.toContain("Continue Homework");
     expect(html).not.toContain("Session Material Page");
     expect(html).not.toContain("Your response");
-    expect(html.indexOf("Current Session")).toBeLessThan(html.indexOf("Homework"));
-    expect(html.indexOf("Upcoming Meeting")).toBeLessThan(html.indexOf("Homework"));
+    expect(html.indexOf("Current Session")).toBeLessThan(html.indexOf("Not Started"));
+    expect(html.indexOf("Upcoming Meeting")).toBeLessThan(html.indexOf("Not Started"));
     expect(html.indexOf("Homework")).toBeLessThan(html.indexOf("Counseling Progress"));
     const rail = html.slice(html.indexOf("<aside"), html.indexOf("</aside>"));
     expect(rail.indexOf("Counseling Team")).toBeLessThan(rail.indexOf("Prepare &amp; Enrich"));
@@ -138,17 +140,19 @@ describe("CoupleWorkspace", () => {
     expect(html).toContain("Initial Meeting");
     expect(html).toContain("In Progress");
     expect(html).toContain(formattedMeeting(data.nextMeeting.startsAt));
-    expect(html).toContain("Homework will appear when your first Session begins.");
+    expect(html).toContain("Session access will appear when your first Session is scheduled.");
+    expect(html).not.toContain("Homework will appear when your first Session begins.");
+    expect(html).not.toContain("Homework status unavailable");
     expect(html).not.toContain("Your response");
     expect(html).not.toContain("Status:");
   });
 
-  it("shows a compact no-Homework summary with navigation into the Session Homework tab", () => {
+  it("shows no assigned Homework without inventing a status and preserves Homework navigation", () => {
     const html = renderToStaticMarkup(createElement(CoupleWorkspace, {
       data: { ...data, homeworkRequired: false, homework: null },
       prepareEnrich: null,
     }));
-    expect(html).toContain("No Homework for this Session");
+    expect(html).toContain("No Homework assigned for this Session");
     expect(html).not.toContain(`${homeworkProgressBadgeClass("not_started")}">Not Started</span>`);
     expect(html).not.toContain(`${homeworkProgressBadgeClass("submitted")}">Submitted</span>`);
     expect(html).toContain('href="/workspace/sessions/case-session-1?tab=homework"');
@@ -160,13 +164,27 @@ describe("CoupleWorkspace", () => {
     ["in_progress", "In Progress", "bg-info-soft text-info-strong"],
     ["submitted", "Submitted", "bg-success-soft text-success-strong"],
     ["reviewed", "Reviewed", "bg-success-soft text-success-strong"],
-  ] as const)("shows %s as a shared status badge beside Homework", (status, label, badgeClass) => {
+  ] as const)("shows %s as the partner-specific Homework status in the action card", (status, label, badgeClass) => {
     const html = renderToStaticMarkup(createElement(CoupleWorkspace, {
       data: { ...data, homework: { status } },
       prepareEnrich: null,
     }));
-    expect(html).toContain(`<h2 class="font-heading text-base font-bold text-text-primary">Homework</h2><span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${badgeClass}">${label}</span>`);
-    expect(html).not.toContain(`Homework · ${label}`);
+    expect(html).toContain(`<span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${badgeClass}">${label}</span>`);
+    expect(html).toContain('href="/workspace/sessions/case-session-1?tab=homework"');
+  });
+
+  it("shows unavailable when required Homework has no partner status", () => {
+    const html = renderToStaticMarkup(createElement(CoupleWorkspace, { data: { ...data, homework: null }, prepareEnrich: null }));
+    expect(html).toContain("Homework status unavailable");
+    expect(html).not.toContain(">Not Started</span>");
+    expect(html).toContain('href="/workspace/sessions/case-session-1"');
+  });
+
+  it("keeps the action card and primary action responsive within the existing dashboard grid", () => {
+    const html = renderToStaticMarkup(createElement(CoupleWorkspace, { data, prepareEnrich: null }));
+    expect(html).toContain('class="grid items-stretch gap-4 sm:grid-cols-2"');
+    expect(html).toContain("h-full p-5");
+    expect(html).toContain('class="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md bg-brand-primary px-4');
   });
 
   it("shows a rescheduled authored follow-up Meeting with its location only once", () => {
