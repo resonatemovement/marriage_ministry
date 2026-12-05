@@ -49,6 +49,12 @@ describe("Counselor Material modal viewer", () => {
     expect(source).not.toContain("presentation=\"standard\"");
   });
 
+  it("aligns the navigation controls to the warm-neutral document canvas", () => {
+    expect(source).toContain('import { materialDocumentCanvasContainerClassName, RichTextDocument } from "@/components/shared/rich-text-document"');
+    expect(source).toContain('className="shrink-0 border-b border-border bg-surface-muted/40 px-4 py-3 sm:px-8"');
+    expect(source).toContain("${materialDocumentCanvasContainerClassName} grid min-w-0 gap-3");
+  });
+
   it("shows an informative empty state rather than offering an empty PDF", () => {
     const markup = renderToStaticMarkup(createElement(CounselorMaterialCaseViewer, { caseSessionId: "case-session-id", pages: [] }));
     expect(markup).toContain("No Counselor Material was published when this Session was activated.");

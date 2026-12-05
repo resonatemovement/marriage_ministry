@@ -2,6 +2,8 @@ import { cn } from "@/lib/utils";
 import { RichTextReadOnly } from "@/features/session-builder/rich-text-editor";
 import { richTextDocumentFrameClassName, richTextDocumentTitleClassName } from "@/features/session-builder/rich-text-formatting";
 
+export const materialDocumentCanvasContainerClassName = "mx-auto w-full max-w-[1100px]";
+
 export function RichTextDocument({ title, content, className, presentation = "material" }: {
   title: string | null;
   content: Record<string, unknown>;
@@ -19,7 +21,7 @@ export function RichTextDocument({ title, content, className, presentation = "ma
   </article>;
 
   if (!isMaterial) return document;
-  return <div data-document-presentation="material" className="mx-auto w-full max-w-[1100px] rounded-xl bg-material-document-canvas p-3 sm:p-5 lg:p-8">
+  return <div data-document-presentation="material" className={cn(materialDocumentCanvasContainerClassName, "rounded-xl bg-material-document-canvas p-3 sm:p-5 lg:p-8")}>
     {document}
   </div>;
 }

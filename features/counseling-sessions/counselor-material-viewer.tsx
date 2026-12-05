@@ -5,7 +5,7 @@ import { Dialog } from "radix-ui";
 import { ChevronLeft, ChevronRight, Download, Eye, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { CounselorMaterialPage } from "@/features/session-builder/counselor-material-model";
-import { RichTextDocument } from "@/components/shared/rich-text-document";
+import { materialDocumentCanvasContainerClassName, RichTextDocument } from "@/components/shared/rich-text-document";
 
 type PdfAction = "preview" | "download";
 
@@ -81,17 +81,19 @@ export function CounselorMaterialCaseViewer({ caseSessionId, pages }: { caseSess
           <Dialog.Close asChild><button type="button" aria-label="Close Counselor Material" className="grid size-11 shrink-0 place-items-center rounded-md text-text-muted hover:bg-surface-muted hover:text-text-primary focus-visible:bg-surface-muted focus-visible:text-text-primary focus-visible:outline-none"><X className="size-5" aria-hidden="true" /></button></Dialog.Close>
         </header>
 
-        <div className="grid min-w-0 shrink-0 gap-3 border-b border-border bg-surface-muted/40 px-4 py-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:px-6">
-          <div className="flex min-w-0 items-center gap-2">
-            <button type="button" aria-label="Previous Counselor Material page" onClick={() => setSelectedPageId(pages[selectedIndex - 1]?.id ?? selected?.id ?? "")} disabled={selectedIndex === 0} className="grid size-11 shrink-0 place-items-center rounded-md border border-border bg-white text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"><ChevronLeft className="size-5" aria-hidden="true" /></button>
-            <Select value={selected?.id ?? ""} onValueChange={setSelectedPageId}>
-              <SelectTrigger aria-label="Select Counselor Material page" className="min-w-0 flex-1"><SelectValue /></SelectTrigger>
-              <SelectContent>{pages.map((page, index) => <SelectItem key={page.id} value={page.id} className="whitespace-normal">Page {index + 1}: {page.title.trim() || "Untitled Page"}</SelectItem>)}</SelectContent>
-            </Select>
-            <button type="button" aria-label="Next Counselor Material page" onClick={() => setSelectedPageId(pages[selectedIndex + 1]?.id ?? selected?.id ?? "")} disabled={selectedIndex === pages.length - 1} className="grid size-11 shrink-0 place-items-center rounded-md border border-border bg-white text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"><ChevronRight className="size-5" aria-hidden="true" /></button>
-            <span aria-live="polite" className="hidden shrink-0 text-sm text-text-muted sm:inline">Page {selectedIndex + 1} of {pages.length}</span>
+        <div className="shrink-0 border-b border-border bg-surface-muted/40 px-4 py-3 sm:px-8">
+          <div className={`${materialDocumentCanvasContainerClassName} grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center`}>
+            <div className="flex min-w-0 items-center gap-2">
+              <button type="button" aria-label="Previous Counselor Material page" onClick={() => setSelectedPageId(pages[selectedIndex - 1]?.id ?? selected?.id ?? "")} disabled={selectedIndex === 0} className="grid size-11 shrink-0 place-items-center rounded-md border border-border bg-white text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"><ChevronLeft className="size-5" aria-hidden="true" /></button>
+              <Select value={selected?.id ?? ""} onValueChange={setSelectedPageId}>
+                <SelectTrigger aria-label="Select Counselor Material page" className="min-w-0 flex-1"><SelectValue /></SelectTrigger>
+                <SelectContent>{pages.map((page, index) => <SelectItem key={page.id} value={page.id} className="whitespace-normal">Page {index + 1}: {page.title.trim() || "Untitled Page"}</SelectItem>)}</SelectContent>
+              </Select>
+              <button type="button" aria-label="Next Counselor Material page" onClick={() => setSelectedPageId(pages[selectedIndex + 1]?.id ?? selected?.id ?? "")} disabled={selectedIndex === pages.length - 1} className="grid size-11 shrink-0 place-items-center rounded-md border border-border bg-white text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"><ChevronRight className="size-5" aria-hidden="true" /></button>
+              <span aria-live="polite" className="hidden shrink-0 text-sm text-text-muted sm:inline">Page {selectedIndex + 1} of {pages.length}</span>
+            </div>
+            <span aria-live="polite" className="text-sm text-text-muted sm:hidden">Page {selectedIndex + 1} of {pages.length}</span>
           </div>
-          <span aria-live="polite" className="text-sm text-text-muted sm:hidden">Page {selectedIndex + 1} of {pages.length}</span>
         </div>
 
         {exportError ? <p role="alert" className="shrink-0 px-4 pt-3 text-sm text-danger-strong sm:px-6">{exportError}</p> : null}
