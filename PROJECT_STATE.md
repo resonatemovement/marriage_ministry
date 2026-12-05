@@ -1,7 +1,14 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 5, 2026
-Current working branch: feature/counselor-material; unified material document presentation is implemented, committed, and pushed as `fa702a3` (full SHA recorded in the task entry below). The shared renderer applies a warm-neutral canvas and white elevated page to Session Material and Counselor Material readers, with title/body aligned in one readable column. Focused tests (42), full suite (1,790 passed, 5 skipped), typecheck, lint, production build, and diff check pass. Browser verification remains pending. No migration, DEV data change, Production change, merge, or deployment. Preserve unrelated dirty AGENTS.md, .env.example, and next-env.d.ts edits and all eight stashes.
+Current working branch: feature/counselor-material; Counselor Material modal navigation is aligned with the warm-neutral document canvas in pushed commit `138eacc` (full SHA recorded in the task entry below). Preserve unrelated dirty AGENTS.md, .env.example, and next-env.d.ts edits and all eight stashes.
 Repository: resonatemovement/marriage_ministry
+
+## Counselor Material Navigation Alignment (December 5, 2026)
+
+- **Root cause:** The Coaches Workspace modal's navigation strip had narrower horizontal gutters (`px-4`/`lg:px-6`) than the document viewport (`px-4`/`sm:px-8`). It also lacked the document canvas's centered 1,100px maximum-width wrapper, so on wider layouts its controls could extend beyond the warm-gray canvas edge. The shared page-navigation controls were not the cause.
+- **Correction:** The navigation row now uses the same responsive horizontal gutters as the document viewport and the shared `materialDocumentCanvasContainerClassName` (`mx-auto w-full max-w-[1100px]`) as the canvas. Thus Previous, dropdown, Next, and page counter share the same aligned horizontal container as the warm-gray canvas, without aligning to the inset white page. The shared navigation component, modal header/footer, scroll region, and page-selection behavior are unchanged.
+- **Validation:** Focused Counselor Material viewer and shared document rendering tests pass **8/8**. Full Vitest passes **1,791 tests; 5 skipped** (300 passed files, 1 skipped file). Typecheck, ESLint, production build, and `git diff --check` pass. No authenticated browser was used, so rendered desktop/mobile alignment remains pending manual visual confirmation.
+- **Safety/Git:** No migration, DEV/Production data change, published-content change, merge, or deployment. Implementation and regression coverage are committed and pushed as `138eacc` (`138eacc2b576935fdbd6d89311f078ed40778af0`) on `feature/counselor-material`; this documentation-only commit records the completed validation. Preserve all eight stashes and unrelated dirty `AGENTS.md`, `.env.example`, and `next-env.d.ts`; none are included in feature commits. The production build rewrote the user's two `.next/dev/types` references in `next-env.d.ts`; those original local edits were restored after the build.
 
 ## Unified Material Document Design Across Views (December 5, 2026)
 
