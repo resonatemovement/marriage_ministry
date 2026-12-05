@@ -180,6 +180,7 @@ describe("Session Material Preview", () => {
     expect(markup).toContain("Page 1 of 2");
     expect(markup).toContain(body);
     expect(markup).not.toContain(`aria-label="${label} Pages"`);
+    expect(markup).toContain('class="[overflow-anchor:none]"');
   });
 
   it("keeps empty sections free of page navigation while preserving their empty messages", () => {
