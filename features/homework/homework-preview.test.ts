@@ -15,6 +15,9 @@ vi.mock("@/features/session-builder/rich-text-editor", async () => {
 
 import { HomeworkPreviewContent } from "./homework-preview";
 import { adjacentHomeworkPageIndex, homeworkPageIndexForId } from "./homework-page-navigation";
+import { homeworkRichTextClassName } from "./homework-content-layout";
+import { richTextDocumentContentClassName } from "@/features/session-builder/rich-text-formatting";
+import { cn } from "@/lib/utils";
 
 const documentWithText = (text: string) => ({
   type: "doc",
@@ -26,15 +29,19 @@ function render(blocks: StagedHomeworkBlock[]) {
 }
 
 describe("Homework Preview content", () => {
-  it("separates the Builder rich-text title and content by 12px while preserving card padding", () => {
+  it("aligns Homework titles and Rich Text to the full-width, borderless document layout", () => {
     const block = homeworkEditorStateFromRows("draft-id", [
       { id: "rich-id", homeworkBlockId: "rich-block", blockType: "rich_text", position: 0, title: "Reading", richTextContent: documentWithText("Body copy"), url: null, description: null },
     ]).blocks;
     const markup = render(block);
 
-    expect(markup).toContain('<div class="grid gap-3 p-5"><h2 class="font-heading text-lg font-bold text-text-primary">Reading</h2><pre data-rich-text="true" class="p-0">');
+    expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><h2 class="font-heading text-lg font-bold text-text-primary">Reading</h2><pre data-rich-text="true" class="mx-0 w-full max-w-none p-0 text-left">');
     expect(markup).toContain("Body copy");
-    expect(markup).not.toContain("px-5 pt-5");
+    expect(markup).not.toContain("max-w-[43.333rem]");
+    expect(markup).not.toMatch(/<(?:article|section) class="[^"]*border-border/);
+    const mergedRichTextClasses = cn(richTextDocumentContentClassName, homeworkRichTextClassName);
+    expect(mergedRichTextClasses).toContain("max-w-none");
+    expect(mergedRichTextClasses).not.toContain("max-w-[43.333rem]");
   });
 
   it("renders untitled published Homework Rich Text body without an empty heading or redundant gap", () => {
@@ -47,7 +54,7 @@ describe("Homework Preview content", () => {
     expect(markup).toContain("Published body");
     expect(markup).not.toContain("<h2 class=\"font-heading text-lg font-bold text-text-primary\"></h2>");
     expect(markup).not.toContain(">null</h2>");
-    expect(markup).toContain('<div class="grid gap-3 p-5"><pre data-rich-text="true" class="p-0">');
+    expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><pre data-rich-text="true" class="mx-0 w-full max-w-none p-0 text-left">');
   });
 
   it("renders the exact current staged order and unsaved add, edit, duplicate, delete, and reorder changes", () => {
@@ -214,7 +221,7 @@ describe("Homework Preview content", () => {
     expect(markup).not.toMatch(/<form/);
   });
 
-  it("keeps rich-text paragraphs aligned with their card heading in Builder previews", () => {
+  it("keeps Rich Text paragraphs aligned with titles and content blocks borderless in Builder previews", () => {
     const richText: StagedHomeworkBlock = {
       key: "reading", persistedId: null, homeworkBlockId: null, blockType: "rich_text", position: 0,
       title: "Reading", richTextContent: documentWithText("Read this together."), url: null, description: null, questionChoices: [], isRequired: true,
@@ -225,8 +232,20 @@ describe("Homework Preview content", () => {
     };
     const markup = render([richText, longAnswer]);
 
-    expect(markup).toContain('class="grid gap-3 p-5"');
-    expect(markup).toContain('class="p-0"');
+    expect(markup).toContain('class="min-w-0 w-full text-left grid gap-3"');
+    expect(markup).toContain('class="mx-0 w-full max-w-none p-0 text-left"');
+    expect(markup).not.toMatch(/<(?:article|section) class="[^"]*border-border/);
+    expect(markup).toContain('class="grid gap-8"');
+  });
+
+  it("keeps the response textarea border while removing the surrounding Long Answer block card", () => {
+    const block: StagedHomeworkBlock = {
+      key: "question", persistedId: null, homeworkBlockId: null, blockType: "long_answer", position: 0,
+      title: null, richTextContent: documentWithText("What would help?"), url: null, description: null, questionChoices: [], isRequired: true,
+    };
+    const markup = render([block]);
+    expect(markup).not.toMatch(/<(?:article|section) class="[^"]*border-border/);
+    expect(markup).toContain('class="mt-3 w-full resize-y rounded-md border border-border');
   });
 
   it("renders a safe empty state and author-facing placeholders for incomplete or unknown blocks", () => {

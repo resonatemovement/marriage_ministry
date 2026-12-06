@@ -15,6 +15,7 @@ import { RichTextReadOnly } from "@/features/session-builder/rich-text-editor";
 import type { Json } from "@/types/database.generated";
 import { sideBySideAnswerColumn, sideBySideAnswerRows, type SideBySideAnswerRow, type SideBySideResponseConfig, type SideBySideResponseSide } from "@/features/homework/side-by-side-response";
 import { SideBySideResponseFields } from "@/features/homework/side-by-side-response-fields";
+import { HomeworkContentBlock, homeworkRichTextClassName } from "@/features/homework/homework-content-layout";
 
 import { persistParticipantHomework, type ParticipantHomeworkIntent } from "./homework-participant-actions";
 import { HomeworkProgressRealtime } from "@/features/counseling-sessions/homework-progress-realtime";
@@ -144,7 +145,7 @@ function HomeworkSelectionQuestion({ block, answer, locked, error, onChange }: {
   const selectedRadio = typeof answer === "string" ? answer : "";
 
   return <>
-    <div id={questionId}><RichTextReadOnly content={block.content as Record<string, unknown>} compact contentClassName="p-0" /></div>
+    <div id={questionId}><RichTextReadOnly content={block.content as Record<string, unknown>} compact contentClassName={homeworkRichTextClassName} /></div>
     <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm font-semibold text-text-primary">Answer choices</p>
       <span className="rounded-full bg-surface-muted px-2.5 py-1 text-xs font-medium text-text-muted">{block.isRequired ? "Required" : "Optional"}</span>
@@ -201,11 +202,11 @@ function HomeworkBlockContent({ block, answers, errors, locked, updateAnswer }: 
     </>;
   }
   if (block.type === "rich_text" && block.content && typeof block.content === "object" && !Array.isArray(block.content)) {
-    return <div className="grid gap-3">{block.title?.trim() ? <h3 className="font-heading text-lg font-bold text-text-primary">{block.title}</h3> : null}<RichTextReadOnly content={block.content as Record<string, unknown>} compact contentClassName="p-0" /></div>;
+    return <div className="grid min-w-0 gap-3">{block.title?.trim() ? <h3 className="font-heading text-lg font-bold text-text-primary">{block.title}</h3> : null}<RichTextReadOnly content={block.content as Record<string, unknown>} compact contentClassName={homeworkRichTextClassName} /></div>;
   }
   if (block.type === "video_link" && block.title && block.url && block.description) return <VideoLinkPreview title={block.title} url={block.url} description={block.description} />;
   if (block.type === "long_answer" && block.content && typeof block.content === "object" && !Array.isArray(block.content)) {
-    return <><RichTextReadOnly content={block.content as Record<string, unknown>} compact contentClassName="p-0" /><div className="mt-5 border-t border-border pt-4"><label htmlFor={`answer-${block.id}`} className="text-sm font-semibold text-text-primary">Your response <span className="font-normal text-text-muted">(required)</span></label><textarea id={`answer-${block.id}`} name={`answer-${block.id}`} value={typeof answers[block.id] === "string" ? String(answers[block.id]) : ""} onChange={(event) => updateAnswer(block.id, event.currentTarget.value)} readOnly={locked} rows={5} aria-invalid={Boolean(errors[block.id])} aria-describedby={errors[block.id] ? `answer-error-${block.id}` : undefined} className="mt-2 min-h-32 w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-base text-text-primary read-only:bg-surface-muted" />{errors[block.id] ? <p id={`answer-error-${block.id}`} role="alert" className="mt-2 text-sm text-danger">{errors[block.id]}</p> : null}</div></>;
+    return <><RichTextReadOnly content={block.content as Record<string, unknown>} compact contentClassName={homeworkRichTextClassName} /><div className="mt-5 pt-1"><label htmlFor={`answer-${block.id}`} className="text-sm font-semibold text-text-primary">Your response <span className="font-normal text-text-muted">(required)</span></label><textarea id={`answer-${block.id}`} name={`answer-${block.id}`} value={typeof answers[block.id] === "string" ? String(answers[block.id]) : ""} onChange={(event) => updateAnswer(block.id, event.currentTarget.value)} readOnly={locked} rows={5} aria-invalid={Boolean(errors[block.id])} aria-describedby={errors[block.id] ? `answer-error-${block.id}` : undefined} className="mt-2 min-h-32 w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-base text-text-primary read-only:bg-surface-muted" />{errors[block.id] ? <p id={`answer-error-${block.id}`} role="alert" className="mt-2 text-sm text-danger">{errors[block.id]}</p> : null}</div></>;
   }
   if (block.type === "checkbox_question" || block.type === "radio_question") {
     return <HomeworkSelectionQuestion block={block} answer={answers[block.id]} locked={locked} error={errors[block.id]} onChange={(answer) => updateAnswer(block.id, answer)} />;
@@ -286,9 +287,9 @@ function HomeworkAssignment({ homework, readOnly, showHeader, onDirtyChange, onS
         if (nextPageIndex >= 0) setPageIndex(nextPageIndex);
       }} />
       <form className="mt-6" noValidate onSubmit={(event) => event.preventDefault()}>
-        <div className="grid gap-4">{homework.blocks.filter((block) => (block.pageId ?? pages[0]!.id) === currentPage.id).map((block) => <Card key={block.id} className="p-5 sm:p-6">
+        <div className="grid gap-8">{homework.blocks.filter((block) => (block.pageId ?? pages[0]!.id) === currentPage.id).map((block) => <HomeworkContentBlock key={block.id}>
           <HomeworkBlockContent block={block} answers={answers} errors={fieldErrors} locked={locked} updateAnswer={updateAnswer} />
-        </Card>)}</div>
+        </HomeworkContentBlock>)}</div>
         {locked ? <p className="mt-5 text-sm text-text-muted">Submitted Homework is read-only.</p> : <>
           <div className="mt-6 flex flex-wrap items-center gap-3"><button type="button" onClick={() => persist("save")} disabled={pending || !dirty} className="min-h-10 cursor-pointer rounded-md border border-border bg-surface px-4 text-sm font-semibold text-text-primary hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60">{pending ? "Saving…" : "Save Draft"}</button>{pageIndex === pages.length - 1 ? <button type="button" onClick={() => persist("submit")} disabled={pending || submitHasRequiredErrors} className="min-h-10 cursor-pointer rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 disabled:cursor-not-allowed disabled:opacity-60">{pending ? "Submitting…" : "Submit Homework"}</button> : null}</div>
           {missingRequirements.length ? <p className="mt-3 text-sm text-text-muted" role="status">Complete these required responses to submit: {missingRequirements.join("; ")}.</p> : null}
@@ -313,5 +314,5 @@ export function ParticipantHomeworkContent({ homework, emptyTitle = "Your Homewo
 }
 
 export function HomeworkParticipantPage({ homework }: { homework: ParticipantHomework | null }) {
-  return <main id="homework-response" className="mx-auto max-w-3xl p-5 sm:p-8">{homework ? <HomeworkProgressRealtime assignmentRevisionId={homework.revisionId} /> : null}<ParticipantHomeworkContent homework={homework} /></main>;
+  return <main id="homework-response" className="mx-auto w-full max-w-[1100px] p-5 sm:p-8">{homework ? <HomeworkProgressRealtime assignmentRevisionId={homework.revisionId} /> : null}<ParticipantHomeworkContent homework={homework} /></main>;
 }

@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { RichTextReadOnly } from "@/features/session-builder/rich-text-editor";
 import type { Json } from "@/types/database.generated";
 import { sideBySideAnswerRows } from "@/features/homework/side-by-side-response";
+import { HomeworkContentBlock, homeworkRichTextClassName } from "@/features/homework/homework-content-layout";
 
 import { groupSubmittedHomeworkByPage, homeworkReviewAnswer, type SubmittedHomeworkQuestion, type SubmittedHomeworkReview } from "./submitted-homework-review";
 
@@ -12,28 +13,28 @@ function isRichTextContent(value: SubmittedHomeworkQuestion["content"]): value i
 
 function ReviewQuestion({ question }: { question: SubmittedHomeworkQuestion }) {
   const answers = homeworkReviewAnswer(question);
-  return <Card className="p-5 sm:p-7">
+  return <HomeworkContentBlock className="grid gap-3">
     {question.title && isRichTextContent(question.content)
       ? <div className="grid gap-3">
         <h2 className="font-heading text-lg font-bold text-text-primary">{question.title}</h2>
-        <RichTextReadOnly content={question.content} compact contentClassName="p-0" />
+        <RichTextReadOnly content={question.content} compact contentClassName={homeworkRichTextClassName} />
       </div>
       : <>
         {question.title ? <h2 className="font-heading text-lg font-bold text-text-primary">{question.title}</h2> : null}
-        {isRichTextContent(question.content) ? <RichTextReadOnly content={question.content} compact contentClassName="p-0" /> : null}
+        {isRichTextContent(question.content) ? <RichTextReadOnly content={question.content} compact contentClassName={homeworkRichTextClassName} /> : null}
       </>}
-    <div className="mt-5 border-t border-border pt-4">
+    <div className="mt-2 pt-1">
       <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Submitted answer</h3>
       {answers.length === 0 ? <p className="mt-2 text-sm italic text-text-muted">No answer provided</p> : question.type === "long_answer"
         ? <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-text-primary">{answers[0]}</p>
         : <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-text-primary">{answers.map((answer, index) => <li key={`${question.blockId}-${index}`}>{answer}</li>)}</ul>}
     </div>
-  </Card>;
+  </HomeworkContentBlock>;
 }
 
 function ReviewSideBySide({ config, left, right }: { config: Omit<import("@/features/homework/side-by-side-response").SideBySideResponseConfig, "side">; left: SubmittedHomeworkQuestion; right: SubmittedHomeworkQuestion }) {
   const rows = sideBySideAnswerRows(left.answerText, right.answerText, config.groupId);
-  return <Card className="p-5 sm:p-7">
+  return <HomeworkContentBlock>
     {config.instructions.trim() ? <p className="mb-5 whitespace-pre-wrap text-sm leading-6 text-text-secondary">{config.instructions}</p> : null}
     <div className="relative">
       <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-border" />
@@ -49,7 +50,7 @@ function ReviewSideBySide({ config, left, right }: { config: Omit<import("@/feat
         </div>)}
       </div>
     </div>
-  </Card>;
+  </HomeworkContentBlock>;
 }
 
 export function SubmittedHomeworkReviewPage({ review, partnerName }: { review: SubmittedHomeworkReview; partnerName: string }) {
@@ -69,7 +70,7 @@ export function SubmittedHomeworkReviewPage({ review, partnerName }: { review: S
       <p className="mt-1 text-sm text-text-muted">Submitted {submittedDate}</p>
     </header>
     {review.questions.length ? <section aria-label={`${partnerName}'s submitted answers`} className="grid gap-6">
-      {groupSubmittedHomeworkByPage(review.questions, review.pages).map((page) => <section key={page.id} aria-label={page.title} className="grid gap-4">
+      {groupSubmittedHomeworkByPage(review.questions, review.pages).map((page) => <section key={page.id} aria-label={page.title} className="grid gap-8 text-left">
         <h2 className="font-heading text-xl font-bold text-text-primary">{page.title}</h2>
         {page.items.map((item) => item.kind === "side_by_side"
           ? <ReviewSideBySide key={item.config.groupId} config={item.config} left={item.left} right={item.right} />

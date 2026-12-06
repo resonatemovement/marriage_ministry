@@ -53,18 +53,20 @@ const homework = (blocks: ParticipantHomeworkBlock[], status: ParticipantHomewor
 });
 
 describe("participant Homework presentation", () => {
-  it("uses compact Rich Text and responsive outer block padding", () => {
-    expect(participantSource).toContain('<Card key={block.id} className="p-5 sm:p-6">');
+  it("uses the shared full-width borderless Homework block layout", () => {
+    expect(participantSource).toContain("<HomeworkContentBlock key={block.id}>");
+    expect(participantSource).toContain('className="grid gap-8"');
     expect(participantSource).not.toContain('className="min-h-40');
-    expect(participantSource).toContain('compact contentClassName="p-0" />');
+    expect(participantSource).toContain("homeworkRichTextClassName");
   });
 
-  it("spaces titled Couple Homework Rich Text by 12px without adding inner padding", () => {
+  it("keeps Couple Homework Rich Text left-aligned and full-width under its title", () => {
     const markup = renderToStaticMarkup(createElement(ParticipantHomeworkContent, {
       homework: homework([block({ id: "reading", type: "rich_text", title: "Read this", content: content("Rich text body") })]),
     }));
-    expect(markup).toContain('<div class="grid gap-3"><h3 class="font-heading text-lg font-bold text-text-primary">Read this</h3><div class="p-0" data-rich-text="true">');
+    expect(markup).toContain('<section class="min-w-0 w-full text-left"><div class="grid min-w-0 gap-3"><h3 class="font-heading text-lg font-bold text-text-primary">Read this</h3><div class="mx-0 w-full max-w-none p-0 text-left" data-rich-text="true">');
     expect(markup).toContain("Rich text body");
+    expect(markup).not.toMatch(/<section class="[^"]*border/);
   });
 
   it("renders untitled Couple Homework Rich Text without an empty heading", () => {
@@ -99,7 +101,7 @@ describe("participant Homework presentation", () => {
     expect(rendered).toContain('role="group"');
     expect(rendered).toContain('name="answer-radio"');
     expect(participantSource).toContain('className="mt-3 grid gap-3"');
-    expect(participantSource).toContain('compact contentClassName="p-0"');
+    expect(participantSource).toContain('compact contentClassName={homeworkRichTextClassName}');
   });
 
   it("shows one page at a time while retaining required-answer validation across every page", () => {
@@ -120,12 +122,12 @@ describe("participant Homework presentation", () => {
     expect(markup).not.toContain('aria-label="Your Homework pages"');
     expect(markup).toContain("Save Draft");
     expect(markup).toContain('class="mt-6"');
-    expect(markup).toContain('p-5 sm:p-6');
-    expect(markup).toContain('class="grid gap-4"');
+    expect(markup).toContain('class="grid gap-8"');
     expect(markup).toContain('class="mt-6 flex flex-wrap items-center gap-3"');
     expect(markup).not.toContain("Submit Homework");
     expect(markup).toContain("First prompt");
     expect(markup).not.toContain('for="answer-second"');
+    expect(markup).toContain('class="mt-2 min-h-32 w-full resize-y rounded-md border border-border');
     expect(participantSource).toContain("<SessionPreviewPageNavigation pages={pages.map(({ id, title }) => ({ id, title }))}");
     expect(participantSource).not.toContain("HomeworkPageNavigation");
     expect(participantSource).toContain('className="min-w-0 [overflow-anchor:none]"');

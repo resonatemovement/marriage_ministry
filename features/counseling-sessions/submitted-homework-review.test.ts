@@ -27,14 +27,15 @@ const review: SubmittedHomeworkReview = {
 };
 
 describe("submitted Homework review presentation", () => {
-  it("uses a 12px title-to-content gap for titled review prompts", () => {
+  it("renders titled Counselor review prompts with shared full-width borderless styling", () => {
     const question = { ...review.questions[0], title: "Question heading" };
     const markup = renderToStaticMarkup(createElement(SubmittedHomeworkReviewPage, {
       review: { ...review, questions: [question] }, partnerName: "Partner A",
     }));
 
-    expect(markup).toContain('<div class="grid gap-3"><h2 class="font-heading text-lg font-bold text-text-primary">Question heading</h2><div class="p-0" data-rich-text="true">');
+    expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><div class="grid gap-3"><h2 class="font-heading text-lg font-bold text-text-primary">Question heading</h2><div class="mx-0 w-full max-w-none p-0 text-left" data-rich-text="true">');
     expect(markup).toContain("Long prompt");
+    expect(markup).not.toMatch(/<section class="[^"]*border/);
   });
 
   it("keeps an untitled Homework question prompt visible in Counselor review without an empty heading", () => {
@@ -77,6 +78,14 @@ describe("submitted Homework review presentation", () => {
     expect(markup).not.toMatch(/<(form|textarea|input|button)\b/);
     expect(markup).not.toContain("Grade");
     expect(markup).not.toContain("Feedback");
+    expect(markup).toContain('class="grid gap-8 text-left"');
+  });
+
+  it("does not surround individual Counselor review blocks or submitted answers with borders", () => {
+    const markup = renderToStaticMarkup(createElement(SubmittedHomeworkReviewPage, { review, partnerName: "Partner A" }));
+    expect(markup).not.toMatch(/<section class="[^"]*border/);
+    expect(markup).not.toContain("border-t border-border");
+    expect(markup).not.toContain("border-b border-border");
   });
 
   it("reviews each response under its published heading in responsive read-only columns", () => {
