@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   authorized: vi.fn(),
   process: vi.fn(),
   identity: vi.fn(),
+  assertWritesAllowed: vi.fn(),
 }));
 
 vi.mock("@/features/notifications/homework-completion-dev-test", () => ({
@@ -15,6 +16,7 @@ vi.mock("@/features/notifications/homework-completion-delivery", () => ({
   processHomeworkCompletionDevTestNotification: mocks.process,
 }));
 vi.mock("@/lib/auth/session", () => ({ getAuthenticatedIdentity: mocks.identity }));
+vi.mock("@/features/auth/view-as-context", () => ({ assertViewAsWritesAllowed: mocks.assertWritesAllowed }));
 
 import { POST } from "./route";
 
@@ -38,6 +40,7 @@ describe("manual DEV Homework notification endpoint", () => {
     mocks.getConfig.mockReturnValue(config);
     mocks.authorized.mockReturnValue(true);
     mocks.identity.mockResolvedValue({ id: "admin-id", roles: ["admin"], accountStage: "active" });
+    mocks.assertWritesAllowed.mockResolvedValue(undefined);
     mocks.process.mockResolvedValue({ claimed: 2, accepted: 2 });
   });
 
@@ -84,6 +87,18 @@ describe("manual DEV Homework notification endpoint", () => {
     expect(mocks.process).toHaveBeenCalledOnce();
     expect(mocks.process).toHaveBeenCalledWith(config);
     expect(await response.json()).toMatchObject({ ok: true, claimed: 2, accepted: 2 });
+  });
+
+  it("blocks privileged notification delivery while View As is active and fails closed if security cannot be verified", async () => {
+    mocks.assertWritesAllowed.mockRejectedValueOnce(new Error("Changes are disabled while viewing as another user."));
+    const denied = await POST(request({ notificationId: config.notificationId }));
+    expect(denied.status).toBe(403);
+    expect(mocks.process).not.toHaveBeenCalled();
+
+    mocks.assertWritesAllowed.mockRejectedValueOnce(new Error("We could not verify whether changes are allowed. Please try again."));
+    const unavailable = await POST(request({ notificationId: config.notificationId }));
+    expect(unavailable.status).toBe(503);
+    expect(mocks.process).not.toHaveBeenCalled();
   });
 
   it("allows local mode only when the request host is loopback", async () => {

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireOneOfRoles } from "@/lib/auth/session";
+import { assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isDevCounselingProject } from "./dev-reset";
 import { dispatchMeetingNotifications, resendMeetingNotification as resendMeetingEmail } from "@/features/notifications/meeting-notifications";
@@ -173,6 +174,11 @@ export async function resendMeetingNotification(formData: FormData) {
   const { data: delivery } = await supabase.from("notification_deliveries").select("id,recipient_profile_id,status,counseling_case_id,meeting_id").eq("id", deliveryId).eq("counseling_case_id", caseId).eq("meeting_id", meetingId).maybeSingle();
   if (!delivery || delivery.recipient_profile_id !== profileId) return { error: "Meeting notification is unavailable." };
   if (["bounced", "complained", "suppressed"].includes(delivery.status)) return { error: "Resend is blocked because this address is bounced, complained, or suppressed." };
+  try {
+    await assertViewAsWritesAllowed();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "We could not verify whether changes are allowed. Please try again." };
+  }
   const result = await resendMeetingEmail(meetingId, profileId, deliveryId);
   if ("error" in result) return result;
   revalidateCase(caseId);

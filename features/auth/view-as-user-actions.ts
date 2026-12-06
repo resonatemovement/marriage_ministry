@@ -76,6 +76,7 @@ export async function searchViewAsUsers(searchText: string): Promise<ViewAsUserS
     }
 
     const users = [...profiles.values()].flatMap((profile) => {
+      if (profile.id === identity.id) return [];
       const workspaces = eligibleViewAsRoles(rolesByProfile.get(profile.id) ?? []);
       if (!workspaces.length) return [];
       const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(" ").trim() || profile.email || "Resonate member";

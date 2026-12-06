@@ -4,7 +4,8 @@ import { eligibleViewAsRoles, escapeViewAsSearchTerm, viewAsWorkspaceLabel } fro
 
 describe("View as User Stage 2 target presentation", () => {
   it("offers only eligible workspaces while retaining eligible roles on multi-role profiles", () => {
-    expect(eligibleViewAsRoles(["admin", "couple", "coach", "super_admin"])).toEqual(["couple", "coach"]);
+    expect(eligibleViewAsRoles(["couple", "coach", "counselor"])).toEqual(["couple", "counselor", "coach"]);
+    expect(eligibleViewAsRoles(["admin", "couple", "coach"])).toEqual([]);
     expect(eligibleViewAsRoles(["admin", "super_admin"])).toEqual([]);
   });
 

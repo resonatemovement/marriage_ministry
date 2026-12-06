@@ -11,6 +11,9 @@ const WORKSPACE_LABELS: Record<ViewAsWorkspaceRole, string> = {
 };
 
 export function eligibleViewAsRoles(roles: readonly string[]): ViewAsWorkspaceRole[] {
+  // A mixed-role administrative account is still an administrative target.
+  // It must not become eligible merely by selecting one of its other roles.
+  if (roles.includes("admin") || roles.includes("super_admin")) return [];
   return VIEW_AS_WORKSPACE_ROLES.filter((role) => roles.includes(role));
 }
 
