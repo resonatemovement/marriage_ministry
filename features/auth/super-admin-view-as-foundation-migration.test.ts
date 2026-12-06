@@ -56,6 +56,7 @@ describe("Super Admin View as User Stage 1 migration contract", () => {
     expect(start).toContain("'start_denied', actor_id, target_subject_id, null, safe_workspace, 'not_super_admin'");
     expect(start).toContain("'start_denied', actor_id, target_subject_id, null, safe_workspace, 'invalid_workspace'");
     expect(start).toContain("pg_advisory_xact_lock");
+    expect(start).toContain("current_time_value := clock_timestamp()");
     expect(start).toContain("'active_session_exists'");
     expect(start).toContain("insert into private.super_admin_view_sessions");
   });
@@ -73,10 +74,14 @@ describe("Super Admin View as User Stage 1 migration contract", () => {
     expect(validation).toContain("actor_profile_id = actor_id");
     expect(validation).toContain("absolute_expires_at <= current_time_value");
     expect(validation).toContain("expires_at <= current_time_value");
+    expect(validation).toContain("current_time_value := clock_timestamp()");
     expect(validation).toContain("expires_at = least(current_time_value + interval '20 minutes', absolute_expires_at)");
     expect(validation).toContain("status = case when terminal_reason like '%timeout' then 'expired' else 'invalidated' end");
     expect(exit).toContain("actor_profile_id = actor_id");
     expect(exit).toContain("status = 'exited'");
+    expect(exit).toContain("absolute_expires_at <= current_time_value");
+    expect(exit).toContain("expires_at <= current_time_value");
+    expect(exit).toContain("status = 'expired'");
     expect(migration).toContain("invalidate_view_as_sessions_after_profile_status_change");
     expect(migration).toContain("invalidate_view_as_sessions_after_role_delete");
     expect(migration).toContain("private.invalidate_view_as_sessions_for_profile");

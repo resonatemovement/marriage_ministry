@@ -168,7 +168,7 @@ declare
   end;
   existing_session private.super_admin_view_sessions%rowtype;
   new_session_id uuid;
-  current_time_value timestamptz := clock_timestamp();
+  current_time_value timestamptz;
   terminal_reason text;
 begin
   if actor_id is null or not private.view_as_actor_is_eligible(actor_id) then
@@ -195,6 +195,7 @@ begin
   end if;
 
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('view_as:' || actor_id::text));
+  current_time_value := clock_timestamp();
 
   for existing_session in
     select * from private.super_admin_view_sessions session_row
@@ -295,7 +296,7 @@ as $$
 declare
   actor_id uuid := (select auth.uid());
   session_row private.super_admin_view_sessions%rowtype;
-  current_time_value timestamptz := clock_timestamp();
+  current_time_value timestamptz;
   terminal_reason text;
 begin
   select * into session_row
@@ -317,6 +318,8 @@ begin
     );
     return false;
   end if;
+
+  current_time_value := clock_timestamp();
 
   if session_row.absolute_expires_at <= current_time_value then
     terminal_reason := 'absolute_timeout';
@@ -358,7 +361,8 @@ as $$
 declare
   actor_id uuid := (select auth.uid());
   session_row private.super_admin_view_sessions%rowtype;
-  current_time_value timestamptz := clock_timestamp();
+  current_time_value timestamptz;
+  terminal_reason text;
 begin
   if actor_id is null or not private.view_as_actor_is_eligible(actor_id) then
     perform private.record_view_as_audit_event(
@@ -380,13 +384,30 @@ begin
   end if;
 
   if session_row.status = 'active' then
-    update private.super_admin_view_sessions
-    set status = 'exited', ended_at = current_time_value, end_reason = 'user_exit'
-    where id = target_session_id;
-    perform private.record_view_as_audit_event(
-      'session_exited', actor_id, session_row.subject_profile_id, target_session_id,
-      session_row.workspace, 'exited'
-    );
+    current_time_value := clock_timestamp();
+    if session_row.absolute_expires_at <= current_time_value then
+      terminal_reason := 'absolute_timeout';
+    elsif session_row.expires_at <= current_time_value then
+      terminal_reason := 'idle_timeout';
+    end if;
+
+    if terminal_reason is not null then
+      update private.super_admin_view_sessions
+      set status = 'expired', ended_at = current_time_value, end_reason = terminal_reason
+      where id = target_session_id;
+      perform private.record_view_as_audit_event(
+        'session_expired', actor_id, session_row.subject_profile_id, target_session_id,
+        session_row.workspace, terminal_reason
+      );
+    else
+      update private.super_admin_view_sessions
+      set status = 'exited', ended_at = current_time_value, end_reason = 'user_exit'
+      where id = target_session_id;
+      perform private.record_view_as_audit_event(
+        'session_exited', actor_id, session_row.subject_profile_id, target_session_id,
+        session_row.workspace, 'exited'
+      );
+    end if;
   end if;
   return true;
 end;
