@@ -253,6 +253,9 @@ describe("Homework Preview content", () => {
     expect(markup).toContain("Responses optional");
     expect(markup).toContain('readOnly=""');
     expect(markup).not.toMatch(/<form/);
+
+    const requiredMarkup = render([{ ...block, sideBySideConfig: { ...block.sideBySideConfig, bothRequired: true } }]);
+    expect(requiredMarkup).toContain("Both responses required");
   });
 
   it("keeps Rich Text paragraphs aligned with titles and content blocks borderless in Builder previews", () => {

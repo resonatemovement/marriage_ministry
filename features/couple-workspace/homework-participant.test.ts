@@ -19,7 +19,6 @@ import {
   nextRadioAnswer,
   participantAnswersAreDirty,
   participantAnswerValues,
-  participantMissingRequirements,
   participantRequiredAnswerErrors,
   type ParticipantHomework,
   type ParticipantHomeworkBlock,
@@ -110,8 +109,8 @@ describe("participant Homework presentation", () => {
       { id: "page-one", title: "Reflect", position: 0 },
       { id: "page-two", title: "Respond", position: 1 },
     ];
-    const first = block({ id: "first", pageId: "page-one", title: "First prompt" });
-    const second = block({ id: "second", pageId: "page-two", title: "Second prompt" });
+    const first = block({ id: "first", pageId: "page-one", content: content("First prompt") });
+    const second = block({ id: "second", pageId: "page-two", content: content("Second prompt") });
     const assignment = { ...homework([first, second]), pages };
     const markup = renderToStaticMarkup(createElement(ParticipantHomeworkContent, { homework: assignment }));
     expect(markup).toContain("Page 1 of 2");
@@ -129,6 +128,7 @@ describe("participant Homework presentation", () => {
     expect(markup).toContain("First prompt");
     expect(markup).not.toContain('for="answer-second"');
     expect(markup).toContain('class="mt-2 min-h-32 w-full resize-y rounded-md border border-border');
+    expect(markup).toContain('role="status">Complete all required responses before submitting your homework.</p>');
     expect(participantSource).toContain("<SessionPreviewPageNavigation pages={pages.map(({ id, title }) => ({ id, title }))}");
     expect(participantSource).not.toContain("HomeworkPageNavigation");
     expect(participantSource).toContain('className="min-w-0 [overflow-anchor:none]"');
@@ -139,11 +139,11 @@ describe("participant Homework presentation", () => {
     expect(participantSource).toContain("onSelect={(pageId) => {");
     expect(participantSource).toContain("if (nextPageIndex >= 0) setPageIndex(nextPageIndex)");
     expect(participantSource).toContain("const dirty = participantAnswersAreDirty(answers, savedAnswers)");
-    expect(participantMissingRequirements(assignment, {})).toEqual(["First prompt", "Second prompt"]);
+    expect(Object.keys(participantRequiredAnswerErrors(assignment, {}))).toEqual(["first", "second"]);
   });
 
   it("keeps single-page Homework full-width without page controls or a counter", () => {
-    const markup = renderToStaticMarkup(createElement(ParticipantHomeworkContent, { homework: homework([block({ title: "One page only" })]) }));
+    const markup = renderToStaticMarkup(createElement(ParticipantHomeworkContent, { homework: homework([block({ type: "rich_text", title: "One page only", content: content("One-page instructions") })]) }));
     expect(markup).toContain("One page only");
     expect(markup).toContain("Page 1 of 1");
     expect(markup).toContain('aria-label="Select Homework page"');
@@ -288,16 +288,15 @@ describe("participant Homework presentation", () => {
     });
     expect(participantRequiredAnswerErrors(homework([pair]), answers)).toEqual({});
     expect(participantAnswersAreDirty(answers, answers)).toBe(false);
-    expect(participantMissingRequirements(homework([pair]), answers)).toEqual([]);
-
     const validMarkup = renderToStaticMarkup(createElement(ParticipantHomeworkContent, { homework: homework([pair]) }));
     expect(validMarkup).not.toMatch(/disabled=""[^>]*>Submit Homework<\/button>/);
-    expect(validMarkup).not.toContain("Complete these required responses to submit");
+    expect(validMarkup).not.toContain("Complete all required responses before submitting your homework.");
 
-    expect(participantMissingRequirements(assignmentWithOtherRequirement, combinedAnswers)).toEqual(["What will you practice?"]);
+    expect(Object.keys(participantRequiredAnswerErrors(assignmentWithOtherRequirement, combinedAnswers))).toEqual(["other-required"]);
     const incompleteMarkup = renderToStaticMarkup(createElement(ParticipantHomeworkContent, { homework: assignmentWithOtherRequirement }));
     expect(incompleteMarkup).toMatch(/disabled=""[^>]*>Submit Homework<\/button>/);
-    expect(incompleteMarkup).toContain("Complete these required responses to submit: What will you practice?");
+    expect(incompleteMarkup).toContain('role="status">Complete all required responses before submitting your homework.</p>');
+    expect(incompleteMarkup).toContain("At least one complete pair is required.");
   });
 
   it("uses one assignment form and submits the latest shared typed answer state", () => {
