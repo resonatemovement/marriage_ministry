@@ -67,7 +67,7 @@ export function CoupleWorkspace({ data, prepareEnrich }: { data: CoupleWorkspace
         upcomingMeeting={data.nextMeeting ? `${dateTime(data.nextMeeting.startsAt)} · ${data.nextMeeting.location}` : "Not scheduled"}
       />
       {data.completed ? <CompletedJourneyCard /> : <div className="grid items-stretch gap-4 sm:grid-cols-2"><CurrentSessionActionCard data={data} /><Card className="h-full p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counseling Progress</p><p className="font-heading mt-2 text-lg font-bold text-text-primary">{progress}</p><div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-muted"><div className="h-full bg-brand-primary" style={{ width: `${progressValue}%` }} /></div></Card></div>}
-      <AssessmentList assessments={data.assessments} />
+      <AssessmentList assessments={data.assessments} returnContext="workspace" />
     </div><aside className="min-w-0 space-y-4"><TeamCard team={data.team} /><PrepareEnrichCard document={prepareEnrich} /></aside></section>
   </main>;
 }

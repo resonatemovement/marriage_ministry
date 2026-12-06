@@ -1,7 +1,15 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 5, 2026
-Current working branch: feature/counselor-material; Counseling Case, Couple Workspace, and authorized read-only oversight views now use a shared responsive overview summary. The implementation is committed and pushed as `91576f2` (full SHA recorded below); this documentation update records validation and scope. Preserve unrelated dirty AGENTS.md, .env.example, and next-env.d.ts edits and all eight stashes.
+Current working branch: `feature/counselor-material`; assessment breadcrumb navigation is the latest task, with implementation and validation recorded below. Preserve unrelated dirty `AGENTS.md`, `.env.example`, and `next-env.d.ts` edits and all eight stashes.
 Repository: resonatemovement/marriage_ministry
+
+## Assessment Breadcrumb Navigation (December 5, 2026)
+
+- Audited Couple Workspace assessment cards, the Couple Assessments listing, and the shared direct assessment route used for start, resume, and results. Both Couple entry points render the same `AssessmentList`; Counselor/Admin assessment result access is handled through the existing authorized management dialog rather than this Couple route, so those staff workflows were left unchanged.
+- Couple assessment links now carry a constrained `from=workspace|assessments` context. The shared assessment shell uses the existing breadcrumb primitive to show either **Couple Workspace → {Assessment}** or **Assessments → {Assessment}**. Assessment cards pass their entry origin for Continue/Begin and View Results. The selected Couple navigation item follows that same approved context.
+- Direct links and invalid/repeated/arbitrary return values safely fall back to `/workspace/assessments`; no arbitrary URL is accepted. The page still requires the Couple role and loads the assignment through the existing identity-scoped `getCoupleAssessment` query. No case access, assessment queries, answer persistence, attempt lifecycle, or `useUnsavedChanges` behavior changed. The URL retains context through refresh, resume, and results because these states render on the same route.
+- **Validation:** focused Couple assessment presentation tests pass (**17/17**); full Vitest passes (**1,801 passed, 5 skipped; 302 test files passed, 1 skipped**). Typecheck, ESLint, production build, and `git diff --check` pass. Automated rendering and source-level authorization checks were performed; authenticated browser verification was unavailable and remains pending, including mobile visual inspection. No migrations, DEV/Production data, or hosted configuration changed.
+- **Git/safety:** started on `feature/counselor-material` at `0b1693ae01cbd40be68d5dcccf0c9c0bdf5a1b4f`, synchronized with origin. Preserve all eight stashes and unrelated `.env.example`, `AGENTS.md`, and `next-env.d.ts` edits; these are excluded from the feature commit. The production build rewrote `next-env.d.ts`; the user's original `.next/dev/types` imports were restored. No merge or deployment is authorized.
 
 ## Couple Workspace Current Session Card Simplification (December 5, 2026)
 

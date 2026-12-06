@@ -10,6 +10,7 @@ vi.mock("./couple-actions", () => ({
 
 import { AssessmentList, AssessmentResults, CoupleAssessmentExperience } from "./couple-experience";
 import type { CoupleAssessmentData } from "./couple-queries";
+import { parseAssessmentReturnContext } from "./navigation";
 
 const question = { id: "q1", position: 0, prompt: "Synthetic question?", choices: [{ id: "a", position: 0, label: "First option" }, { id: "b", position: 1, label: "Second option" }] };
 const secondQuestion = { id: "q2", position: 1, prompt: "Another synthetic question?", choices: [{ id: "c", position: 0, label: "Third option" }, { id: "d", position: 1, label: "Fourth option" }] };
@@ -28,16 +29,16 @@ describe("Couple Assessment presentation", () => {
       { assignmentId: "empty", title: "Unpublished", description: null, sessionTitle: "Session 1", status: "unavailable", requiredForProgression: false, participantName: "Taylor Example", primaryResults: [] },
     ] }));
     expect(html).toContain("In Progress");
-    expect(html).toContain('href="/workspace/assessments/own-assignment"');
+    expect(html).toContain('href="/workspace/assessments/own-assignment?from=assessments"');
     expect(html).toContain("Continue Assessment");
     expect(html).toContain("View Results");
-    expect(html).toMatch(/class="[^"]*text-brand-primary underline-offset-4[^"]*" href="\/workspace\/assessments\/done">View Results<\/a>/);
-    const resultsLink = html.match(/<a class="([^"]*)" href="\/workspace\/assessments\/done">View Results<\/a>/)?.[1] ?? "";
+    expect(html).toMatch(/class="[^"]*text-brand-primary underline-offset-4[^"]*" href="\/workspace\/assessments\/done\?from=assessments">View Results<\/a>/);
+    const resultsLink = html.match(/<a class="([^"]*)" href="\/workspace\/assessments\/done\?from=assessments">View Results<\/a>/)?.[1] ?? "";
     expect(resultsLink).toContain("mt-3");
     expect(resultsLink).not.toContain("min-h-10");
     expect(resultsLink).not.toMatch(/\bp[xytrbl]?-\d/);
-    expect(html).not.toMatch(/class="[^"]*bg-brand-primary[^"]*" href="\/workspace\/assessments\/done"/);
-    expect(html).toMatch(/class="[^"]*bg-brand-primary[^"]*" href="\/workspace\/assessments\/own-assignment"/);
+    expect(html).not.toMatch(/class="[^"]*bg-brand-primary[^"]*" href="\/workspace\/assessments\/done\?from=assessments"/);
+    expect(html).toMatch(/class="[^"]*bg-brand-primary[^"]*" href="\/workspace\/assessments\/own-assignment\?from=assessments"/);
     expect(html).toContain("not available yet");
     expect(html).toContain("Learn a new way to listen.");
     expect(html).toContain("Required");
@@ -48,6 +49,41 @@ describe("Couple Assessment presentation", () => {
     expect(html).not.toContain(">testing</p>");
     expect(html).toContain("Session 2");
     expect(html).not.toContain('id="assessments-heading"');
+  });
+
+  it("preserves the Couple Workspace origin on all assigned assessment actions", () => {
+    const html = renderToStaticMarkup(createElement(AssessmentList, { returnContext: "workspace", assessments: [
+      { assignmentId: "in-progress", title: "Love Languages", description: null, sessionTitle: "Session 1", status: "in_progress", requiredForProgression: true, participantName: "Taylor Example", primaryResults: [] },
+      { assignmentId: "completed", title: "Communication Styles", description: null, sessionTitle: "Session 2", status: "completed", requiredForProgression: false, participantName: "Taylor Example", primaryResults: [] },
+    ] }));
+    expect(html).toContain('href="/workspace/assessments/in-progress?from=workspace"');
+    expect(html).toContain('href="/workspace/assessments/completed?from=workspace"');
+  });
+
+  it("renders the originating destination as a shared breadcrumb on resume and results", () => {
+    const resumed = renderToStaticMarkup(createElement(CoupleAssessmentExperience, { assessment: {
+      ...assessment, status: "in_progress", attemptId: "saved-attempt",
+    }, returnContext: "workspace" }));
+    const results = renderToStaticMarkup(createElement(CoupleAssessmentExperience, { assessment: {
+      ...assessment, title: "Love Languages", status: "completed", results: [{ label: "Words", score: 8, rank: 1, isPrimary: true }],
+    }, returnContext: "workspace" }));
+    expect(resumed).toContain('aria-label="Breadcrumb"');
+    expect(resumed).toContain('href="/workspace">Couple Workspace</a>');
+    expect(resumed).toContain('aria-current="page"');
+    expect(resumed).toContain("Synthetic Assessment");
+    expect(results).toContain('href="/workspace">Couple Workspace</a>');
+    expect(results).toContain('aria-current="page"');
+    expect(results).toContain("Love Languages");
+  });
+
+  it("keeps direct assessment URLs on the Assessments breadcrumb and rejects unrecognized return contexts", () => {
+    expect(parseAssessmentReturnContext(undefined)).toBe("assessments");
+    expect(parseAssessmentReturnContext("https://example.com")).toBe("assessments");
+    expect(parseAssessmentReturnContext("/workspace/admin")).toBe("assessments");
+    expect(parseAssessmentReturnContext(["workspace", "assessments"])).toBe("assessments");
+    expect(parseAssessmentReturnContext("workspace")).toBe("workspace");
+    const direct = renderToStaticMarkup(createElement(CoupleAssessmentExperience, { assessment }));
+    expect(direct).toContain('href="/workspace/assessments">Assessments</a>');
   });
 
   it("uses the generic Assessment eyebrow on results instead of a Session title", () => {
@@ -64,7 +100,9 @@ describe("Couple Assessment presentation", () => {
     const page = readFileSync("app/workspace/assessments/page.tsx", "utf8");
     expect(page.match(/<h1/g)).toHaveLength(1);
     expect(page).toContain("Complete your assigned Assessments privately at your own pace.");
-    expect(page).toContain("<AssessmentList assessments={assessments} />");
+    expect(page).toContain('<AssessmentList assessments={assessments} returnContext="assessments" />');
+    const workspace = readFileSync("features/couple-workspace/workspace.tsx", "utf8");
+    expect(workspace).toContain('<AssessmentList assessments={data.assessments} returnContext="workspace" />');
   });
 
   it("renders a single paired-choice question with progress and a disabled Next before an answer", () => {
