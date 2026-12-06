@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ identity: vi.fn(), supabase: vi.fn(), coupleCaseId: "case-1" }));
+const mocks = vi.hoisted(() => ({ identity: vi.fn(), supabase: vi.fn(), assertPrivilegedReadsAllowed: vi.fn(), coupleCaseId: "case-1" }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session", () => ({ getAuthenticatedIdentity: mocks.identity }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: mocks.supabase }));
+vi.mock("@/features/auth/view-as-context", () => ({ assertViewAsPrivilegedResourceReadAllowed: mocks.assertPrivilegedReadsAllowed }));
 
 import { getAuthorizedSessionMaterials } from "./server";
 
@@ -38,6 +39,14 @@ describe("authorized Session snapshot export reads", () => {
   beforeEach(() => {
     mocks.coupleCaseId = "case-1";
     mocks.identity.mockResolvedValue({ id: "partner-a", accountStage: "active", roles: ["couple"] });
+    mocks.assertPrivilegedReadsAllowed.mockResolvedValue(undefined);
+  });
+
+  it("denies the existing PDF export path while View As is active before reading a Session", async () => {
+    mocks.assertPrivilegedReadsAllowed.mockRejectedValue(new Error("Not authorized"));
+    expect(await getAuthorizedSessionMaterials("case-session-1")).toBeNull();
+    expect(mocks.supabase).not.toHaveBeenCalled();
+    expect(mocks.identity).not.toHaveBeenCalled();
   });
 
   it("loads only the requested active/completed Case Session and immutable assigned snapshot", async () => {

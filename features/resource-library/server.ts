@@ -5,7 +5,7 @@ import { getAuthenticatedIdentity } from "@/lib/auth/session";
 import { hasAdministrativeAccess } from "@/lib/counseling/domain";
 import { getSupabaseEnvironment } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
+import { assertViewAsPrivilegedResourceReadAllowed, assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
 import type { Database } from "@/types/database.generated";
 import { canBrowseResources, RESOURCE_POLICY, sanitizeResourceFilename, validateResourceMetadata, type ResourceCategory, type ResourceMetadata } from "./policy";
 import { finalizeResourceUpload, prepareResourceUpload, type MaintenanceResult, type ResourceUploadStore, type UploadRequest } from "./uploads";
@@ -25,6 +25,7 @@ function unwrap<T>(result: { data: T; error: { message: string } | null }): NonN
 }
 
 async function context() {
+  await assertViewAsPrivilegedResourceReadAllowed();
   const client = await createServerSupabaseClient();
   const identity = await getAuthenticatedIdentity();
   if (!identity || identity.accountStage !== "active") throw new Error("Not authorized");
@@ -140,6 +141,7 @@ export async function editResourceMetadata(resourceId: string, metadata: Resourc
 }
 
 export async function signedResourceAccess(resourceId: string, options: { versionId?: string; download?: boolean } = {}) {
+  await assertViewAsPrivilegedResourceReadAllowed();
   const identity = await getAuthenticatedIdentity();
   if (!identity || identity.accountStage !== "active") throw new Error("Not authorized");
   const client = await createServerSupabaseClient();
@@ -167,6 +169,7 @@ export async function signedResourceAccess(resourceId: string, options: { versio
 
 export async function signedResourcePreviews(resourceIds: readonly string[]) {
   if (!resourceIds.length) return {} as Record<string, string>;
+  await assertViewAsPrivilegedResourceReadAllowed();
   const { client } = await context();
   const rows = unwrap(await client.from("resources")
     .select("id, resource_versions!resources_current_version_fk(storage_path)")

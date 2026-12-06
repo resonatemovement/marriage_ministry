@@ -116,7 +116,7 @@ export function SessionMaterialPageControls({ currentPage, totalPages, canPrevio
   </nav>;
 }
 
-export function SessionMaterialPreviewContent({ blocks, resourceAccess = {}, fullWidth = false, pageCountPlacement = "inside", onPageChange, selectedPageKey, onPageSelect }: { blocks: StagedMaterialBlock[]; resourceAccess?: Record<string, string>; fullWidth?: boolean; pageCountPlacement?: "inside" | "external"; onPageChange?: (page: number) => void; selectedPageKey?: string | null; onPageSelect?: (pageKey: string) => void }) {
+export function SessionMaterialPreviewContent({ blocks, resourceAccess = {}, fullWidth = false, pageCountPlacement = "inside", onPageChange, selectedPageKey, onPageSelect, allowResourceActions = true }: { blocks: StagedMaterialBlock[]; resourceAccess?: Record<string, string>; fullWidth?: boolean; pageCountPlacement?: "inside" | "external"; onPageChange?: (page: number) => void; selectedPageKey?: string | null; onPageSelect?: (pageKey: string) => void; allowResourceActions?: boolean }) {
   const pages = blocks.filter((block) => block.blockType === "rich_text");
   const resources = blocks.filter((block) => block.blockType !== "rich_text");
   const [internalPageKey, setInternalPageKey] = useState<string | null>(null);
@@ -143,12 +143,12 @@ export function SessionMaterialPreviewContent({ blocks, resourceAccess = {}, ful
       </nav>
     </section> : null}
     {resources.length ? <section aria-labelledby="session-preview-resources"><h2 id="session-preview-resources" className="mb-4 font-heading text-xl font-bold text-text-primary">Resources</h2><div className="grid gap-4">{resources.map((resource) => resource.blockType === "library_resource"
-      ? <LibraryResourcePreview key={resource.key} block={resource} url={resource.resourceId ? resourceAccess[resource.resourceId] ?? resource.resource?.previewUrl ?? undefined : undefined} />
+      ? <LibraryResourcePreview key={resource.key} block={resource} url={resource.resourceId ? resourceAccess[resource.resourceId] ?? resource.resource?.previewUrl ?? undefined : undefined} allowActions={allowResourceActions} />
       : <VideoLinkPreview key={resource.key} title={resource.title} description={resource.description} url={resource.url} />)}</div></section> : null}
   </div>;
 }
 
-function LibraryResourcePreview({ block, url }: { block: StagedMaterialBlock; url?: string }) {
+function LibraryResourcePreview({ block, url, allowActions = true }: { block: StagedMaterialBlock; url?: string; allowActions?: boolean }) {
   const resource = block.resource;
   if (!resource) return <p className="rounded-md border border-border p-4 text-sm text-text-muted">Resource unavailable.</p>;
   const version = block.resourceVersionId ? `?version=${encodeURIComponent(block.resourceVersionId)}` : "";
@@ -160,7 +160,8 @@ function LibraryResourcePreview({ block, url }: { block: StagedMaterialBlock; ur
     {resource.category === "audio" && url ? <audio controls src={url} aria-label={resource.title} className="w-full">Your browser cannot play this audio.</audio> : null}
     {resource.category === "video" && url ? <video controls src={url} aria-label={resource.title} className="max-h-[32rem] w-full rounded-md">Your browser cannot play this video.</video> : null}
     {resource.category === "document" ? <p className="text-sm text-text-muted">{formatResourceFileType(resource.currentVersion.mimeType)} · {formatResourceFileSize(resource.currentVersion.sizeBytes)}</p> : null}
-    {!url && resource.category !== "document" ? <p role="status" className="text-sm text-text-muted">Loading private Resource…</p> : null}
-    <div className="flex gap-4 text-sm font-semibold text-brand-primary"><a href={open} target="_blank" rel="noopener noreferrer">Open</a><a href={download} target="_blank" rel="noopener noreferrer">Download</a></div>
+    {!allowActions ? <p role="status" className="text-sm text-text-muted">Resource file access is unavailable in this read-only view.</p> : null}
+    {allowActions && !url && resource.category !== "document" ? <p role="status" className="text-sm text-text-muted">Loading private Resource…</p> : null}
+    {allowActions ? <div className="flex gap-4 text-sm font-semibold text-brand-primary"><a href={open} target="_blank" rel="noopener noreferrer">Open</a><a href={download} target="_blank" rel="noopener noreferrer">Download</a></div> : null}
   </article>;
 }

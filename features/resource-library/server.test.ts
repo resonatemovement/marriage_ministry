@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type Result = { data: unknown; error: { message: string } | null; count?: number };
 const mock = vi.hoisted(() => ({ identity: vi.fn(), claims: vi.fn(), clientRpc: vi.fn(), serviceRpc: vi.fn(),
   from: vi.fn(), serviceFrom: vi.fn(), signedView: vi.fn(), signedUpload: vi.fn(), remove: vi.fn(),
-  storageFrom: vi.fn(), serviceStorageFrom: vi.fn(), serviceClient: vi.fn(), assertWritesAllowed: vi.fn(), results: [] as Result[], builders: [] as ReturnType<typeof builder>[] }));
+  storageFrom: vi.fn(), serviceStorageFrom: vi.fn(), serviceClient: vi.fn(), assertWritesAllowed: vi.fn(), assertPrivilegedReadsAllowed: vi.fn(), results: [] as Result[], builders: [] as ReturnType<typeof builder>[] }));
 
 function builder() {
   return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), not: vi.fn().mockReturnThis(),
@@ -18,7 +18,7 @@ vi.mock("@/lib/supabase/env", () => ({ getSupabaseEnvironment: () => ({ url: "ht
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({
   auth: { getClaims: mock.claims }, rpc: mock.clientRpc, from: mock.from, storage: { from: mock.storageFrom },
 }) }));
-vi.mock("@/features/auth/view-as-context", () => ({ assertViewAsWritesAllowed: mock.assertWritesAllowed }));
+vi.mock("@/features/auth/view-as-context", () => ({ assertViewAsWritesAllowed: mock.assertWritesAllowed, assertViewAsPrivilegedResourceReadAllowed: mock.assertPrivilegedReadsAllowed }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: mock.serviceClient }));
 
 import { archiveResource, browseResources, currentResourceActor, editResourceMetadata, finalizeUpload, getResourceDetail, permanentlyDeleteResource, prepareUpload, retryResourceCleanup, signedResourceAccess } from "./server";
@@ -38,6 +38,7 @@ describe("Resource server boundary", () => {
     mock.serviceClient.mockReturnValue({ rpc: mock.serviceRpc, from: mock.serviceFrom, storage: { from: mock.serviceStorageFrom } });
     mock.signedView.mockResolvedValue({ data: { signedUrl: "private-view" }, error: null });
     mock.assertWritesAllowed.mockResolvedValue(undefined);
+    mock.assertPrivilegedReadsAllowed.mockResolvedValue(undefined);
     mock.signedUpload.mockResolvedValue({ data: { token: "upload-token", signedUrl: "direct-storage", path: "resource/version/file.pdf" }, error: null });
     mock.remove.mockResolvedValue({ data: [], error: null });
   });
@@ -48,6 +49,13 @@ describe("Resource server boundary", () => {
       await expect(browseResources()).rejects.toThrow("Not authorized");
     }
     expect(mock.from).not.toHaveBeenCalled(); expect(mock.serviceClient).not.toHaveBeenCalled();
+  });
+  it("blocks resource browsing and signed URLs while View As is active", async () => {
+    mock.assertPrivilegedReadsAllowed.mockRejectedValue(new Error("Not authorized"));
+    await expect(browseResources()).rejects.toThrow("Not authorized");
+    await expect(signedResourceAccess("resource-1", { versionId: "pinned-version" })).rejects.toThrow("Not authorized");
+    expect(mock.from).not.toHaveBeenCalled();
+    expect(mock.signedView).not.toHaveBeenCalled();
   });
   it("uses the canonical identity ID and full multi-role set without a second claims lookup", async () => {
     mock.identity.mockResolvedValue({ id: "john-id", roles: ["super_admin", "coach"], workspaces: ["coach"], accountStage: "active" });

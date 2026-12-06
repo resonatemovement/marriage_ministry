@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getAuthenticatedIdentity } from "@/lib/auth/session";
+import { assertViewAsPrivilegedResourceReadAllowed } from "@/features/auth/view-as-context";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { canExportSessionMaterials, isPrintableSessionMaterialPdfBlock, sessionSnapshotOrder, type SessionMaterialsPdfBlock } from "./model";
 
@@ -11,6 +12,11 @@ const str = (row: Row | null | undefined, key: string) => typeof row?.[key] === 
 export type ExportSession = { title: string; blocks: SessionMaterialsPdfBlock[] };
 
 export async function getAuthorizedSessionMaterials(caseSessionId: string): Promise<ExportSession | null> {
+  try {
+    await assertViewAsPrivilegedResourceReadAllowed();
+  } catch {
+    return null;
+  }
   const [identity, supabase] = await Promise.all([getAuthenticatedIdentity(), createServerSupabaseClient()]);
   if (!identity || identity.accountStage !== "active") return null;
   const { data: sessionValue, error: sessionError } = await supabase.from("case_sessions")

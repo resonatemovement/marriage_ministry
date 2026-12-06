@@ -7,7 +7,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("server-only", () => ({}));
 
-import { assertViewAsWritesAllowed, getTrustedViewAsContext, viewAsWriteBlockMessage } from "./view-as-context";
+import { assertViewAsPrivilegedResourceReadAllowed, assertViewAsWritesAllowed, getTrustedViewAsContext, viewAsWriteBlockMessage } from "./view-as-context";
 
 describe("trusted View as User request context", () => {
   beforeEach(() => {
@@ -41,6 +41,15 @@ describe("trusted View as User request context", () => {
   it("returns null only when the database says there is no active context", async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: null });
     await expect(getTrustedViewAsContext()).resolves.toBeNull();
+  });
+
+  it("denies existing privileged resource reads in an active View As context and permits normal mode", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: { actorProfileId: "actor-id", subjectProfileId: "subject-id", workspace: "couple", readOnly: true, expiresAt: "2026-12-06T21:00:00Z" }, error: null });
+    await expect(assertViewAsPrivilegedResourceReadAllowed()).rejects.toThrow("Not authorized");
+
+    vi.stubEnv("VIEW_AS_REQUEST_GUARD_ENABLED", "false");
+    await expect(assertViewAsPrivilegedResourceReadAllowed()).resolves.toBeUndefined();
+    expect(mocks.rpc).toHaveBeenCalledOnce();
   });
 
   it("fails closed on malformed or unavailable context data", async () => {

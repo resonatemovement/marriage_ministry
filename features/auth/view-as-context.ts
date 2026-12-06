@@ -70,6 +70,17 @@ export async function getTrustedViewAsContext(): Promise<TrustedViewAsContext | 
 }
 
 /**
+ * Existing Resource Library and PDF endpoints authorize the real authenticated
+ * actor. Until they have subject-scoped equivalents, deny these privileged
+ * reads inside an active View As request. The environment gate is coordinated
+ * with Stage 3C activation; it stays off while the Stage 3A RPC is unapplied.
+ */
+export async function assertViewAsPrivilegedResourceReadAllowed(): Promise<void> {
+  if (process.env.VIEW_AS_REQUEST_GUARD_ENABLED !== "true") return;
+  if (await getTrustedViewAsContext()) throw new Error("Not authorized");
+}
+
+/**
  * Preflight for user-initiated writes and external side effects. Callers must
  * invoke this before sending email or using a privileged client. This is an
  * application request-path guard, not a database-wide DML barrier; it must be
