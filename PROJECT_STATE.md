@@ -1,7 +1,15 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 5, 2026
-Current working branch: `feature/counselor-material`; the latest task fixes excess height in Admin Homework Preview. Preserve unrelated dirty `AGENTS.md`, `.env.example`, and `next-env.d.ts` edits and all eight stashes.
+Current working branch: `feature/counselor-material`; Homework Rich Text width inspection found that the remaining early line endings are stored paragraph boundaries, not a surviving CSS width cap. Preserve unrelated dirty `AGENTS.md`, `.env.example`, and `next-env.d.ts` edits and all eight stashes.
 Repository: resonatemovement/marriage_ministry
+
+## Homework Rich Text Wrapping Investigation (December 5, 2026)
+
+- **Width audit:** The shared document style includes `max-w-[43.333rem]`, but `RichTextReadOnly` merges the Homework-only `homeworkRichTextClassName`, which replaces it with `max-w-none`, `w-full`, `mx-0`, and `p-0`. No `prose`/`max-w-prose` rule or global max-width rule applies to `.rich-text-document-content`; its shared CSS controls typography only. The Homework document's available width/padding and block layout remain as previously approved. Session Material and Counselor Material still use the narrower shared document measure.
+- **Content evidence:** The previously inspected published “4 R's of Gospel Transformation” Homework version stores the Step 1 body as two distinct nonempty top-level paragraph nodes: the first ends “...behaviors of” and the next begins “the ‘old self’...”. Question A is also stored as two paragraph nodes. Those node boundaries necessarily create line/paragraph breaks even when the renderer has full width. This is not an empty-node, wrapper, or persisted max-width issue.
+- **Decision/blocker:** No source code or stored content was changed. Joining consecutive nodes at render time could make these lines flow to the document edge, but would change visible paragraph semantics for every affected Homework surface and could erase intentional paragraph breaks. The current JSON carries no marker distinguishing a visual line wrap from an intentional paragraph boundary. A reliable reconstruction rule or owner approval is needed before changing that presentation. This task therefore remains blocked on that content-vs-formatting decision rather than adding a speculative CSS patch that cannot affect the node boundaries.
+- **Validation:** Existing focused Homework Preview, Couple Homework, Counselor review, and Rich Text formatting tests pass (**45/45**); `git diff --check` passes. No authenticated browser or computed-width inspection was available. Typecheck, lint, full suite, and build were not rerun because no application code changed.
+- **Safety/Git:** This is a read-only source/content-structure investigation; no database, Homework, answers, curriculum, snapshot, Production, or deployment changes were made. Existing Homework classes already provide the full-width override. Preserve all eight stashes and unrelated dirty `AGENTS.md`, `.env.example`, and `next-env.d.ts` changes; no merge or deployment.
 
 ## Persistent Homework Preview Blank Space (December 5, 2026)
 
