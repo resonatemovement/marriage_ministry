@@ -37,13 +37,14 @@ function ReviewSideBySide({ config, left, right }: { config: Omit<import("@/feat
   return <HomeworkContentBlock>
     {config.instructions.trim() ? <p className="mb-5 whitespace-pre-wrap text-sm leading-6 text-text-secondary">{config.instructions}</p> : null}
     <div className="relative">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-border" />
-      <div className="mb-3 grid grid-cols-2 gap-2 border-b border-border pb-3 sm:gap-4">
-        {[config.leftHeading, config.rightHeading].map((heading, index) => <h2 id={`side-by-side-${config.groupId}-${index === 0 ? "left" : "right"}-heading`} key={index} className="min-w-0 break-words px-1 font-heading text-base font-bold text-text-primary sm:px-3">{heading}</h2>)}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px bg-border sm:block" />
+      <div className="mb-3 hidden grid-cols-2 gap-2 border-b border-border pb-3 sm:grid sm:gap-4">
+        {[config.leftHeading, config.rightHeading].map((heading, index) => <h2 id={`side-by-side-${config.groupId}-${index === 0 ? "left" : "right"}-heading`} key={index} className="min-w-0 break-words font-heading text-base font-bold text-text-primary">{heading}</h2>)}
       </div>
       <div className="grid gap-4">
-        {rows.map((row) => <div key={row.id} className="grid min-w-0 grid-cols-2 items-stretch gap-2 sm:gap-4">
-          {([row.left, row.right] as const).map((answer, index) => <section key={index} aria-labelledby={`side-by-side-${config.groupId}-${index === 0 ? "left" : "right"}-heading`} className="min-w-0 px-1 sm:px-3">
+        {rows.map((row) => <div key={row.id} className="grid min-w-0 grid-cols-1 items-stretch gap-4 sm:grid-cols-2 sm:gap-4">
+          {([row.left, row.right] as const).map((answer, index) => <section key={index} aria-label={index === 0 ? config.leftHeading : config.rightHeading} className="min-w-0">
+          <h3 className="break-words font-heading text-base font-bold text-text-primary sm:hidden">{index === 0 ? config.leftHeading : config.rightHeading}</h3>
           {!answer.trim() ? <p className="mt-2 text-sm italic text-text-muted">No answer provided</p>
             : <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-text-primary">{answer}</p>}
           </section>)}
@@ -70,7 +71,7 @@ export function SubmittedHomeworkReviewPage({ review, partnerName }: { review: S
       <p className="mt-1 text-sm text-text-muted">Submitted {submittedDate}</p>
     </header>
     {review.questions.length ? <HomeworkDocumentContainer><section aria-label={`${partnerName}'s submitted answers`} className="grid gap-6">
-      {groupSubmittedHomeworkByPage(review.questions, review.pages).map((page) => <section key={page.id} aria-label={page.title} className="grid gap-8 text-left">
+      {groupSubmittedHomeworkByPage(review.questions, review.pages).map((page) => <section key={page.id} aria-label={page.title} className="grid gap-5 text-left">
         <h2 className="font-heading text-xl font-bold text-text-primary">{page.title}</h2>
         {page.items.map((item) => item.kind === "side_by_side"
           ? <ReviewSideBySide key={item.config.groupId} config={item.config} left={item.left} right={item.right} />

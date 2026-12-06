@@ -55,7 +55,7 @@ const homework = (blocks: ParticipantHomeworkBlock[], status: ParticipantHomewor
 describe("participant Homework presentation", () => {
   it("uses the shared full-width borderless Homework block layout", () => {
     expect(participantSource).toContain("<HomeworkContentBlock key={block.id}>");
-    expect(participantSource).toContain('className="grid gap-8"');
+    expect(participantSource).toContain('className="grid gap-5"');
     expect(participantSource).not.toContain('className="min-h-40');
     expect(participantSource).toContain("homeworkRichTextClassName");
   });
@@ -64,7 +64,7 @@ describe("participant Homework presentation", () => {
     const markup = renderToStaticMarkup(createElement(ParticipantHomeworkContent, {
       homework: homework([block({ id: "reading", type: "rich_text", title: "Read this", content: content("Rich text body") })]),
     }));
-    expect(markup).toContain('<section class="min-w-0 w-full text-left"><div class="grid min-w-0 gap-3"><h3 class="font-heading text-lg font-bold text-text-primary">Read this</h3><div class="mx-0 w-full max-w-none p-0 text-left" data-rich-text="true">');
+    expect(markup).toContain('<section class="min-w-0 w-full text-left"><div class="grid min-w-0 gap-3"><h3 class="font-heading text-lg font-bold text-text-primary">Read this</h3><div class="mx-0 w-full max-w-none p-0 text-left [&amp;_.tiptap&gt;*:first-child]:mt-0 [&amp;_.tiptap&gt;*:last-child]:mb-0" data-rich-text="true">');
     expect(markup).toContain("Rich text body");
     expect(markup).toContain('class="min-w-0 w-full rounded-lg border border-border bg-white p-5 shadow-sm sm:p-6"');
     expect(markup).not.toMatch(/<section class="[^"]*border/);
@@ -123,7 +123,7 @@ describe("participant Homework presentation", () => {
     expect(markup).not.toContain('aria-label="Your Homework pages"');
     expect(markup).toContain("Save Draft");
     expect(markup).toContain('class="mt-6"');
-    expect(markup).toContain('class="grid gap-8"');
+    expect(markup).toContain('class="grid gap-5"');
     expect(markup).toContain('class="mt-6 flex flex-wrap items-center gap-3"');
     expect(markup).not.toContain("Submit Homework");
     expect(markup).toContain("First prompt");

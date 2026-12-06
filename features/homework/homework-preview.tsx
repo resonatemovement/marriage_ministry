@@ -32,7 +32,7 @@ export function HomeworkPreviewContent({ blocks, pages = [{ id: "00000000-0000-4
   const currentBlocks = blocks.filter((block) => block.pageId === currentPage.id || !block.pageId && currentPage.position === 0);
   return <div className="grid w-full gap-4 sm:gap-5">
     <HomeworkPageNavigation pages={visiblePages} pageIndex={selectedIndex} onPageIndexChange={selectPageIndex} showControls={showPageControls} showPageCounter={showPageCounter} />
-    <HomeworkDocumentContainer>{currentBlocks.length ? <div className="grid gap-8">{currentBlocks.map((block) => <HomeworkPreviewBlock key={block.key} block={block} />)}</div>
+    <HomeworkDocumentContainer>{currentBlocks.length ? <div className="grid gap-5">{currentBlocks.map((block) => <HomeworkPreviewBlock key={block.key} block={block} />)}</div>
       : <div className="rounded-lg border border-dashed border-border bg-surface p-6 text-center sm:p-8">
         <h2 className="font-heading text-lg font-bold text-text-primary">{blocks.length ? "This page has no content yet." : "No homework content yet."}</h2>
         {!blocks.length ? <p className="mt-2 text-sm text-text-muted">This Session does not currently include homework content.</p> : null}

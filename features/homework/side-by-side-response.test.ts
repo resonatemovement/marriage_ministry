@@ -67,8 +67,11 @@ describe("Side-by-Side paired responses", () => {
     expect(markup.match(/min-h-\[66px\]/g)).toHaveLength(2);
     expect(markup.match(/homework-side-by-side-response-textarea field-sizing-content/g)).toHaveLength(2);
     expect(markup).toContain("items-stretch");
-    expect(markup).toContain("grid grid-cols-2 gap-2 sm:gap-4");
-    expect(markup).toContain("min-w-0 break-words px-1 text-sm font-semibold text-text-primary sm:px-3");
+    expect(markup).toContain("grid min-w-0 grid-cols-1 items-stretch gap-4 sm:grid-cols-2 sm:gap-4");
+    expect(markup).toContain('class="mb-2 hidden grid-cols-2 gap-2 sm:grid sm:gap-4"');
+    expect(markup).toContain("text-sm font-semibold text-text-primary sm:hidden");
+    expect(markup).toContain("min-w-0 break-words text-sm font-semibold text-text-primary");
+    expect(markup).not.toContain("px-1 sm:px-3");
     expect(markup).toContain('class="sr-only"');
     expect(markup).not.toContain("hidden gap-4 md:grid");
     expect(markup).toContain("flex min-w-0 flex-col");

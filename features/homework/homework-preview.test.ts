@@ -35,8 +35,10 @@ describe("Homework Preview content", () => {
     ]).blocks;
     const markup = render(block);
 
-    expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><h2 class="font-heading text-lg font-bold text-text-primary">Reading</h2><pre data-rich-text="true" class="mx-0 w-full max-w-none p-0 text-left">');
+    expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><h2 class="font-heading text-lg font-bold text-text-primary">Reading</h2><pre data-rich-text="true" class="mx-0 w-full max-w-none p-0 text-left [&amp;_.tiptap&gt;*:first-child]:mt-0 [&amp;_.tiptap&gt;*:last-child]:mb-0">');
     expect(markup).toContain("Body copy");
+    expect(homeworkRichTextClassName).toContain("[&_.tiptap>*:first-child]:mt-0");
+    expect(homeworkRichTextClassName).toContain("[&_.tiptap>*:last-child]:mb-0");
     expect(markup).toContain('class="min-w-0 w-full rounded-lg border border-border bg-white p-5 shadow-sm sm:p-6"');
     expect(markup).not.toContain("max-w-[43.333rem]");
     expect(markup).not.toMatch(/<(?:article|section) class="[^"]*border-border/);
@@ -55,7 +57,27 @@ describe("Homework Preview content", () => {
     expect(markup).toContain("Published body");
     expect(markup).not.toContain("<h2 class=\"font-heading text-lg font-bold text-text-primary\"></h2>");
     expect(markup).not.toContain(">null</h2>");
-    expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><pre data-rich-text="true" class="mx-0 w-full max-w-none p-0 text-left">');
+    expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><pre data-rich-text="true" class="mx-0 w-full max-w-none p-0 text-left [&amp;_.tiptap&gt;*:first-child]:mt-0 [&amp;_.tiptap&gt;*:last-child]:mb-0">');
+  });
+
+  it("keeps authored paragraph breaks while naturally spacing consecutive instructions and questions", () => {
+    const authoredRichText = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "First authored paragraph." }] },
+        { type: "paragraph", content: [{ type: "text", text: "Second authored paragraph." }] },
+      ],
+    };
+    const blocks = homeworkEditorStateFromRows("draft-id", [
+      { id: "instructions", homeworkBlockId: "instructions-block", blockType: "rich_text", position: 0, title: "Step 1: RECOGNIZE", richTextContent: authoredRichText, url: null, description: null },
+      { id: "question", homeworkBlockId: "question-block", blockType: "long_answer", position: 1, title: null, richTextContent: documentWithText("Question A"), url: null, description: null },
+    ]).blocks;
+    const markup = render(blocks);
+
+    expect(markup).toContain('class="grid gap-5"');
+    expect(markup.indexOf("First authored paragraph.")).toBeLessThan(markup.indexOf("Second authored paragraph."));
+    expect(markup.indexOf("Second authored paragraph.")).toBeLessThan(markup.indexOf("Question A"));
+    expect(markup).not.toContain("min-h-40");
   });
 
   it("renders the exact current staged order and unsaved add, edit, duplicate, delete, and reorder changes", () => {
@@ -213,6 +235,8 @@ describe("Homework Preview content", () => {
     expect(markup).toContain("Recognize and Renounce");
     expect(markup).toContain("Replace and Renew");
     expect(markup).toContain("grid-cols-2");
+    expect(markup).toContain("grid-cols-1 items-stretch gap-4 sm:grid-cols-2 sm:gap-4");
+    expect(markup).toContain("sm:hidden");
     expect(markup).toContain("sm:gap-4");
     expect(markup.match(/rows="2"/g)).toHaveLength(2);
     expect(markup.match(/min-h-\[66px\]/g)).toHaveLength(2);
@@ -234,9 +258,9 @@ describe("Homework Preview content", () => {
     const markup = render([richText, longAnswer]);
 
     expect(markup).toContain('class="min-w-0 w-full text-left grid gap-3"');
-    expect(markup).toContain('class="mx-0 w-full max-w-none p-0 text-left"');
+    expect(markup).toContain('class="mx-0 w-full max-w-none p-0 text-left [&amp;_.tiptap&gt;*:first-child]:mt-0 [&amp;_.tiptap&gt;*:last-child]:mb-0"');
     expect(markup).not.toMatch(/<(?:article|section) class="[^"]*border-border/);
-    expect(markup).toContain('class="grid gap-8"');
+    expect(markup).toContain('class="grid gap-5"');
   });
 
   it("keeps the response textarea border while removing the surrounding Long Answer block card", () => {

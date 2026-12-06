@@ -287,7 +287,7 @@ function HomeworkAssignment({ homework, readOnly, showHeader, onDirtyChange, onS
         if (nextPageIndex >= 0) setPageIndex(nextPageIndex);
       }} />
       <form className="mt-6" noValidate onSubmit={(event) => event.preventDefault()}>
-        <div className="grid gap-8">{homework.blocks.filter((block) => (block.pageId ?? pages[0]!.id) === currentPage.id).map((block) => <HomeworkContentBlock key={block.id}>
+        <div className="grid gap-5">{homework.blocks.filter((block) => (block.pageId ?? pages[0]!.id) === currentPage.id).map((block) => <HomeworkContentBlock key={block.id}>
           <HomeworkBlockContent block={block} answers={answers} errors={fieldErrors} locked={locked} updateAnswer={updateAnswer} />
         </HomeworkContentBlock>)}</div>
         {locked ? <p className="mt-5 text-sm text-text-muted">Submitted Homework is read-only.</p> : <>

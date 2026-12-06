@@ -12,5 +12,5 @@ export function HomeworkContentBlock({ children, className }: PropsWithChildren<
   return <section className={cn("min-w-0 w-full text-left", className)}>{children}</section>;
 }
 
-/** Homework content uses the available page width rather than the document-style material column. */
-export const homeworkRichTextClassName = "mx-0 w-full max-w-none p-0 text-left";
+/** Homework uses full-width text and lets the shared block gap own outer spacing. */
+export const homeworkRichTextClassName = "mx-0 w-full max-w-none p-0 text-left [&_.tiptap>*:first-child]:mt-0 [&_.tiptap>*:last-child]:mb-0";

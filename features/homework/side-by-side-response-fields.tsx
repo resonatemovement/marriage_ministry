@@ -20,14 +20,15 @@ export function SideBySideResponseFields({
   const headings = { left: config.leftHeading, right: config.rightHeading };
 
   return <div className="mt-4">
-    <div className="mb-2 grid grid-cols-2 gap-2 sm:gap-4" aria-hidden="true">
-      {(["left", "right"] as const).map((side) => <p key={side} className="min-w-0 break-words px-1 text-sm font-semibold text-text-primary sm:px-3">{headings[side]}</p>)}
+    <div className="mb-2 hidden grid-cols-2 gap-2 sm:grid sm:gap-4" aria-hidden="true">
+      {(["left", "right"] as const).map((side) => <p key={side} className="min-w-0 break-words text-sm font-semibold text-text-primary">{headings[side]}</p>)}
     </div>
     <div className="grid gap-4">
-      {rows.map((row) => <div key={row.id} className="grid min-w-0 grid-cols-2 items-stretch gap-2 sm:gap-4">
+      {rows.map((row) => <div key={row.id} className="grid min-w-0 grid-cols-1 items-stretch gap-4 sm:grid-cols-2 sm:gap-4">
         {(["left", "right"] as const).map((side) => {
           const id = `${row.id}:${side}`;
-          return <div key={side} className="flex min-w-0 flex-col px-1 sm:px-3">
+          return <div key={side} className="flex min-w-0 flex-col">
+            <p className="mb-1 break-words text-sm font-semibold text-text-primary sm:hidden">{headings[side]}</p>
             <label htmlFor={`response-${id}`} className="sr-only">{headings[side]}</label>
             <textarea
               id={`response-${id}`}
