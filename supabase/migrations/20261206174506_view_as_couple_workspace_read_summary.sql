@@ -15,6 +15,7 @@ declare
   view_context jsonb := private.get_current_view_as_context();
   subject_id uuid;
   target_case public.counseling_cases%rowtype;
+  target_case_and_name record;
   target_couple_name text;
   target_partners jsonb;
   current_session jsonb;
@@ -59,8 +60,8 @@ begin
   -- arbitrary Couple or case.
   if case_count <> 1 then return null; end if;
 
-  select counseling_case, couple_group.name
-  into target_case, target_couple_name
+  select counseling_case as case_row, couple_group.name as couple_name
+  into target_case_and_name
   from public.group_members member_row
   join public.groups couple_group on couple_group.id = member_row.group_id
   join public.counseling_cases counseling_case on counseling_case.couple_group_id = couple_group.id
@@ -70,6 +71,8 @@ begin
     and couple_group.active
     and (select pg_catalog.count(*) from public.group_members active_member
       where active_member.group_id = couple_group.id and active_member.ended_at is null) = 2;
+  target_case := target_case_and_name.case_row;
+  target_couple_name := target_case_and_name.couple_name;
 
   select coalesce(
     pg_catalog.jsonb_agg(

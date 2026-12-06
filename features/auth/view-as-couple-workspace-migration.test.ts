@@ -26,6 +26,14 @@ describe("View As Couple Workspace overview RPC (source contract)", () => {
     expect(migration).toContain(") = 2");
   });
 
+  it("captures the case row and Couple name through one PL/pgSQL record target", () => {
+    expect(migration).toMatch(/target_case_and_name record;/);
+    expect(migration).toMatch(
+      /select counseling_case as case_row, couple_group\.name as couple_name\s+into target_case_and_name[\s\S]*?target_case := target_case_and_name\.case_row;\s+target_couple_name := target_case_and_name\.couple_name;/,
+    );
+    expect(migration).not.toMatch(/into target_case\s*,\s*target_couple_name/);
+  });
+
   it("returns only Couple overview fields and the selected subject's Homework status", () => {
     for (const field of [
       "'caseId'",
