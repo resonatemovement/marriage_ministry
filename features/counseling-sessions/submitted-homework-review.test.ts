@@ -35,6 +35,7 @@ describe("submitted Homework review presentation", () => {
 
     expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><div class="grid gap-3"><h2 class="font-heading text-lg font-bold text-text-primary">Question heading</h2><div class="mx-0 w-full max-w-none p-0 text-left" data-rich-text="true">');
     expect(markup).toContain("Long prompt");
+    expect(markup).toContain('class="min-w-0 w-full rounded-lg border border-border bg-white p-5 shadow-sm sm:p-6"');
     expect(markup).not.toMatch(/<section class="[^"]*border/);
   });
 

@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { RichTextReadOnly } from "@/features/session-builder/rich-text-editor";
 import type { Json } from "@/types/database.generated";
 import { sideBySideAnswerRows } from "@/features/homework/side-by-side-response";
-import { HomeworkContentBlock, homeworkRichTextClassName } from "@/features/homework/homework-content-layout";
+import { HomeworkContentBlock, HomeworkDocumentContainer, homeworkRichTextClassName } from "@/features/homework/homework-content-layout";
 
 import { groupSubmittedHomeworkByPage, homeworkReviewAnswer, type SubmittedHomeworkQuestion, type SubmittedHomeworkReview } from "./submitted-homework-review";
 
@@ -69,13 +69,13 @@ export function SubmittedHomeworkReviewPage({ review, partnerName }: { review: S
       <p className="mt-2 text-sm text-text-secondary">Session {review.sessionSequence}: {review.sessionTitle}</p>
       <p className="mt-1 text-sm text-text-muted">Submitted {submittedDate}</p>
     </header>
-    {review.questions.length ? <section aria-label={`${partnerName}'s submitted answers`} className="grid gap-6">
+    {review.questions.length ? <HomeworkDocumentContainer><section aria-label={`${partnerName}'s submitted answers`} className="grid gap-6">
       {groupSubmittedHomeworkByPage(review.questions, review.pages).map((page) => <section key={page.id} aria-label={page.title} className="grid gap-8 text-left">
         <h2 className="font-heading text-xl font-bold text-text-primary">{page.title}</h2>
         {page.items.map((item) => item.kind === "side_by_side"
           ? <ReviewSideBySide key={item.config.groupId} config={item.config} left={item.left} right={item.right} />
           : <ReviewQuestion key={item.question.blockId} question={item.question} />)}
       </section>)}
-    </section> : <Card className="p-5"><p className="text-sm text-text-muted">This Homework assignment has no questions to review.</p></Card>}
+    </section></HomeworkDocumentContainer> : <Card className="p-5"><p className="text-sm text-text-muted">This Homework assignment has no questions to review.</p></Card>}
   </main>;
 }

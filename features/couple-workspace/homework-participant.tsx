@@ -15,7 +15,7 @@ import { RichTextReadOnly } from "@/features/session-builder/rich-text-editor";
 import type { Json } from "@/types/database.generated";
 import { sideBySideAnswerColumn, sideBySideAnswerRows, type SideBySideAnswerRow, type SideBySideResponseConfig, type SideBySideResponseSide } from "@/features/homework/side-by-side-response";
 import { SideBySideResponseFields } from "@/features/homework/side-by-side-response-fields";
-import { HomeworkContentBlock, homeworkRichTextClassName } from "@/features/homework/homework-content-layout";
+import { HomeworkContentBlock, HomeworkDocumentContainer, homeworkRichTextClassName } from "@/features/homework/homework-content-layout";
 
 import { persistParticipantHomework, type ParticipantHomeworkIntent } from "./homework-participant-actions";
 import { HomeworkProgressRealtime } from "@/features/counseling-sessions/homework-progress-realtime";
@@ -279,7 +279,7 @@ function HomeworkAssignment({ homework, readOnly, showHeader, onDirtyChange, onS
     });
   }
 
-  return <section aria-label="Your Homework">
+  return <HomeworkDocumentContainer><section aria-label="Your Homework">
     {showHeader ? <header className="mb-6"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Session Homework</p><h2 className="font-heading mt-2 text-2xl font-bold text-text-primary">{homework.title}</h2><p className="mt-2 text-sm text-text-muted">Status: <span className="font-medium text-text-primary">{homeworkProgressLabel(status)}</span></p></header> : null}
     <div className="min-w-0 [overflow-anchor:none]">
       <SessionPreviewPageNavigation pages={pages.map(({ id, title }) => ({ id, title }))} selectedPageId={currentPage.id} label="Homework" onSelect={(pageId) => {
@@ -297,7 +297,7 @@ function HomeworkAssignment({ homework, readOnly, showHeader, onDirtyChange, onS
         {message ? <p role={message.kind === "error" ? "alert" : "status"} className={`mt-3 text-sm ${message.kind === "error" ? "text-danger" : "text-success-strong"}`}>{message.text}</p> : null}
       </form>
     </div>
-  </section>;
+  </section></HomeworkDocumentContainer>;
 }
 
 export function ParticipantHomeworkContent({ homework, emptyTitle = "Your Homework", emptyDescription = "There is no active Homework assignment for your current Session.", readOnly = false, showHeader = true, onDirtyChange, onStatusChange }: {

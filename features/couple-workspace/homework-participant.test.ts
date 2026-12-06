@@ -66,6 +66,7 @@ describe("participant Homework presentation", () => {
     }));
     expect(markup).toContain('<section class="min-w-0 w-full text-left"><div class="grid min-w-0 gap-3"><h3 class="font-heading text-lg font-bold text-text-primary">Read this</h3><div class="mx-0 w-full max-w-none p-0 text-left" data-rich-text="true">');
     expect(markup).toContain("Rich text body");
+    expect(markup).toContain('class="min-w-0 w-full rounded-lg border border-border bg-white p-5 shadow-sm sm:p-6"');
     expect(markup).not.toMatch(/<section class="[^"]*border/);
   });
 

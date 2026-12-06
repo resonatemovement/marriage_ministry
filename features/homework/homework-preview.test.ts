@@ -37,6 +37,7 @@ describe("Homework Preview content", () => {
 
     expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><h2 class="font-heading text-lg font-bold text-text-primary">Reading</h2><pre data-rich-text="true" class="mx-0 w-full max-w-none p-0 text-left">');
     expect(markup).toContain("Body copy");
+    expect(markup).toContain('class="min-w-0 w-full rounded-lg border border-border bg-white p-5 shadow-sm sm:p-6"');
     expect(markup).not.toContain("max-w-[43.333rem]");
     expect(markup).not.toMatch(/<(?:article|section) class="[^"]*border-border/);
     const mergedRichTextClasses = cn(richTextDocumentContentClassName, homeworkRichTextClassName);

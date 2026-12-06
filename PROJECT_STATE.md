@@ -3,6 +3,14 @@ Last updated: December 5, 2026
 Current working branch: `feature/counselor-material`; Homework continuous-document styling is the latest task, with implementation and validation recorded below. Preserve unrelated dirty `AGENTS.md`, `.env.example`, and `next-env.d.ts` edits and all eight stashes.
 Repository: resonatemovement/marriage_ministry
 
+## Homework White Document Container (December 5, 2026)
+
+- **Cause:** The prior border-removal change correctly stripped individual Homework block cards but did not replace their outer white document surface, leaving Couple Homework on the application background.
+- **Correction:** Added shared `HomeworkDocumentContainer` presentation to the existing Homework layout module. It provides one rounded white surface with a subtle border/shadow and responsive padding (`p-5` on mobile, `sm:p-6` on desktop); the existing full-width, left-aligned, borderless content blocks remain unchanged.
+- **Surfaces:** Applied the shared outer surface to Couple Homework, Admin Session Builder Homework Preview, and Counselor submitted-answer review. Empty states without an assignment retain their existing presentation. Individual content blocks remain borderless and separator-free; answer fields retain their borders/focus styling.
+- **Validation:** Focused tests pass (**41/41**); full Vitest passes (**1,803 passed, 5 skipped; 302 files passed, 1 skipped**). Typecheck, ESLint, production build, and `git diff --check` pass. Automated markup verifies the shared responsive surface and its use across all three views. Authenticated desktop/mobile visual verification remains pending.
+- **Git/safety:** Continued from `a553442a77adc135b0f6b8b750e61784677f0352` on `feature/counselor-material`; implementation and documentation are being committed and pushed on this branch. Preserve all eight stashes and unrelated dirty `AGENTS.md`, `.env.example`, and `next-env.d.ts`; exclude them from feature commits. No database changes, real DEV data changes, Production changes, merge, or deployment.
+
 ## Homework Continuous Document Layout (December 5, 2026)
 
 - **Root cause:** Homework's read-only Rich Text inherited the shared material-document `43.333rem` centered max-width, while Admin Preview, Couple Homework, and Counselor answer review wrapped each Rich Text, instruction, question, or resource block in its own bordered/padded card. This narrowed and indented body copy relative to titles and made the Homework page read as separate cards.
