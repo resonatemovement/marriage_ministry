@@ -3,6 +3,13 @@ Last updated: December 5, 2026
 Current working branch: `feature/counselor-material`; the Homework Builder DnD accessibility ID now derives from React `useId()` to match SSR/client trees. The owner-approved 4 R's paragraph joins were published as Session 1 Homework V3 in DEV. Existing V1/V2 and all active assignment snapshots remain unchanged. Preserve unrelated dirty `AGENTS.md`, `.env.example`, and `next-env.d.ts` edits and all eight stashes.
 Repository: resonatemovement/marriage_ministry
 
+## Side-by-Side Instruction Formatting — Draft Preflight (December 5, 2026)
+
+- **Status: BLOCKED before write.** On the synchronized `feature/counselor-material` branch, an authenticated Admin read verified the Supabase project ref `lctkqjjkhpyootwvttvj` and inspected only the version metadata for Session 1 Homework `e17a1292-122e-43dd-9d4b-53760851242d`. The only versions are published V1 (`a597381f-655b-45a7-b26a-1b2ef93c5cb2`), V2 (`c75cab34-1cdf-49cf-a61f-9f0520b93820`), and V3 (`abad10fa-0239-45e1-a317-b252bf3b60a7`); no unpublished draft exists.
+- The approved correction is limited to an already-existing draft. No draft was created or cloned, no Homework block content was read or written, and no application save RPC was invoked. Published V3, active snapshots, answers/progress, and counseling data were not queried or modified. No migration, Production access, merge, or deployment occurred.
+- **Next step:** the owner must create or identify an editable DEV draft through the existing authorized Session Builder workflow, then request this exact four-LF correction again. Re-verify that draft against the approved text before applying any changes. Do not publish it under this authorization.
+- **Validation/Git:** This was a metadata-only preflight; no application tests were applicable. Branch HEAD and `origin/feature/counselor-material` were both `b9ad7d231cbee321f93dcfd5cf29e6c3dd73abb5`. The three unrelated dirty files (`AGENTS.md`, `.env.example`, and `next-env.d.ts`) and all eight stashes remain preserved.
+
 ## Homework Validation Message and Side-by-Side Instruction Review (December 5, 2026)
 
 - **Part A — concise Couple validation:** Replaced the generated “Complete these required responses to submit: …” summary with “Complete all required responses before submitting your homework.” The existing visibility condition is preserved: it appears while any required response is incomplete, including requirements on other Homework pages. The helper that extracted complete question text for this summary was removed. Required/optional validation, Submit disabled state, individual Required labels, Side-by-Side pair validation/status, Save Draft, persistence, and status-role announcement remain unchanged.
