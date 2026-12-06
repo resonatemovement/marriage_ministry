@@ -42,26 +42,17 @@ describe("Stage 3A View as User read-only migration contract", () => {
     expect(migration).toContain("grant execute on function public.assert_view_as_writes_allowed() to authenticated");
   });
 
-  it("guards public application DML, Storage object DML, and mutating RPC writes without changing RLS", () => {
-    expect(migration).toContain("create trigger aaa_view_as_read_only before insert or update or delete on %I.%I");
-    expect(migration).toContain("create trigger aaa_view_as_truncate before truncate on %I.%I for each statement");
-    expect(migration).toContain("where namespace.nspname = 'public'");
-    expect(migration).toContain("relation.relkind in ('r', 'p')");
-    expect(migration).toContain("from pg_catalog.pg_inherits inheritance");
-    expect(migration).toContain("where inheritance.inhrelid = relation.oid");
-    expect(migration).toContain("create trigger aaa_view_as_read_only\n      before insert or update or delete on storage.objects");
-    expect(migration).toContain("create trigger aaa_view_as_truncate\n      before truncate on storage.objects");
-    expect(migration).toContain("private.reject_view_as_application_mutation()");
+  it("keeps write protection scoped to authenticated request-path preflights", () => {
+    expect(migration).toContain("create or replace function public.assert_view_as_writes_allowed()");
     expect(migration).toContain("pg_advisory_xact_lock(pg_catalog.hashtext('view_as:' || actor_id::text))");
     expect(migration).toContain("Application changes are disabled while viewing as another user.");
-    expect(migration).toContain("RLS remains unchanged");
+    expect(migration).toContain("does not alter general table DML, RLS, or independent Super Admin operations");
+    expect(migration).not.toMatch(/create\s+trigger|drop\s+trigger|reject_view_as_application_mutation|truncate on/i);
     expect(migration).not.toMatch(/create\s+policy|drop\s+policy|grant\s+(all|select|insert|update|delete|truncate)\s+on/i);
   });
 
   it("keeps private guard/context functions unavailable to application roles", () => {
     for (const signature of [
-      "private.view_as_write_is_blocked()",
-      "private.reject_view_as_application_mutation()",
       "private.get_current_view_as_context()",
       "private.start_view_as_session(uuid, text)",
     ]) {

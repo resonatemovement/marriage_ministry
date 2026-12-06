@@ -83,6 +83,19 @@ describe("Stage 3A.2 privileged write preflight coverage (source contract)", () 
     }
   });
 
+  it("preflights Couple Homework and Assessment mutation actions before their persistence RPCs", () => {
+    const homework = source("../couple-workspace/homework-participant-actions.ts");
+    expect(homework.indexOf("viewAsWriteBlockMessage")).toBeGreaterThanOrEqual(0);
+    expect(homework.indexOf("viewAsWriteBlockMessage")).toBeLessThan(homework.indexOf("createServerSupabaseClient()"));
+
+    const assessments = source("../assessments/couple-actions.ts");
+    for (const operation of ["start_assessment_attempt", "save_assessment_response", "submit_assessment_attempt"]) {
+      const operationIndex = assessments.indexOf(operation);
+      expect(operationIndex).toBeGreaterThanOrEqual(0);
+      expect(assessments.lastIndexOf("viewAsWriteBlockMessage", operationIndex)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
   it("keeps scheduled automation and provider webhooks separate from actor-initiated protection", () => {
     for (const path of [
       "../../app/api/cron/meeting-reminders/route.ts",
@@ -95,7 +108,7 @@ describe("Stage 3A.2 privileged write preflight coverage (source contract)", () 
     }
 
     const inventory = source("../../docs/VIEW_AS_STAGE_3A_MUTATION_INVENTORY.md");
-    expect(inventory).toContain("Previously issued Supabase Storage signed-upload tokens");
-    expect(inventory).toContain("Actorless cron and signature-verified provider-webhook operations");
+    expect(inventory).toContain("does not install table-wide DML/TRUNCATE triggers");
+    expect(inventory).toContain("Actorless cron, signature-verified provider webhooks");
   });
 });

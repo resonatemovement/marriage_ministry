@@ -70,11 +70,20 @@ export async function getTrustedViewAsContext(): Promise<TrustedViewAsContext | 
 }
 
 /**
- * Preflight for user-initiated writes and external side effects. The database
- * trigger remains authoritative for table writes; callers must invoke this
- * before sending email or using a privileged client.
+ * Preflight for user-initiated writes and external side effects. Callers must
+ * invoke this before sending email or using a privileged client. This is an
+ * application request-path guard, not a database-wide DML barrier; it must be
+ * enabled in coordination with View As activation and does not protect direct
+ * PostgREST writes or previously issued bearer upload tokens.
  */
 export async function assertViewAsWritesAllowed(): Promise<void> {
+  // Stage 1's public activation RPC always returns `not_available`, and the
+  // private lifecycle functions are not executable by application roles. The
+  // request guard therefore stays off until Stage 3C coordinates the DB and
+  // server configuration. This preserves normal writes while the DB RPC is
+  // intentionally absent; it is not a client-controlled impersonation switch.
+  if (process.env.VIEW_AS_REQUEST_GUARD_ENABLED !== "true") return;
+
   const supabase = await createServerSupabaseClient() as unknown as ViewAsWriteGuardRpcClient;
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) throw new Error("We could not verify whether changes are allowed. Please try again.");

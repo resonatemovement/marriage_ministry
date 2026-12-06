@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), revalidatePath: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), revalidatePath: vi.fn(), viewAsWriteBlockMessage: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ rpc: mocks.rpc }) }));
+vi.mock("@/features/auth/view-as-context", () => ({ viewAsWriteBlockMessage: mocks.viewAsWriteBlockMessage }));
 
 import { persistParticipantHomework } from "./homework-participant-actions";
 
@@ -11,6 +12,7 @@ describe("participant Homework assignment actions", () => {
   beforeEach(() => {
     mocks.rpc.mockReset();
     mocks.revalidatePath.mockReset();
+    mocks.viewAsWriteBlockMessage.mockReset().mockResolvedValue(null);
     mocks.rpc.mockResolvedValue({ data: "in_progress", error: null });
   });
 
@@ -79,6 +81,18 @@ describe("participant Homework assignment actions", () => {
     mocks.rpc.mockResolvedValue({ data: "unexpected", error: null });
     const result = await persistParticipantHomework({ progressId: "progress", answers: { one: "Answer" }, intent: "save" });
     expect(result).toMatchObject({ success: false, error: "Your draft could not be saved.", status: null });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("rejects View As Homework saves and submissions before the persistence RPC", async () => {
+    mocks.viewAsWriteBlockMessage.mockResolvedValue("Changes are disabled while viewing as another user.");
+    const input = { progressId: "progress", answers: { answer: "No write" }, intent: "save" as const };
+    await expect(persistParticipantHomework(input)).resolves.toMatchObject({
+      success: false,
+      error: "Changes are disabled while viewing as another user.",
+    });
+    await expect(persistParticipantHomework({ ...input, intent: "submit" })).resolves.toMatchObject({ success: false });
+    expect(mocks.rpc).not.toHaveBeenCalled();
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });

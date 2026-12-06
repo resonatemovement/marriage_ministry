@@ -13,6 +13,7 @@ describe("trusted View as User request context", () => {
   beforeEach(() => {
     mocks.rpc.mockReset();
     mocks.getSession.mockReset().mockResolvedValue({ data: { session: { user: { id: "actor-id" } } }, error: null });
+    vi.stubEnv("VIEW_AS_REQUEST_GUARD_ENABLED", "true");
   });
 
   it("accepts only the database-verified subject, workspace, read-only flag, and expiry", async () => {
@@ -54,6 +55,13 @@ describe("trusted View as User request context", () => {
     mocks.rpc.mockResolvedValue({ data: null, error: null });
     await expect(assertViewAsWritesAllowed()).resolves.toBeUndefined();
     expect(mocks.rpc).toHaveBeenCalledWith("assert_view_as_writes_allowed");
+  });
+
+  it("preserves ordinary authenticated writes while Stage 3C activation is disabled", async () => {
+    vi.stubEnv("VIEW_AS_REQUEST_GUARD_ENABLED", "false");
+    await expect(assertViewAsWritesAllowed()).resolves.toBeUndefined();
+    expect(mocks.getSession).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
   it("does not require the authenticated-only View As RPC for an anonymous token flow", async () => {

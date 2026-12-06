@@ -1,6 +1,5 @@
--- Stage 3A foundation: prevent database writes from an authenticated actor
--- while a database-verified View As session is active. The activation gate
--- remains disabled; this migration does not create a session or switch reads.
+-- Stage 3A request-path preflight foundation. The activation gate remains
+-- disabled; this migration does not create a session or switch reads.
 
 create or replace function private.view_as_subject_holds_workspace(
   target_subject_id uuid,
@@ -138,49 +137,6 @@ begin
 end;
 $$;
 
-create or replace function private.view_as_write_is_blocked()
-returns boolean
-language sql
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1
-    from private.super_admin_view_sessions session_row
-    where session_row.actor_profile_id = (select auth.uid())
-      and session_row.status = 'active'
-      and session_row.expires_at > pg_catalog.clock_timestamp()
-      and session_row.absolute_expires_at > pg_catalog.clock_timestamp()
-  );
-$$;
-
-create or replace function private.reject_view_as_application_mutation()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  actor_id uuid := (select auth.uid());
-begin
-  -- Serialize ordinary writes with the private start operation so activation
-  -- cannot race past this check. Session activation remains unavailable.
-  if actor_id is not null then
-    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('view_as:' || actor_id::text));
-  end if;
-
-  if private.view_as_write_is_blocked() then
-    raise exception using
-      errcode = '42501',
-      message = 'Application changes are disabled while viewing as another user.';
-  end if;
-
-  if tg_op = 'TRUNCATE' then return null; end if;
-  if tg_op = 'DELETE' then return old; end if;
-  return new;
-end;
-$$;
-
 create or replace function private.get_current_view_as_context()
 returns jsonb
 language plpgsql
@@ -254,61 +210,6 @@ begin
 end;
 $$;
 
--- PostgreSQL triggers are the authoritative guard for direct PostgREST DML
--- and writes made inside SECURITY DEFINER RPCs. RLS remains unchanged and
--- continues to decide which rows may be touched outside View As.
-do $$
-declare
-  target_table record;
-begin
-  for target_table in
-    select namespace.nspname as schema_name, relation.relname as table_name
-    from pg_catalog.pg_class relation
-    join pg_catalog.pg_namespace namespace on namespace.oid = relation.relnamespace
-    where namespace.nspname = 'public'
-      and relation.relkind in ('r', 'p')
-      -- A trigger created on a partitioned parent is cloned onto its
-      -- partitions. Attach once at the root; PostgreSQL propagates it safely.
-      and not exists (
-        select 1
-        from pg_catalog.pg_inherits inheritance
-        where inheritance.inhrelid = relation.oid
-      )
-  loop
-    execute pg_catalog.format(
-      'drop trigger if exists aaa_view_as_read_only on %I.%I',
-      target_table.schema_name, target_table.table_name
-    );
-    execute pg_catalog.format(
-      'create trigger aaa_view_as_read_only before insert or update or delete on %I.%I for each row execute function private.reject_view_as_application_mutation()',
-      target_table.schema_name, target_table.table_name
-    );
-    execute pg_catalog.format(
-      'drop trigger if exists aaa_view_as_truncate on %I.%I',
-      target_table.schema_name, target_table.table_name
-    );
-    execute pg_catalog.format(
-      'create trigger aaa_view_as_truncate before truncate on %I.%I for each statement execute function private.reject_view_as_application_mutation()',
-      target_table.schema_name, target_table.table_name
-    );
-  end loop;
-
-  -- Supabase Storage is outside public; guard authenticated object writes too.
-  if pg_catalog.to_regclass('storage.objects') is not null then
-    drop trigger if exists aaa_view_as_read_only on storage.objects;
-    create trigger aaa_view_as_read_only
-      before insert or update or delete on storage.objects
-      for each row execute function private.reject_view_as_application_mutation();
-    drop trigger if exists aaa_view_as_truncate on storage.objects;
-    create trigger aaa_view_as_truncate
-      before truncate on storage.objects
-      for each statement execute function private.reject_view_as_application_mutation();
-  end if;
-end;
-$$;
-
-revoke all on function private.view_as_write_is_blocked() from public, anon, authenticated, service_role;
-revoke all on function private.reject_view_as_application_mutation() from public, anon, authenticated, service_role;
 revoke all on function private.get_current_view_as_context() from public, anon, authenticated, service_role;
 revoke all on function private.start_view_as_session(uuid, text) from public, anon, authenticated, service_role;
 revoke all on function public.get_current_view_as_context() from public, anon, service_role;
@@ -316,7 +217,5 @@ grant execute on function public.get_current_view_as_context() to authenticated;
 revoke all on function public.assert_view_as_writes_allowed() from public, anon, service_role;
 grant execute on function public.assert_view_as_writes_allowed() to authenticated;
 
-comment on function private.reject_view_as_application_mutation() is
-  'Rejects authenticated application DML while the real actor has an active database-verified View As session.';
 comment on function public.assert_view_as_writes_allowed() is
-  'Narrow authenticated preflight for server actions before privileged writes or external side effects; table triggers remain authoritative.';
+  'Authenticated request-path preflight for application Server Actions before writes or external side effects in a verified View As session. It does not alter general table DML, RLS, or independent Super Admin operations.';

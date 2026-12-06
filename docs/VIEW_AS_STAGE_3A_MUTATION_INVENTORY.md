@@ -1,86 +1,48 @@
 # View as User Stage 3A — Mutation Coverage Inventory
 
-Status: source inventory for the unapplied migration `20261206070949_super_admin_view_as_read_only_guard.sql`, updated for Stage 3A.2. This documents the implemented enforcement boundary and work still required before View as User activation. It is not a database-runtime verification.
+Status: source inventory for the unapplied migration 20261206070949_super_admin_view_as_read_only_guard.sql, revised on December 6, 2026 to match the owner-approved request-path boundary. This is not a database-runtime verification.
 
-## Database enforcement in this slice
+## Enforcement boundary
 
-- The forward migration installs row-level `BEFORE INSERT/UPDATE/DELETE` and statement-level `BEFORE TRUNCATE` triggers on every ordinary or partitioned base table currently in schema `public`, plus `storage.objects` when present.
-- The trigger checks the real request `auth.uid()` against an active, unexpired private View As session. It serializes with Stage 1 session creation through the same transaction advisory lock. A write attempt fails with SQLSTATE `42501`; it does not alter RLS policies or normal-session grants.
-- This covers direct authenticated PostgREST DML and writes performed by existing mutating RPCs / `SECURITY DEFINER` functions that touch those tables. Trigger checks run under a pinned empty search path and query the private session state as the function owner.
-- Newly created public tables after this migration need the same trigger attached. Schema-drift verification must confirm that before activation; this migration does not add a global DDL event trigger.
-- Service-role requests without the real actor's `auth.uid()` are not covered by table triggers. They require explicit server-side preflight before any privileged write or external side effect.
+- The migration does not install table-wide DML/TRUNCATE triggers or change RLS, table grants, or independent Super Admin capabilities.
+- The database RPC public.assert_view_as_writes_allowed() validates the real authenticated actor against a database-verified active View As session and rejects a request-path preflight with SQLSTATE 42501. It takes no client-selected subject, workspace, or session ID.
+- The application guard is enabled only when the server-only VIEW_AS_REQUEST_GUARD_ENABLED=true setting is deployed as part of the coordinated Stage 3C activation. It is currently off. Stage 1's public activation RPC remains disabled and private lifecycle functions remain unavailable to application roles; this keeps ordinary authenticated writes working before the Stage 3A RPC is installed.
+- When enabled, missing or failing RPC verification fails closed. Stage 3C must deploy the preflight migration and server setting before enabling any activation path. The setting is not client controlled and does not itself activate View As.
+- This is request-path protection only. It does not block direct PostgREST table DML or RPC calls made with the still-authenticated Super Admin JWT, and it cannot revoke previously issued Storage upload tokens. Any such path reachable from a future View As workspace must be removed, subject-scoped, or separately protected before activation.
+- The approved boundary intentionally does not globally freeze unrelated Super Admin capabilities. Server actions that invoke the preflight are blocked while the actor has a verified active View As session; direct database access and the semantics of unrelated Super Admin tabs during that same session remain unresolved and are Stage 3C blockers. No claim is made that View As globally disables every Super Admin write capability.
 
-## Server Actions
+## Mutation entrypoints
 
-The repository has 31 `"use server"` modules. Cookie-authenticated writes made by these modules to public tables/RPCs are covered at the database trigger boundary; this does not imply subject-scoped reads or a complete Server Action preflight. The modules inventoried are:
+The source inventory continues to cover the existing Server Action modules and route handlers. Stage 3A.2 adds preflights before identified user-triggered Auth/email, intake, profile/team deletion, onboarding/photo, Prepare & Enrich, Resource Library, counseling lifecycle, and DEV notification-test side effects. Those preflights are dormant until the server guard setting is enabled.
 
-| Module | Stage 3A coverage / residual |
-| --- | --- |
-| `features/assessments/counselor-management-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/assessments/couple-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/auth/create-password-actions.ts` | Public-table writes are trigger-guarded; Auth credential changes need separate lifecycle review. |
-| `features/auth/invitation-acceptance-actions.ts` | Public-table/RPC writes are trigger-guarded; Auth-side effects need separate review. |
-| `features/auth/password-reset-actions.ts` | Auth password-reset email is suppressed when the authenticated request is in View As; public response stays generic. |
-| `features/auth/view-as-user-actions.ts` | Read-only target search; still no activation call. |
-| `features/counseling-sessions/actions.ts` | Session lifecycle actions and user-triggered meeting email resend have explicit preflights before writes or email. |
-| `features/counseling-sessions/homework-reopen-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/counseling-sessions/team-availability-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/couple-workspace/homework-participant-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/intake-request-form/submission-actions.ts` | Checks before service-role writes and notification dispatch; anonymous intake remains allowed. |
-| `features/intake-requests/delete-actions.ts` | Checks before privileged intake/profile/Auth/Storage deletion. |
-| `features/intake-requests/status-actions.ts` | Checks before status changes and invite/Auth/email delivery flows. |
-| `features/notifications/homework-completion-admin-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/notifications/in-app-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/onboarding/actions.ts` | Checks before profile RPCs and service-role profile-photo writes. |
-| `features/onboarding/handoff-actions.ts` | Checks before handoff creation and phone-photo upload; anonymous token use remains allowed. Direct Server Action export is independently checked. |
-| `features/onboarding/management.ts` | Checks before profile RPCs and admin profile-photo Storage writes/removals. |
-| `features/people/detail-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/people/invitation-actions.ts` | Checks before invite create/resend Auth/email work; shared delivery helpers check before Auth create/delete/email. |
-| `features/people/person-lifecycle-actions.ts` | Checks before deactivate/reactivate and privileged permanent person/team deletion. |
-| `features/prepare-enrich/actions.ts` | Entry actions delegate to guarded functions checking before signed-upload issuance/finalization and service-role Storage mutation. |
-| `features/resource-library/actions.ts` | Entry actions delegate to guarded functions for reservation, signed-upload issuance, finalization, cancellation, cleanup, and metadata/archive/delete mutations. |
-| `features/session-builder/counselor-material-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/session-builder/move-content-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/session-builder/resource-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/session-builder/save-session-state.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/settings/campus-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/settings/intake-alert-settings-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/settings/reminder-settings-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `lib/auth/actions.ts` | Authentication/session lifecycle; ordinary sign-out remains available and does not switch identities. |
+Stage 3B.1 additionally protects the Couple-facing mutation entrypoints that a Couple Workspace could otherwise expose:
 
-## Route Handlers (15)
+- features/couple-workspace/homework-participant-actions.ts: Homework save/submit checks the View As request guard before its persistence RPC.
+- features/assessments/couple-actions.ts: assessment start, answer-save, and submit checks before their mutation RPCs.
 
-| Route | Method | Stage 3A coverage / residual |
-| --- | --- | --- |
-| `app/api/case-sessions/[caseSessionId]/counselor-material-pdf/route.ts` | GET | Read endpoint; no View As subject-scoped access in Stage 3A. |
-| `app/api/case-sessions/[caseSessionId]/materials-pdf/route.ts` | GET | Read endpoint; no View As subject-scoped access in Stage 3A. |
-| `app/api/cron/homework-completion-notifications/route.ts` | GET | Independent cron/service work; no actor-bound mutation. |
-| `app/api/cron/keep-alive/route.ts` | GET | Independent cron/service work; no actor-bound mutation. |
-| `app/api/cron/meeting-reminders/route.ts` | GET | Independent cron/service work; no actor-bound mutation. |
-| `app/api/cron/onboarding-reminders/route.ts` | GET/POST | Independent cron/service work; no actor-bound mutation. |
-| `app/api/dev/homework-completion-notifications/route.ts` | POST | Explicit View As preflight before privileged notification processing. |
-| `app/api/onboarding/photo-handoff/[token]/route.ts` | POST | Explicit View As preflight before privileged upload; unauthenticated token users remain allowed. |
-| `app/api/session-builder/import-pdf/route.ts` | POST | Parse-only/review-first; no persistence. |
-| `app/api/webhooks/resend/route.ts` | POST | Signature-verified provider webhook; not an actor session. |
-| `app/people/[recordId]/prepare-enrich/[slot]/route.ts` | GET | Read-only signed URL. |
-| `app/resource-library/[resourceId]/download/route.ts` | GET | Read-only signed URL. |
-| `app/resource-library/[resourceId]/open/route.ts` | GET | Read-only signed URL. |
-| `app/workspace/cases/[caseId]/prepare-enrich/route.ts` | GET | Read-only signed URL. |
-| `app/workspace/prepare-enrich/route.ts` | GET | Read-only signed URL. |
+Other Stage 3A.2 entrypoints are recorded in the prior inventory/history. Before activation, review all server actions, API handlers, and client calls reachable from the final Couple Workspace route. Any action used by that route must either be read-only or reject a verified View As request before mutation/external side effects. Actorless cron, signature-verified provider webhooks, and token handoff flows remain separate capabilities and are not treated as View As user actions.
 
-## Identified page-load write paths
+## Stage 3B.1 read slice
 
-- Homework draft initialization uses `get_or_create_homework_draft_for_session`; the write targets public Homework tables and is rejected by the trigger while the authenticated actor is in an active View As session. The screen must be changed to a non-mutating read path in a later UI/read-access stage so it can render safely without attempting an initialization write.
-- Assessment lifecycle operations write public assessment tables and are likewise trigger-guarded. Stage 3B must verify actual page-load behavior and ensure no automatic start occurs while reading as a subject.
+public.get_view_as_couple_workspace_summary() accepts no arguments. It calls the database context validator, requires the real authenticated actor to match the verified context, requires workspace couple, and rechecks subject eligibility and active Couple membership. It returns only the case overview, two Couple display names, active Session summary, next meeting summary, and the selected subject's Homework status.
 
-## Stage 3A.2 privileged preflight coverage
+The RPC does not query or return partner answers, Homework answers, assessment results, emails, phone numbers, Counselor Material, or signed resource URLs. Ambiguous Couple memberships return null. The server loader verifies the trusted context and validates/project-limits the RPC result. This loader is not wired into a page or shell; no active-session banner, activation button, or impersonated workspace is mounted.
 
-User-initiated privileged side effects now perform the shared database-verified preflight before external or service-role work: Auth identity creation/deletion and activation email delivery; password-reset email (while preserving the generic public response); invitation/intake workflows; permanent person/team/intake deletion; onboarding/profile-photo updates and phone handoff; Prepare & Enrich signed-upload issuance/finalization/replacement cleanup; Resource Library signed-upload issuance, finalization, cancellation, metadata/archive/delete and explicit cleanup retry; counseling session lifecycle actions and meeting-email resend; and the DEV notification test endpoint. Public intake checks before its privileged write/notification path. Remaining cookie-authenticated public-table/RPC writes rely on the unapplied database trigger migration.
+## Page-load behavior and remaining read work
 
-The preflight checks the request's trusted Supabase session and calls the authenticated database guard; it accepts no browser View As flag. Missing/erroring guard RPCs fail closed for authenticated requests. Therefore, until the migration is applied, authenticated preflighted writes are intentionally unavailable rather than silently allowed. Anonymous phone-handoff tokens remain an intentional independent capability and are not treated as a View As identity. This is source coverage, not executed server/database proof.
+- The new summary loader is a single read RPC after context verification and has no application-data write path. View As context validation may refresh the View As session's idle deadline; this is session-lifecycle bookkeeping, not Couple/counseling data.
+- The Couple Workspace presentation is not mounted in View As. Before Stage 3C, all candidate page loads need an explicit audit for draft creation, assessment-attempt creation, notification, storage-token issuance, and other effects.
+- The Super Admin's normal authenticated identity retains its ordinary RLS/role permissions. The new summary RPC enforces subject scope itself, but reusing ordinary Couple route queries or exposing direct client queries under the Super Admin identity could bypass Couple-specific RLS assumptions. Those paths are not enabled by this foundation.
+- Still not implemented: Session Material page/resource reads and PDFs; Homework content and the selected partner's own answers; Couple-visible assessment status/results; Prepare & Enrich or other Couple Workspace reads. Counselor-only resources and partner-private answers remain excluded from this slice.
+- Existing Couple reads continue to use their normal authenticated Couple identity and RLS. The View As RPC does not reuse those queries under the Super Admin identity and does not use a service-role data proxy.
 
-## Remaining gaps and activation blockers
+## Verification prerequisites before activation
 
-Before activation, apply and runtime-test the migration in authorized DEV and establish complete coverage against the current schema and entrypoints. Preflight and downstream Auth/email/Storage operations are separate requests, not atomic with View As start/revocation; the two-connection race remains unverified. Previously issued Supabase Storage signed-upload tokens are bearer capabilities usable directly until expiry without re-running application preflights. Preflight blocks new token issuance but does not revoke existing tokens; closing that interval is a Stage 3C architecture/security blocker before activation. Password changes through browser-side Supabase Auth recovery/activation flows also call Auth directly; they have no trusted server gate at the Auth endpoint, so that path requires explicit product/security treatment before claiming every Auth mutation is denied.
+The focused Vitest coverage is source/unit coverage only. The new migration has not been applied and there is no database-executed or authenticated browser verification. Before any activation:
 
-Also required before activation: subject-scoped read authorization across all pages, APIs, PDF/export/resource routes; verified active-group/team/campus/case/partner/resource binding; non-mutating page-load reads; schema-drift and trigger coverage checks; database-executed direct PostgREST/RPC/RLS tests; and genuine two-connection race/expiry tests. Actorless cron and signature-verified provider-webhook operations remain separate automated workflows and do not trust a browser bypass; service-role/system behavior still needs production-readiness review. Stage 3A does not enable session creation, switch identities/workspaces, or mount the banner.
+1. Review and apply the Stage 3A request-preflight migration followed by the Couple summary migration in authorized DEV only.
+2. Execute rollback-only tests as authenticated for correct Couple subject isolation, unrelated Couple denial, non-Couple workspace denial, ineligible/expired context, and strict field projection; verify no writes to Couple data.
+3. Verify ordinary Admin/Super Admin writes continue to work with activation disabled and fail closed when the request guard is explicitly enabled but unavailable.
+4. Audit every page-load and mutation path in the eventual Couple Workspace UI; non-read actions must be unavailable and their server endpoints must reject View As before effects.
+5. Complete the missing subject-scoped Session Material, Homework, assessment, and resource reads; test partner-private answer isolation and Counselor Material denial.
+6. Perform authenticated DEV browser verification and separately review concurrency, session expiry/revocation, role-change invalidation, and migration drift. Do not enable Stage 3C before these gates pass.
