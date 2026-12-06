@@ -1,6 +1,6 @@
 # View as User Stage 3A — Mutation Coverage Inventory
 
-Status: source inventory for the unapplied migration `20261206070949_super_admin_view_as_read_only_guard.sql`. This documents the implemented enforcement boundary and the work still required before View as User activation. It is not a database-runtime verification.
+Status: source inventory for the unapplied migration `20261206070949_super_admin_view_as_read_only_guard.sql`, updated for Stage 3A.2. This documents the implemented enforcement boundary and work still required before View as User activation. It is not a database-runtime verification.
 
 ## Database enforcement in this slice
 
@@ -20,25 +20,25 @@ The repository has 31 `"use server"` modules. Cookie-authenticated writes made b
 | `features/assessments/couple-actions.ts` | Public-table/RPC writes are trigger-guarded. |
 | `features/auth/create-password-actions.ts` | Public-table writes are trigger-guarded; Auth credential changes need separate lifecycle review. |
 | `features/auth/invitation-acceptance-actions.ts` | Public-table/RPC writes are trigger-guarded; Auth-side effects need separate review. |
-| `features/auth/password-reset-actions.ts` | Auth email operation is not database DML; it is not yet preflight-guarded. |
+| `features/auth/password-reset-actions.ts` | Auth password-reset email is suppressed when the authenticated request is in View As; public response stays generic. |
 | `features/auth/view-as-user-actions.ts` | Read-only target search; still no activation call. |
-| `features/counseling-sessions/actions.ts` | Public-table/RPC mutations are trigger-guarded; user-triggered meeting email resend has an explicit preflight. |
+| `features/counseling-sessions/actions.ts` | Session lifecycle actions and user-triggered meeting email resend have explicit preflights before writes or email. |
 | `features/counseling-sessions/homework-reopen-actions.ts` | Public-table/RPC writes are trigger-guarded. |
 | `features/counseling-sessions/team-availability-actions.ts` | Public-table/RPC writes are trigger-guarded. |
 | `features/couple-workspace/homework-participant-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/intake-request-form/submission-actions.ts` | Uses a privileged server client and sends notifications; not yet preflight-guarded. |
-| `features/intake-requests/delete-actions.ts` | Uses privileged database/Auth/storage operations; not yet preflight-guarded. |
-| `features/intake-requests/status-actions.ts` | Some invite flows perform Auth/email side effects; not yet preflight-guarded. |
+| `features/intake-request-form/submission-actions.ts` | Checks before service-role writes and notification dispatch; anonymous intake remains allowed. |
+| `features/intake-requests/delete-actions.ts` | Checks before privileged intake/profile/Auth/Storage deletion. |
+| `features/intake-requests/status-actions.ts` | Checks before status changes and invite/Auth/email delivery flows. |
 | `features/notifications/homework-completion-admin-actions.ts` | Public-table/RPC writes are trigger-guarded. |
 | `features/notifications/in-app-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/onboarding/actions.ts` | Public-table/RPC writes are trigger-guarded; profile-photo storage writes are not yet preflight-guarded. |
-| `features/onboarding/handoff-actions.ts` | Token upload route has explicit preflight; handoff creation RPC is trigger-guarded. |
-| `features/onboarding/management.ts` | Public-table/RPC writes are trigger-guarded; admin profile-photo storage writes are not yet preflight-guarded. |
+| `features/onboarding/actions.ts` | Checks before profile RPCs and service-role profile-photo writes. |
+| `features/onboarding/handoff-actions.ts` | Checks before handoff creation and phone-photo upload; anonymous token use remains allowed. Direct Server Action export is independently checked. |
+| `features/onboarding/management.ts` | Checks before profile RPCs and admin profile-photo Storage writes/removals. |
 | `features/people/detail-actions.ts` | Public-table/RPC writes are trigger-guarded. |
-| `features/people/invitation-actions.ts` | Uses privileged Auth/email operations; not yet preflight-guarded. |
-| `features/people/person-lifecycle-actions.ts` | Uses privileged Auth/storage operations; not yet preflight-guarded. |
-| `features/prepare-enrich/actions.ts` | Public-table/RPC writes, if any, are trigger-guarded. |
-| `features/resource-library/actions.ts` | Public-table/RPC writes are trigger-guarded. |
+| `features/people/invitation-actions.ts` | Checks before invite create/resend Auth/email work; shared delivery helpers check before Auth create/delete/email. |
+| `features/people/person-lifecycle-actions.ts` | Checks before deactivate/reactivate and privileged permanent person/team deletion. |
+| `features/prepare-enrich/actions.ts` | Entry actions delegate to guarded functions checking before signed-upload issuance/finalization and service-role Storage mutation. |
+| `features/resource-library/actions.ts` | Entry actions delegate to guarded functions for reservation, signed-upload issuance, finalization, cancellation, cleanup, and metadata/archive/delete mutations. |
 | `features/session-builder/counselor-material-actions.ts` | Public-table/RPC writes are trigger-guarded. |
 | `features/session-builder/move-content-actions.ts` | Public-table/RPC writes are trigger-guarded. |
 | `features/session-builder/resource-actions.ts` | Public-table/RPC writes are trigger-guarded. |
@@ -73,8 +73,14 @@ The repository has 31 `"use server"` modules. Cookie-authenticated writes made b
 - Homework draft initialization uses `get_or_create_homework_draft_for_session`; the write targets public Homework tables and is rejected by the trigger while the authenticated actor is in an active View As session. The screen must be changed to a non-mutating read path in a later UI/read-access stage so it can render safely without attempting an initialization write.
 - Assessment lifecycle operations write public assessment tables and are likewise trigger-guarded. Stage 3B must verify actual page-load behavior and ensure no automatic start occurs while reading as a subject.
 
-## Not yet comprehensive — activation blockers
+## Stage 3A.2 privileged preflight coverage
 
-Before Stage 3C activation, add a shared preflight to every privileged user-initiated mutation path, including Auth invitation/identity operations, permanent profile/team/intake deletion, intake invite delivery, public intake submission invoked with an authenticated actor, profile-photo/admin storage writes, and Resource Library service-role upload/finalization/cleanup. The exact entrypoints are identified above; their auth/service-role side effects can occur without a public-table trigger carrying `auth.uid()`.
+User-initiated privileged side effects now perform the shared database-verified preflight before external or service-role work: Auth identity creation/deletion and activation email delivery; password-reset email (while preserving the generic public response); invitation/intake workflows; permanent person/team/intake deletion; onboarding/profile-photo updates and phone handoff; Prepare & Enrich signed-upload issuance/finalization/replacement cleanup; Resource Library signed-upload issuance, finalization, cancellation, metadata/archive/delete and explicit cleanup retry; counseling session lifecycle actions and meeting-email resend; and the DEV notification test endpoint. Public intake checks before its privileged write/notification path. Remaining cookie-authenticated public-table/RPC writes rely on the unapplied database trigger migration.
 
-Also required before activation: subject-scoped read authorization across all pages, APIs, PDF/export/resource routes; verified active-group/team/campus/case/partner/resource binding; non-mutating page-load reads; schema-drift and trigger coverage checks; database-executed direct PostgREST/RPC/RLS tests; and genuine two-connection race/expiry tests. Stage 3A does not enable session creation, switch identities/workspaces, or mount the banner.
+The preflight checks the request's trusted Supabase session and calls the authenticated database guard; it accepts no browser View As flag. Missing/erroring guard RPCs fail closed for authenticated requests. Therefore, until the migration is applied, authenticated preflighted writes are intentionally unavailable rather than silently allowed. Anonymous phone-handoff tokens remain an intentional independent capability and are not treated as a View As identity. This is source coverage, not executed server/database proof.
+
+## Remaining gaps and activation blockers
+
+Before activation, apply and runtime-test the migration in authorized DEV and establish complete coverage against the current schema and entrypoints. Preflight and downstream Auth/email/Storage operations are separate requests, not atomic with View As start/revocation; the two-connection race remains unverified. Previously issued Supabase Storage signed-upload tokens are bearer capabilities usable directly until expiry without re-running application preflights. Preflight blocks new token issuance but does not revoke existing tokens; closing that interval is a Stage 3C architecture/security blocker before activation. Password changes through browser-side Supabase Auth recovery/activation flows also call Auth directly; they have no trusted server gate at the Auth endpoint, so that path requires explicit product/security treatment before claiming every Auth mutation is denied.
+
+Also required before activation: subject-scoped read authorization across all pages, APIs, PDF/export/resource routes; verified active-group/team/campus/case/partner/resource binding; non-mutating page-load reads; schema-drift and trigger coverage checks; database-executed direct PostgREST/RPC/RLS tests; and genuine two-connection race/expiry tests. Actorless cron and signature-verified provider-webhook operations remain separate automated workflows and do not trust a browser bypass; service-role/system behavior still needs production-readiness review. Stage 3A does not enable session creation, switch identities/workspaces, or mount the banner.

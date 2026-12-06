@@ -11,6 +11,7 @@ vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session", () => ({ requireOneOfRoles }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient }));
+vi.mock("@/features/auth/view-as-context", () => ({ viewAsWriteBlockMessage: vi.fn(async () => null) }));
 
 import { resetCounselingJourney } from "./actions";
 

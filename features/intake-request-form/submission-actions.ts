@@ -5,6 +5,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 
 import { getSupabaseEnvironment } from "@/lib/supabase/env";
+import { assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
 import { dispatchIntakeSubmittedNotifications } from "@/features/notifications/intake-submitted";
 
 import type { IntakeDraft } from "./validation";
@@ -35,6 +36,7 @@ export type PublicIntakeSubmissionResult = { success: true } | { error: string }
 
 export async function submitPublicIntakeRequest(draft: IntakeDraft): Promise<PublicIntakeSubmissionResult> {
   try {
+    await assertViewAsWritesAllowed();
     const client = createIntakeSubmissionClient();
     const campuses = await client.from("campuses").select("id").eq("active", true);
     if (campuses.error) return { error: "We could not submit your request right now. Please try again later." };

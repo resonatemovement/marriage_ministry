@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseEnvironment } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { assertViewAsWritesAllowed, viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 import { handoffMessage, type PhotoHandoffState } from "./handoff-state";
 import { buildPhotoHandoffUrl } from "./photo-handoff-url";
 import { removeUnpublishedHandoffPhoto, storeHandoffPhoto } from "./profile-photo-server";
@@ -18,7 +19,20 @@ function hash(token: string) { return createHash("sha256").update(token).digest(
 function admin() { const { url } = getSupabaseEnvironment(); return createClient(url, process.env.SUPABASE_SECRET_KEY!, { auth: { autoRefreshToken: false, persistSession: false } }); }
 async function lookup(token: string) { const { data } = await admin().from("profile_photo_handoffs").select("id,profile_id,expires_at,completed_at").eq("token_hash", hash(token)).maybeSingle(); return data as Handoff | null; }
 async function state(token: string): Promise<PhotoHandoffState> { const handoff = await lookup(token); if (!handoff) return "invalid"; if (handoff.completed_at) return "completed"; return new Date(handoff.expires_at) > new Date() ? "active" : "expired"; }
-export async function createPhotoHandoff() { const supabase = await createServerSupabaseClient(); const client = supabase as unknown as { rpc(name: "create_profile_photo_handoff", args: Record<string, never>): Promise<{ data: { token: string; expires_at: string; superseded_paths?: string[] } | null; error: { message: string } | null }> }; const { data, error } = await client.rpc("create_profile_photo_handoff", {}); if (error || !data) return { success: false as const, error: "We could not create a phone handoff." }; await Promise.allSettled((data.superseded_paths ?? []).map((path) => removeUnpublishedHandoffPhoto(path))); const baseUrl = process.env.HANDOFF_APP_URL || process.env.APP_URL || (await headers()).get("origin") || ""; let url: string; try { url = buildPhotoHandoffUrl(baseUrl, data.token); } catch { return { success: false as const, error: "We could not create a phone handoff." }; } return { success: true as const, token: data.token, expiresAt: data.expires_at, url }; }
+export async function createPhotoHandoff() {
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { success: false as const, error: writeBlock };
+  const supabase = await createServerSupabaseClient();
+  const client = supabase as unknown as { rpc(name: "create_profile_photo_handoff", args: Record<string, never>): Promise<{ data: { token: string; expires_at: string; superseded_paths?: string[] } | null; error: { message: string } | null }> };
+  const { data, error } = await client.rpc("create_profile_photo_handoff", {});
+  if (error || !data) return { success: false as const, error: "We could not create a phone handoff." };
+  await Promise.allSettled((data.superseded_paths ?? []).map((path) => removeUnpublishedHandoffPhoto(path)));
+  const baseUrl = process.env.HANDOFF_APP_URL || process.env.APP_URL || (await headers()).get("origin") || "";
+  let url: string;
+  try { url = buildPhotoHandoffUrl(baseUrl, data.token); }
+  catch { return { success: false as const, error: "We could not create a phone handoff." }; }
+  return { success: true as const, token: data.token, expiresAt: data.expires_at, url };
+}
 
 async function settleUpload(client: HandoffAdmin, tokenHash: string, attemptId: string) {
   const { data, error } = await client.rpc("release_profile_photo_handoff_upload", { target_token_hash: tokenHash, target_attempt_id: attemptId });
@@ -29,6 +43,9 @@ async function settleUpload(client: HandoffAdmin, tokenHash: string, attemptId: 
 }
 
 export async function uploadPhonePhoto(token: string, image: Blob) {
+  // This is also a Next Server Action export, so protect it independently of
+  // the token route handler that normally calls it.
+  await assertViewAsWritesAllowed();
   if (image.size === 0) return { success: false as const, error: "Choose a profile photo before uploading." };
   const tokenHash = hash(token);
   const attemptId = randomUUID();

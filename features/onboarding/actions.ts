@@ -1,6 +1,7 @@
 "use server";
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 
 import { normalizePhone } from "./phone";
 import { isValidPhone } from "./phone";
@@ -19,6 +20,8 @@ type OnboardingClient = {
 };
 
 export async function saveOnboardingProfile(fields: { firstName: string; lastName: string; phone: string }): Promise<SaveOnboardingResult> {
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { success: false, error: writeBlock };
   if (fields.phone.trim() && !isValidPhone(fields.phone)) return { success: false, error: "Enter a valid phone number." };
 
   const supabase = await createServerSupabaseClient();
@@ -37,6 +40,8 @@ export async function saveOnboardingProfile(fields: { firstName: string; lastNam
 }
 
 export async function recordOnboardingPhoto(): Promise<SaveOnboardingResult> {
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { success: false, error: writeBlock };
   const supabase = await createServerSupabaseClient();
   const { data: claims } = await supabase.auth.getClaims();
   const actor = claims?.claims?.sub;
@@ -55,6 +60,8 @@ export async function recordOnboardingPhoto(): Promise<SaveOnboardingResult> {
 }
 
 export async function uploadOwnProfilePhoto(formData: FormData): Promise<SaveOnboardingResult> {
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { success: false, error: writeBlock };
   const file = formData.get("photo");
   if (!isProfilePhotoUpload(file)) return { success: false, error: "Choose a profile photo before uploading." };
   const supabase = await createServerSupabaseClient();
@@ -67,6 +74,8 @@ export async function uploadOwnProfilePhoto(formData: FormData): Promise<SaveOnb
 }
 
 export async function completeOnboarding(): Promise<SaveOnboardingResult> {
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { success: false, error: writeBlock };
   const supabase = await createServerSupabaseClient();
   const client = supabase as unknown as OnboardingClient;
   const { error } = await client.rpc("complete_onboarding", {});

@@ -5,10 +5,12 @@ const mocks = vi.hoisted(() => ({
   requireWorkspace: vi.fn(),
   rpc: vi.fn(),
   store: vi.fn(),
+  viewAsWriteBlockMessage: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireWorkspace: mocks.requireWorkspace }));
+vi.mock("@/features/auth/view-as-context", () => ({ viewAsWriteBlockMessage: mocks.viewAsWriteBlockMessage }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ rpc: mocks.rpc }) }));
 vi.mock("./profile-photo-server", () => ({
   isProfilePhotoUpload: () => true,
@@ -24,6 +26,7 @@ describe("admin recovery photo upload", () => {
     mocks.requireWorkspace.mockReset();
     mocks.rpc.mockReset();
     mocks.store.mockReset();
+    mocks.viewAsWriteBlockMessage.mockReset().mockResolvedValue(null);
   });
 
   it("preflights canonical incompleteness before storing a new AVIF", async () => {
@@ -49,6 +52,21 @@ describe("admin recovery photo upload", () => {
     form.set("photo", new File(["image"], "profile.jpg", { type: "image/jpeg" }));
 
     await expect(uploadAdminProfilePhoto(form)).rejects.toThrow("Not authorized");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.store).not.toHaveBeenCalled();
+  });
+
+  it("denies profile-photo storage writes while View As is active", async () => {
+    mocks.requireWorkspace.mockResolvedValue(undefined);
+    mocks.viewAsWriteBlockMessage.mockResolvedValue("Changes are disabled while viewing as another user.");
+    const { uploadAdminProfilePhoto } = await import("./management");
+    const form = new FormData();
+    form.set("profileId", profileId);
+    form.set("photo", new File(["image"], "profile.jpg", { type: "image/jpeg" }));
+
+    await expect(uploadAdminProfilePhoto(form)).resolves.toEqual({
+      error: "Changes are disabled while viewing as another user.",
+    });
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect(mocks.store).not.toHaveBeenCalled();
   });

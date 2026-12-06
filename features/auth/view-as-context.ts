@@ -90,3 +90,15 @@ export async function assertViewAsWritesAllowed(): Promise<void> {
   }
   if (error) throw new Error("We could not verify whether changes are allowed. Please try again.");
 }
+
+/** Return safe action feedback while failing closed if the trusted check fails. */
+export async function viewAsWriteBlockMessage(): Promise<string | null> {
+  try {
+    await assertViewAsWritesAllowed();
+    return null;
+  } catch (error) {
+    return error instanceof Error
+      ? error.message
+      : "We could not verify whether changes are allowed. Please try again.";
+  }
+}

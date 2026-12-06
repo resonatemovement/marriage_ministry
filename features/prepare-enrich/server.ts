@@ -6,6 +6,7 @@ import { getAuthenticatedIdentity } from "@/lib/auth/session";
 import { hasAdministrativeAccess } from "@/lib/counseling/domain";
 import { getSupabaseEnvironment } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
 import { sanitizeResourceFilename, validateResourceFile } from "@/features/resource-library/policy";
 import type { Database } from "@/types/database.generated";
 import { isPrepareEnrichSlot, PREPARE_ENRICH_BUCKET, type PrepareEnrichDocument, type PrepareEnrichSlot } from "./model";
@@ -64,6 +65,7 @@ export async function getCouplePrepareEnrichDocument(): Promise<PrepareEnrichDoc
 }
 
 export async function preparePrepareEnrichUpload(input: UploadInput) {
+  await assertViewAsWritesAllowed();
   const { identity, client } = await adminContext();
   if (!isPrepareEnrichSlot(input.slot)) throw new Error("Invalid document slot");
   validateResourceFile({ category: "document", mimeType: input.mimeType, sizeBytes: input.sizeBytes, originalFilename: input.originalFilename });
@@ -76,6 +78,7 @@ export async function preparePrepareEnrichUpload(input: UploadInput) {
 }
 
 export async function finalizePrepareEnrichUpload(input: { counselingCaseId: string; slot: PrepareEnrichSlot; path: string; fileName: string; mimeType: string; sizeBytes: number }) {
+  await assertViewAsWritesAllowed();
   const { identity, client } = await adminContext();
   if (!isPrepareEnrichSlot(input.slot) || !input.path.startsWith(`${input.counselingCaseId}/${input.slot}/`)) throw new Error("Invalid document upload");
   validateResourceFile({ category: "document", mimeType: input.mimeType, sizeBytes: input.sizeBytes, originalFilename: input.fileName });

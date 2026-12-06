@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   lookup: vi.fn(),
   remove: vi.fn(),
   store: vi.fn(),
+  assertWritesAllowed: vi.fn(),
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -16,6 +17,10 @@ vi.mock("@supabase/supabase-js", () => ({
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/supabase/env", () => ({ getSupabaseEnvironment: () => ({ url: "https://example.supabase.co" }) }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: vi.fn() }));
+vi.mock("@/features/auth/view-as-context", () => ({
+  assertViewAsWritesAllowed: mocks.assertWritesAllowed,
+  viewAsWriteBlockMessage: vi.fn(async () => null),
+}));
 vi.mock("./profile-photo-server", () => ({
   removeUnpublishedHandoffPhoto: mocks.remove,
   storeHandoffPhoto: mocks.store,
@@ -31,6 +36,7 @@ const activeClaim = (attemptId: string) => ({
 describe("phone photo handoff upload actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.assertWritesAllowed.mockResolvedValue(undefined);
     process.env.SUPABASE_SECRET_KEY = "test-secret";
   });
 
@@ -98,5 +104,16 @@ describe("phone photo handoff upload actions", () => {
 
     await expect(uploadPhonePhoto("synthetic-token", new Blob(["image"], { type: "image/jpeg" }))).resolves.toEqual({ success: true });
     expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("blocks the direct Server Action before token lookup or Storage work while View As is active", async () => {
+    mocks.assertWritesAllowed.mockRejectedValueOnce(new Error("Changes are disabled while viewing as another user."));
+    const { uploadPhonePhoto } = await import("./handoff-actions");
+
+    await expect(uploadPhonePhoto("synthetic-token", new Blob(["image"], { type: "image/jpeg" })))
+      .rejects.toThrow("Changes are disabled while viewing as another user.");
+    expect(mocks.lookup).not.toHaveBeenCalled();
+    expect(mocks.adminRpc).not.toHaveBeenCalled();
+    expect(mocks.store).not.toHaveBeenCalled();
   });
 });

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireWorkspace } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 
 import {
   authIdentityMatchesInvitation,
@@ -73,6 +74,8 @@ function safelyRestartable(
 
 export async function resendPeopleInvitation(invitationId: string): Promise<{ success: true; name: string } | { error: string; recoveryRequired?: boolean }> {
   await requireWorkspace("admin", "/people");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const client = (await createServerSupabaseClient()) as unknown as ResendClient;
   const { data: invitation, error } = await client.from("invitations").select("id,email,first_name,last_name,status,group_id,campus_id,intended_role,auth_user_id").eq("id", invitationId).maybeSingle();
   if (error || !invitation || invitation.status !== "pending") return { error: "This invitation is no longer available to resend." };
@@ -113,6 +116,8 @@ export async function resendPeopleInvitation(invitationId: string): Promise<{ su
 
 export async function resendAccountSetup(invitationId: string): Promise<{ success: true; name: string } | { error: string }> {
   await requireWorkspace("admin", "/people");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const client = (await createServerSupabaseClient()) as unknown as ResendClient;
   const { data: invitation, error } = await client.from("invitations").select("id,email,first_name,last_name,status,group_id,campus_id,intended_role,auth_user_id").eq("id", invitationId).maybeSingle();
   if (error || !invitation || invitation.status !== "accepted" || !invitation.auth_user_id) return { error: "Account setup is not available for this member." };
@@ -129,6 +134,8 @@ export async function resendAccountSetup(invitationId: string): Promise<{ succes
 
 export async function createPeopleInvitations(formData: FormData): Promise<Result> {
   const identity = await requireWorkspace("admin", "/people");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const { role, campusId, invitees } = invitationPayloadFromForm(formData);
   if (role === "super_admin" && !identity.roles.includes("super_admin")) return { error: "Only a Super Admin may invite another Super Admin." };
   const validation = validateInvitation(role, campusId, invitees.map((item) => ({ firstName: item.first_name, lastName: item.last_name, email: item.email, phone: item.phone })));

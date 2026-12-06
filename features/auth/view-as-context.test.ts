@@ -7,7 +7,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("server-only", () => ({}));
 
-import { assertViewAsWritesAllowed, getTrustedViewAsContext } from "./view-as-context";
+import { assertViewAsWritesAllowed, getTrustedViewAsContext, viewAsWriteBlockMessage } from "./view-as-context";
 
 describe("trusted View as User request context", () => {
   beforeEach(() => {
@@ -71,5 +71,13 @@ describe("trusted View as User request context", () => {
 
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "missing function" } });
     await expect(assertViewAsWritesAllowed()).rejects.toThrow("could not verify whether changes are allowed");
+  });
+
+  it("returns safe action feedback for active or unverifiable View As state", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "Application changes are disabled while viewing as another user." } });
+    await expect(viewAsWriteBlockMessage()).resolves.toBe("Changes are disabled while viewing as another user.");
+
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "private database detail" } });
+    await expect(viewAsWriteBlockMessage()).resolves.toBe("We could not verify whether changes are allowed. Please try again.");
   });
 });

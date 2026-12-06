@@ -5,6 +5,7 @@ import { getAuthenticatedIdentity } from "@/lib/auth/session";
 import { hasAdministrativeAccess } from "@/lib/counseling/domain";
 import { getSupabaseEnvironment } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
 import type { Database } from "@/types/database.generated";
 import { canBrowseResources, RESOURCE_POLICY, sanitizeResourceFilename, validateResourceMetadata, type ResourceCategory, type ResourceMetadata } from "./policy";
 import { finalizeResourceUpload, prepareResourceUpload, type MaintenanceResult, type ResourceUploadStore, type UploadRequest } from "./uploads";
@@ -98,12 +99,15 @@ async function uploadStore(): Promise<ResourceUploadStore> {
 
 // Server operations accept only metadata/identities; binaries go browser -> Storage.
 export async function prepareUpload(input: UploadRequest) {
+  await assertViewAsWritesAllowed();
   return prepareResourceUpload(await uploadStore(), input);
 }
 export async function finalizeUpload(uploadId: string) {
+  await assertViewAsWritesAllowed();
   return finalizeResourceUpload(await uploadStore(), uploadId);
 }
 export async function cancelUpload(uploadId: string) {
+  await assertViewAsWritesAllowed();
   await (await uploadStore()).cancel(uploadId);
 }
 
@@ -129,6 +133,7 @@ export async function getResourceDetail(resourceId: string) {
 }
 
 export async function editResourceMetadata(resourceId: string, metadata: ResourceMetadata) {
+  await assertViewAsWritesAllowed();
   const { client } = await context();
   const valid = validateResourceMetadata(metadata);
   return unwrap(await client.rpc("update_resource_metadata", { target_resource_id: resourceId, target_title: valid.title, target_description: valid.description ?? "" }));
@@ -181,12 +186,14 @@ export async function signedResourcePreviews(resourceIds: readonly string[]) {
 }
 
 export async function archiveResource(resourceId: string, archived: boolean) {
+  await assertViewAsWritesAllowed();
   const { client, actor } = await context();
   if (!hasAdministrativeAccess(actor.roles)) throw new Error("Not authorized");
   return unwrap(await client.rpc("set_resource_archived", { target_resource_id: resourceId, should_archive: archived }));
 }
 
 export async function permanentlyDeleteResource(resourceId: string, confirmation: string) {
+  await assertViewAsWritesAllowed();
   const { client, actor } = await context();
   if (!hasAdministrativeAccess(actor.roles) || confirmation !== "DELETE") throw new Error("Not authorized or missing DELETE confirmation");
   const { error } = await client.rpc("delete_resource", { target_resource_id: resourceId });
@@ -197,6 +204,7 @@ export async function permanentlyDeleteResource(resourceId: string, confirmation
 
 // Explicit admin retry; no scheduler/job or speculative infrastructure in this milestone.
 export async function retryResourceCleanup() {
+  await assertViewAsWritesAllowed();
   const { actor } = await context();
   if (!hasAdministrativeAccess(actor.roles)) throw new Error("Not authorized");
   const service = storageService();

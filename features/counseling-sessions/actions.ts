@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireOneOfRoles } from "@/lib/auth/session";
-import { assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
+import { assertViewAsWritesAllowed, viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isDevCounselingProject } from "./dev-reset";
 import { dispatchMeetingNotifications, resendMeetingNotification as resendMeetingEmail } from "@/features/notifications/meeting-notifications";
@@ -29,6 +29,8 @@ function revalidateCase(caseId: string) {
 
 export async function scheduleInitialMeeting(formData: FormData) {
   await requireOneOfRoles([...CARE_ROLES, "super_admin"], "/workspace");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const caseId = required(formData, "caseId");
   const times = meetingTimes(formData);
   if (!caseId) return { error: "Counseling case is unavailable." };
@@ -45,6 +47,8 @@ export async function scheduleInitialMeeting(formData: FormData) {
 
 export async function completeInitialMeeting(formData: FormData) {
   await requireOneOfRoles([...CARE_ROLES, "super_admin"], "/workspace");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const caseId = required(formData, "caseId");
   const sessionId = required(formData, "sessionId");
   const materialBlockIds = selectedMaterialBlockIds(formData);
@@ -62,6 +66,8 @@ export async function completeInitialMeeting(formData: FormData) {
 
 export async function completeSessionScheduleNext(formData: FormData) {
   const identity = await requireOneOfRoles([...CARE_ROLES, "admin", "super_admin"] as const, "/workspace");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const caseId = required(formData, "caseId");
   const caseSessionId = required(formData, "caseSessionId");
   const sessionId = required(formData, "sessionId");
@@ -90,6 +96,8 @@ export async function completeSessionScheduleNext(formData: FormData) {
 
 export async function scheduleFollowupMeeting(formData: FormData) {
   await requireOneOfRoles([...CARE_ROLES, "super_admin"], "/workspace");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const caseId = required(formData, "caseId");
   const caseSessionId = required(formData, "caseSessionId");
   const times = meetingTimes(formData);
@@ -109,6 +117,8 @@ export async function scheduleFollowupMeeting(formData: FormData) {
 
 export async function completeCounselingProgram(formData: FormData) {
   const identity = await requireOneOfRoles([...CARE_ROLES, "admin", "super_admin"] as const, "/workspace");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const caseId = required(formData, "caseId");
   const caseSessionId = required(formData, "caseSessionId");
   const rawOverrideConfirmation = formData.get("overrideConfirmation");
@@ -127,6 +137,8 @@ export async function completeCounselingProgram(formData: FormData) {
 
 export async function closeCounselingCaseIncomplete(formData: FormData) {
   const identity = await requireOneOfRoles([...CARE_ROLES, "admin", "super_admin"] as const, "/workspace");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const caseId = required(formData, "caseId");
   const caseSessionId = required(formData, "caseSessionId");
   const reason = required(formData, "closureReason");
@@ -148,6 +160,8 @@ export async function closeCounselingCaseIncomplete(formData: FormData) {
 
 export async function rescheduleSessionMeeting(formData: FormData) {
   await requireOneOfRoles([...CARE_ROLES, "super_admin"], "/workspace");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const caseId = required(formData, "caseId");
   const meetingId = required(formData, "meetingId");
   const times = meetingTimes(formData);
@@ -187,6 +201,8 @@ export async function resendMeetingNotification(formData: FormData) {
 
 export async function resetCounselingJourney(formData: FormData) {
   await requireOneOfRoles(["super_admin"], "/workspace");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   if (!isDevCounselingProject()) return { error: "Counseling journey reset is available only in DEV." };
   const caseId = required(formData, "caseId");
   const confirmation = formData.get("confirmation");

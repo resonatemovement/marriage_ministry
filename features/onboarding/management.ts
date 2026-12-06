@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireWorkspace } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 import { normalizePhone } from "./phone";
 import { isValidPhone } from "./phone";
 import { isProfilePhotoUpload, removeNewProfilePhoto, storeProfilePhoto } from "./profile-photo-server";
@@ -14,6 +15,8 @@ type ManagementClient = { rpc(name: "admin_assert_incomplete_profile" | "admin_u
 function value(formData: FormData, name: string) { const raw = formData.get(name); return typeof raw === "string" ? raw.trim() : ""; }
 
 export async function recoverIncompleteProfile(formData: FormData): Promise<Result> {
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const profileId = value(formData, "profileId");
   const firstName = value(formData, "firstName");
   const lastName = value(formData, "lastName");
@@ -29,6 +32,8 @@ export async function recoverIncompleteProfile(formData: FormData): Promise<Resu
 }
 
 export async function updateOwnProfile(formData: FormData): Promise<Result> {
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const firstName = value(formData, "firstName"); const lastName = value(formData, "lastName"); const phone = value(formData, "phone");
   if (!firstName || !lastName || !phone || !isValidPhone(phone)) return { error: "Enter a first name, last name, and valid phone number." };
   const client = (await createServerSupabaseClient()) as unknown as ManagementClient & { rpc(name: "update_own_profile", args: Record<string, unknown>): Promise<{ error: { message: string } | null }> };
@@ -39,6 +44,8 @@ export async function updateOwnProfile(formData: FormData): Promise<Result> {
 }
 
 export async function completeIncompleteProfile(profileId: string): Promise<Result> {
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   if (!profileId) return { error: "Profile is required." };
   await requireWorkspace("admin", `/people/${profileId}`);
   const client = (await createServerSupabaseClient()) as unknown as ManagementClient;
@@ -49,6 +56,8 @@ export async function completeIncompleteProfile(profileId: string): Promise<Resu
 }
 
 export async function uploadAdminProfilePhoto(formData: FormData): Promise<Result> {
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const profileId = value(formData, "profileId");
   const file = formData.get("photo");
   if (!profileId) return { error: "Profile is required." };
