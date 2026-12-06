@@ -103,6 +103,30 @@ describe("Homework Builder shell", () => {
     expect(markup.match(/>Edit<\/button>/g)).toHaveLength(5);
   });
 
+  it("uses stable SSR accessibility IDs for Homework dragging and unique IDs for sibling contexts", () => {
+    const sortableDraft = { ...emptyDraft, blocks: [
+      { id: "sortable-rich", homeworkBlockId: "sortable-rich", blockType: "rich_text", position: 0, title: "Reading", richTextContent: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Read this" }] }] }, url: null, description: null },
+    ] };
+    const renderBuilder = () => renderToStaticMarkup(createElement(HomeworkEditorProvider, { initialDraft: sortableDraft }, createElement(HomeworkBuilderContent, { result: { draft: sortableDraft } })));
+    const firstRender = renderBuilder();
+    const secondRender = renderBuilder();
+    const describedBy = (markup: string) => [...markup.matchAll(/aria-describedby="([^"]+)"/g)].map((match) => match[1]);
+    const firstId = describedBy(firstRender)[0];
+
+    expect(firstId).toBeDefined();
+    expect(describedBy(secondRender)).toEqual([firstId]);
+
+    const siblingContexts = renderToStaticMarkup(createElement(HomeworkEditorProvider, { initialDraft: sortableDraft },
+      createElement("div", null,
+        createElement(HomeworkBuilderContent, { key: "first", result: { draft: sortableDraft } }),
+        createElement(HomeworkBuilderContent, { key: "second", result: { draft: sortableDraft } }),
+      ),
+    ));
+    const siblingIds = describedBy(siblingContexts);
+    expect(siblingIds).toHaveLength(2);
+    expect(new Set(siblingIds).size).toBe(2);
+  });
+
   it("contains long Homework titles and prompt text while keeping card actions in a narrow-screen row", () => {
     const longTitle = "A very long Homework title that should wrap instead of forcing its card wider";
     const longPrompt = "unbroken".repeat(30);

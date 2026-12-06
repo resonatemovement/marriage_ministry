@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ArrowDown, ArrowUp, Circle, Columns2, FileText, GripVertical, Link2, MoreHorizontal, Plus, Square, TextCursorInput, Trash2 } from "lucide-react";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -282,6 +282,7 @@ function HomeworkRows({ blocks, pages, edit, duplicate, requestDelete, moveToPag
   reorder: (activeKey: string, overKey: string) => void;
   highlightedBlockKey: string | null;
 }) {
+  const dndContextId = useId();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 5 } }),
@@ -290,7 +291,7 @@ function HomeworkRows({ blocks, pages, edit, duplicate, requestDelete, moveToPag
   function onDragEnd({ active, over }: DragEndEvent) {
     if (over && active.id !== over.id) reorder(String(active.id), String(over.id));
   }
-  return <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+  return <DndContext id={dndContextId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
     <SortableContext items={blocks.map((block) => block.key)} strategy={verticalListSortingStrategy}>
       <div className="mt-4 grid min-w-0 w-full max-w-full gap-3">{blocks.map((block) => <HomeworkRow key={block.key} block={block} blocks={blocks} pages={pages} reorder={reorder} edit={edit} duplicate={duplicate} requestDelete={requestDelete} moveToPage={moveToPage} highlighted={highlightedBlockKey === block.key} />)}</div>
     </SortableContext>
