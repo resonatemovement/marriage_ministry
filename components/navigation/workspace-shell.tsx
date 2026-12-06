@@ -27,9 +27,9 @@ export async function WorkspaceShell({
 
   return (
     <div className="min-h-screen bg-background">
-      <AppSidebar activeHref={activeHref} items={items} displayName={identity.displayName} workspaceLabel={getWorkspaceDefinition(workspace).label} workspaces={identity.workspaces} activeWorkspace={workspace} />
+      <AppSidebar activeHref={activeHref} items={items} displayName={identity.displayName} workspaceLabel={getWorkspaceDefinition(workspace).label} workspaces={identity.workspaces} activeWorkspace={workspace} isSuperAdmin={identity.roles.includes("super_admin")} />
       <div className="lg:pl-64">
-        <MobileAppHeader activeHref={activeHref} workspace={workspace} displayName={identity.displayName} workspaceLabel={getWorkspaceDefinition(workspace).label} workspaces={identity.workspaces} activeWorkspace={workspace} />
+        <MobileAppHeader activeHref={activeHref} workspace={workspace} displayName={identity.displayName} workspaceLabel={getWorkspaceDefinition(workspace).label} workspaces={identity.workspaces} activeWorkspace={workspace} isSuperAdmin={identity.roles.includes("super_admin")} />
         {notifications ? <><InAppNotificationRealtime profileId={identity.id} /><div className="mx-auto max-w-[1100px] px-5 pt-4 sm:px-8 lg:px-10"><InAppNotificationMenu key={notifications.map(({ id, read_at }) => `${id}:${read_at ?? ""}`).join("|")} notifications={notifications} /></div></> : null}
         {children}
       </div>
