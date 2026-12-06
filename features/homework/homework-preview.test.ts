@@ -8,8 +8,8 @@ import type { StagedHomeworkBlock } from "./homework-editor-model";
 vi.mock("@/features/session-builder/rich-text-editor", async () => {
   const React = await import("react");
   return {
-    RichTextReadOnly: ({ content, contentClassName }: { content: Record<string, unknown>; contentClassName?: string }) =>
-      React.createElement("pre", { "data-rich-text": true, className: contentClassName }, JSON.stringify(content)),
+    RichTextReadOnly: ({ content, compact, contentClassName }: { content: Record<string, unknown>; compact?: boolean; contentClassName?: string }) =>
+      React.createElement("pre", { "data-rich-text": true, "data-compact": compact ? "true" : undefined, className: contentClassName }, JSON.stringify(content)),
   };
 });
 
@@ -35,7 +35,7 @@ describe("Homework Preview content", () => {
     ]).blocks;
     const markup = render(block);
 
-    expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><h2 class="font-heading text-lg font-bold text-text-primary">Reading</h2><pre data-rich-text="true" class="mx-0 w-full max-w-none p-0 text-left [&amp;_.tiptap&gt;*:first-child]:mt-0 [&amp;_.tiptap&gt;*:last-child]:mb-0">');
+    expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><h2 class="font-heading text-lg font-bold text-text-primary">Reading</h2><pre data-rich-text="true" data-compact="true" class="mx-0 w-full max-w-none p-0 text-left [&amp;_.tiptap&gt;*:first-child]:mt-0 [&amp;_.tiptap&gt;*:last-child]:mb-0">');
     expect(markup).toContain("Body copy");
     expect(homeworkRichTextClassName).toContain("[&_.tiptap>*:first-child]:mt-0");
     expect(homeworkRichTextClassName).toContain("[&_.tiptap>*:last-child]:mb-0");
@@ -57,26 +57,35 @@ describe("Homework Preview content", () => {
     expect(markup).toContain("Published body");
     expect(markup).not.toContain("<h2 class=\"font-heading text-lg font-bold text-text-primary\"></h2>");
     expect(markup).not.toContain(">null</h2>");
-    expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><pre data-rich-text="true" class="mx-0 w-full max-w-none p-0 text-left [&amp;_.tiptap&gt;*:first-child]:mt-0 [&amp;_.tiptap&gt;*:last-child]:mb-0">');
+    expect(markup).toContain('<section class="min-w-0 w-full text-left grid gap-3"><pre data-rich-text="true" data-compact="true" class="mx-0 w-full max-w-none p-0 text-left [&amp;_.tiptap&gt;*:first-child]:mt-0 [&amp;_.tiptap&gt;*:last-child]:mb-0">');
   });
 
-  it("keeps authored paragraph breaks while naturally spacing consecutive instructions and questions", () => {
+  it("uses compact Rich Text for the published Step 1 → question A sequence", () => {
     const authoredRichText = {
       type: "doc",
       content: [
-        { type: "paragraph", content: [{ type: "text", text: "First authored paragraph." }] },
-        { type: "paragraph", content: [{ type: "text", text: "Second authored paragraph." }] },
+        { type: "paragraph", content: [{ type: "text", text: "To process the situation and understand what might be fueling any negative beliefs or behaviors of" }] },
+        { type: "paragraph", content: [{ type: "text", text: "the “old self”. “take every thought captive to obey Christ” (2 Cor 10:5)." }] },
+      ],
+    };
+    const questionContent = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "A) Ask God to help you remember the situation and become aware of: 1) thoughts, 2) feelings, 3)" }] },
+        { type: "paragraph", content: [{ type: "text", text: "worries or fears, and 4) false beliefs. Write these down." }] },
       ],
     };
     const blocks = homeworkEditorStateFromRows("draft-id", [
       { id: "instructions", homeworkBlockId: "instructions-block", blockType: "rich_text", position: 0, title: "Step 1: RECOGNIZE", richTextContent: authoredRichText, url: null, description: null },
-      { id: "question", homeworkBlockId: "question-block", blockType: "long_answer", position: 1, title: null, richTextContent: documentWithText("Question A"), url: null, description: null },
+      { id: "question", homeworkBlockId: "question-block", blockType: "long_answer", position: 1, title: null, richTextContent: questionContent, url: null, description: null },
     ]).blocks;
     const markup = render(blocks);
 
     expect(markup).toContain('class="grid gap-5"');
-    expect(markup.indexOf("First authored paragraph.")).toBeLessThan(markup.indexOf("Second authored paragraph."));
-    expect(markup.indexOf("Second authored paragraph.")).toBeLessThan(markup.indexOf("Question A"));
+    expect(markup).toContain('<pre data-rich-text="true" data-compact="true" class="mx-0 w-full max-w-none p-0 text-left');
+    expect(markup.indexOf("To process the situation")).toBeLessThan(markup.indexOf("old self”"));
+    expect(markup.indexOf("old self”")).toBeLessThan(markup.indexOf("A) Ask God"));
+    expect(markup.indexOf("A) Ask God")).toBeLessThan(markup.indexOf("worries or fears"));
     expect(markup).not.toContain("min-h-40");
   });
 

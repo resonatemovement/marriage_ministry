@@ -48,7 +48,7 @@ function HomeworkPreviewBlock({ block }: { block: StagedHomeworkBlock }) {
 
     return <HomeworkContentBlock className="grid gap-3">
       {block.title?.trim() ? <h2 className="font-heading text-lg font-bold text-text-primary">{block.title}</h2> : null}
-      <RichTextReadOnly content={block.richTextContent} contentClassName={homeworkRichTextClassName} />
+      <RichTextReadOnly content={block.richTextContent} compact contentClassName={homeworkRichTextClassName} />
     </HomeworkContentBlock>;
   }
 

@@ -1,7 +1,16 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 5, 2026
-Current working branch: `feature/counselor-material`; Homework spacing and Side-by-Side alignment are the latest task, with implementation and validation recorded below. Preserve unrelated dirty `AGENTS.md`, `.env.example`, and `next-env.d.ts` edits and all eight stashes.
+Current working branch: `feature/counselor-material`; the latest task fixes excess height in Admin Homework Preview. Preserve unrelated dirty `AGENTS.md`, `.env.example`, and `next-env.d.ts` edits and all eight stashes.
 Repository: resonatemovement/marriage_ministry
+
+## Persistent Homework Preview Blank Space (December 5, 2026)
+
+- **Confirmed source:** Read-only inspection of DEV project `lctkqjjkhpyootwvttvj` found Session `a9fd02be-c25f-4653-9447-8111fbc1b7c4`, published Homework version 2, with “Step 1: RECOGNIZE” at position 1 and question A at position 2. The Step 1 Rich Text JSON contains two substantive paragraphs, with no empty trailing paragraph, blank node, or hard break. No answer/progress records were queried.
+- **Root cause:** Admin Session Builder Preview passed the `rich_text` Homework block to `RichTextReadOnly` without `compact`. The shared non-compact reader adds `min-h-40` (10rem/160px) to its content surface, leaving a large reserved blank area after the short Step 1 instructions. Couple Homework, Counselor review, and Admin long-answer question prompts already use compact rendering. The prior 20px block gap was not the cause.
+- **Correction:** Admin Homework Preview now passes `compact` for `rich_text` blocks as well, preserving authored paragraph spacing and the shared 20px inter-block gap while removing the unnecessary minimum height. No content normalization or stored-data rewrite was needed. Shared document container, side-by-side layout, response inputs, and permissions are unchanged.
+- **Regression coverage:** The exact published Step 1 → question A content structure is represented in the Preview regression test and verifies compact rendering and block order. The shared Rich Text tests confirm compact read-only content has no `min-h-40` while the standard reader/editor retains its existing minimum height.
+- **Validation:** Focused Preview and Rich Text tests pass (**29/29**). Full Vitest passes (**1,804 passed, 5 skipped; 302 test files passed, 1 skipped**); typecheck, ESLint, production build, and `git diff --check` pass. Authenticated browser/computed element measurements were not available; visual confirmation of the Admin Preview remains pending.
+- **Safety/Git:** Read-only DEV query only; no database, Homework, answer, curriculum, or snapshot changes. No Production access, merge, or deployment. Changes are on `feature/counselor-material`; latest commit/push status is recorded at closeout. Preserve all eight stashes and unrelated `.env.example`, `AGENTS.md`, and `next-env.d.ts` modifications, excluding them from the task commit.
 
 ## Homework Spacing and Side-by-Side Alignment (December 5, 2026)
 
