@@ -51,6 +51,10 @@ describe("Super Admin View as User Stage 1 migration contract", () => {
     expect(start).toContain("private.view_as_actor_is_eligible(actor_id)");
     expect(start).toContain("target_workspace is null");
     expect(start).toContain("private.view_as_subject_holds_workspace(target_subject_id, target_workspace)");
+    expect(start).toContain("safe_workspace text := case");
+    expect(start).toContain("else null");
+    expect(start).toContain("'start_denied', actor_id, target_subject_id, null, safe_workspace, 'not_super_admin'");
+    expect(start).toContain("'start_denied', actor_id, target_subject_id, null, safe_workspace, 'invalid_workspace'");
     expect(start).toContain("pg_advisory_xact_lock");
     expect(start).toContain("'active_session_exists'");
     expect(start).toContain("insert into private.super_admin_view_sessions");

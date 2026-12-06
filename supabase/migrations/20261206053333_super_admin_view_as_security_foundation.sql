@@ -162,6 +162,10 @@ set search_path = ''
 as $$
 declare
   actor_id uuid := (select auth.uid());
+  safe_workspace text := case
+    when target_workspace in ('couple', 'counselor', 'coach', 'campus_lead') then target_workspace
+    else null
+  end;
   existing_session private.super_admin_view_sessions%rowtype;
   new_session_id uuid;
   current_time_value timestamptz := clock_timestamp();
@@ -169,7 +173,7 @@ declare
 begin
   if actor_id is null or not private.view_as_actor_is_eligible(actor_id) then
     perform private.record_view_as_audit_event(
-      'start_denied', actor_id, target_subject_id, null, target_workspace, 'not_super_admin'
+      'start_denied', actor_id, target_subject_id, null, safe_workspace, 'not_super_admin'
     );
     return jsonb_build_object('ok', false, 'code', 'not_super_admin');
   end if;
@@ -177,7 +181,7 @@ begin
   if target_workspace is null
     or target_workspace not in ('couple', 'counselor', 'coach', 'campus_lead') then
     perform private.record_view_as_audit_event(
-      'start_denied', actor_id, target_subject_id, null, null, 'invalid_workspace'
+      'start_denied', actor_id, target_subject_id, null, safe_workspace, 'invalid_workspace'
     );
     return jsonb_build_object('ok', false, 'code', 'invalid_workspace');
   end if;
