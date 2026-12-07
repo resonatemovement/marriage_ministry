@@ -44,7 +44,11 @@ export async function submitPublicIntakeRequest(draft: IntakeDraft): Promise<Pub
 
     const result = await client.rpc("create_intake_request", toCreateIntakeRequestRpcArgs(validation.value));
     if (result.error || !result.data) return { error: publicSubmissionError(new Error(result.error?.message)) };
-    await dispatchIntakeSubmittedNotifications(result.data);
+    try {
+      await dispatchIntakeSubmittedNotifications(result.data);
+    } catch {
+      console.error("Intake receipt dispatch unexpectedly rejected after the request was saved.");
+    }
     return { success: true };
   } catch (error) {
     return { error: publicSubmissionError(error) };
