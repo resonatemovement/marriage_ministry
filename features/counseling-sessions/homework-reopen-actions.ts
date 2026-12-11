@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 
 import { requireOneOfRoles } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 
 export async function reopenParticipantHomework(caseId: string, progressId: string) {
   await requireOneOfRoles(["counselor", "admin", "super_admin"], "/workspace");
+  if (await viewAsWriteBlockMessage()) return { success: false };
   if (!caseId || !progressId) return { success: false };
 
   const supabase = await createServerSupabaseClient();

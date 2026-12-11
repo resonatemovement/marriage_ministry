@@ -1,8 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { counselingSessionQueryFailure } from "./query-diagnostics";
+import { applyCounselorCaseScope } from "./queries";
+
+vi.mock("server-only", () => ({}));
 
 describe("Counseling Sessions query diagnostics", () => {
+  it("applies the selected Counselor allowlist to case, meetings, sessions, and homework queries", () => {
+    const calls: unknown[][] = [];
+    const queries = Array.from({ length: 4 }, () => ({ in(column: string, values: string[]) { calls.push([column, values]); return this; } }));
+    expect(applyCounselorCaseScope(queries, ["case-a"])).toBe(true);
+    expect(calls).toEqual([["id", ["case-a"]], ["counseling_case_id", ["case-a"]], ["counseling_case_id", ["case-a"]], ["counseling_case_id", ["case-a"]]]);
+    calls.length = 0;
+    expect(applyCounselorCaseScope(queries, [])).toBe(false);
+    expect(calls).toEqual([]);
+  });
   it("identifies the failing data source without exposing it to the browser", () => {
     expect(counselingSessionQueryFailure({ error: null }, { error: null }, { error: null }, { error: null }, { error: { code: "42P17", message: "infinite recursion" } }, { error: null }, { error: null })).toEqual({ query: "assignmentsResult", code: "42P17", message: "infinite recursion" });
   });

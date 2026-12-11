@@ -1,38 +1,40 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Dialog } from "radix-ui";
 import { Search, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { focusFirstDialogTextField } from "@/components/ui/dialog-focus";
-import { searchViewAsUsers, type ViewAsUserSearchResult, type ViewAsUserTarget } from "@/features/auth/view-as-user-actions";
+import { searchViewAsUsers, startViewAsUser, type ViewAsUserSearchResult, type ViewAsUserTarget } from "@/features/auth/view-as-user-actions";
+import { nextViewAsSearchQuery, normalizeViewAsSearchQuery } from "@/features/auth/view-as-user";
 import type { ViewAsWorkspaceRole } from "@/features/auth/view-as-user";
 
 type SelectedWorkspace = { profileId: string; role: ViewAsWorkspaceRole };
 
 export function ViewAsUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [searchText, setSearchText] = useState("");
+  const [submittedSearch, setSubmittedSearch] = useState("");
   const [resultState, setResultState] = useState<{ query: string; result: ViewAsUserSearchResult } | null>(null);
   const [selected, setSelected] = useState<SelectedWorkspace | null>(null);
   const [loadingQuery, setLoadingQuery] = useState("");
-  const normalizedSearch = searchText.trim().replace(/\s+/g, " ");
-  const result = resultState?.query === normalizedSearch ? resultState.result : null;
-  const loading = loadingQuery === normalizedSearch;
-  const searchPending = normalizedSearch.length >= 2 && normalizedSearch.length <= 100 && (loading || result === null);
+  const normalizedSearch = normalizeViewAsSearchQuery(searchText);
+  const result = resultState?.query === submittedSearch ? resultState.result : null;
+  const loading = loadingQuery === submittedSearch;
+  const searchPending = submittedSearch.length >= 2 && submittedSearch.length <= 100 && (loading || result === null);
 
   useEffect(() => {
-    if (!open || normalizedSearch.length < 2 || normalizedSearch.length > 100) return;
+    if (!open || submittedSearch.length < 2 || submittedSearch.length > 100) return;
 
     let current = true;
     const timeout = window.setTimeout(() => {
-      setLoadingQuery(normalizedSearch);
-      void searchViewAsUsers(normalizedSearch).then((nextResult) => {
-        if (current) setResultState({ query: normalizedSearch, result: nextResult });
+      setLoadingQuery(submittedSearch);
+      void searchViewAsUsers(submittedSearch).then((nextResult) => {
+        if (current) setResultState({ query: submittedSearch, result: nextResult });
       }).catch(() => {
-        if (current) setResultState({ query: normalizedSearch, result: { status: "unavailable" } });
+        if (current) setResultState({ query: submittedSearch, result: { status: "unavailable" } });
       }).finally(() => {
-        if (current) setLoadingQuery((query) => query === normalizedSearch ? "" : query);
+        if (current) setLoadingQuery((query) => query === submittedSearch ? "" : query);
       });
     }, 250);
 
@@ -40,7 +42,7 @@ export function ViewAsUserDialog({ open, onOpenChange }: { open: boolean; onOpen
       current = false;
       window.clearTimeout(timeout);
     };
-  }, [normalizedSearch, open]);
+  }, [open, submittedSearch]);
 
   const selectedTarget = useMemo(() => {
     if (!selected || result?.status !== "ok") return null;
@@ -52,6 +54,8 @@ export function ViewAsUserDialog({ open, onOpenChange }: { open: boolean; onOpen
   function changeOpen(nextOpen: boolean) {
     if (!nextOpen) {
       setSearchText("");
+      setSubmittedSearch("");
+      setResultState(null);
       setSelected(null);
     }
     onOpenChange(nextOpen);
@@ -64,6 +68,19 @@ export function ViewAsUserDialog({ open, onOpenChange }: { open: boolean; onOpen
       ? "Users could not be loaded. Please try again."
       : null;
 
+  function submitSearch() {
+    const nextQuery = nextViewAsSearchQuery(searchText, submittedSearch);
+    if (nextQuery === null) return;
+    setSubmittedSearch(nextQuery);
+    setResultState(null);
+    setSelected(null);
+  }
+
+  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    submitSearch();
+  }
+
   return (
     <Dialog.Root open={open} onOpenChange={changeOpen}>
       <Dialog.Portal>
@@ -71,82 +88,81 @@ export function ViewAsUserDialog({ open, onOpenChange }: { open: boolean; onOpen
         <Dialog.Content
           aria-describedby="view-as-user-description"
           onOpenAutoFocus={focusFirstDialogTextField}
-          className="fixed inset-x-3 top-1/2 z-50 flex max-h-[90dvh] -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-background shadow-xl sm:left-1/2 sm:right-auto sm:w-[min(600px,calc(100vw-2rem))] sm:-translate-x-1/2"
+          className="fixed inset-x-3 top-1/2 z-50 max-h-[85dvh] -translate-y-1/2 overflow-hidden rounded-xl bg-background shadow-xl sm:left-1/2 sm:right-auto sm:w-[min(760px,calc(100vw-2rem))] sm:-translate-x-1/2"
         >
-          <header className="relative shrink-0 border-b border-border px-4 py-4 pr-12 sm:px-5">
-            <Dialog.Title className="font-heading text-lg font-bold text-text-primary">View as User</Dialog.Title>
+          <header className="relative border-b border-border px-4 py-3 pr-12 sm:px-5">
+            <Dialog.Title className="font-heading text-lg font-bold text-text-primary">Impersonate User</Dialog.Title>
             <Dialog.Description id="view-as-user-description" className="mt-1 text-sm text-text-muted">
-              Select a user to view their workspace in read-only mode.
+              Select an individual and workspace to view in read-only mode.
             </Dialog.Description>
             <Dialog.Close aria-label="Close View as User dialog" className="absolute right-3 top-3 grid size-9 place-items-center rounded-md text-text-muted hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none">
               <X className="size-4" aria-hidden="true" />
             </Dialog.Close>
           </header>
 
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
-            <label className="block text-sm font-semibold text-text-primary" htmlFor="view-as-user-search">Search users</label>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
-              <Input
-                id="view-as-user-search"
-                type="search"
-                autoComplete="off"
-                value={searchText}
-                onChange={(event) => { setSearchText(event.target.value); setSelected(null); }}
-                placeholder="Name or email"
-                aria-controls="view-as-user-results"
-                aria-invalid={tooLong || undefined}
-                className="pl-9 text-base sm:text-sm"
-              />
+          <div className="px-4 py-3 sm:px-5">
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold text-text-primary" htmlFor="view-as-user-search">Search users</label>
+              <form onSubmit={handleSearchSubmit} className="relative">
+                <Input
+                  id="view-as-user-search"
+                  type="search"
+                  autoComplete="off"
+                  value={searchText}
+                  onChange={(event) => setSearchText(event.target.value)}
+                  placeholder="Name, email, or team"
+                  aria-controls="view-as-user-results"
+                  aria-invalid={tooLong || undefined}
+                  className="pr-10 text-base sm:text-sm"
+                />
+                <button type="submit" aria-label="Search users" className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-text-muted transition-colors hover:bg-surface-muted hover:text-text-primary focus-visible:bg-surface-muted focus-visible:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/50">
+                  <Search className="size-4" aria-hidden="true" />
+                </button>
+              </form>
+              {tooLong ? <p className="text-sm text-danger-strong">Search must be 100 characters or fewer.</p> : null}
             </div>
-            {tooLong ? <p className="text-sm text-danger-strong">Search must be 100 characters or fewer.</p> : null}
-            <div id="view-as-user-results" aria-live="polite" aria-busy={searchPending}>
+            <div id="view-as-user-results" className="min-h-32 max-h-[min(24rem,50dvh)] overflow-y-auto pt-3" aria-live="polite" aria-busy={searchPending}>
               {searchPending ? <p className="py-4 text-center text-sm text-text-muted">Searching users…</p> : null}
               {!searchPending && statusText ? <p role="alert" className="py-4 text-center text-sm text-danger-strong">{statusText}</p> : null}
-              {!searchPending && !statusText && normalizedSearch.length < 2 ? <p className="py-4 text-center text-sm text-text-muted">Enter at least 2 characters to search.</p> : null}
-              {!searchPending && !statusText && !tooLong && normalizedSearch.length >= 2 && result?.status === "ok" && !result.users.length ? <p className="py-4 text-center text-sm text-text-muted">No eligible users found.</p> : null}
+              {!searchPending && !statusText && submittedSearch.length < 2 ? <p className="py-4 text-center text-sm text-text-muted">Enter at least 2 characters to search.</p> : null}
+              {!searchPending && !statusText && submittedSearch.length >= 2 && result?.status === "ok" && !result.users.length ? <p className="py-4 text-center text-sm text-text-muted">No eligible users found.</p> : null}
               {!searchPending && result?.status === "ok" && result.users.length ? (
-                <ul className="space-y-2">
-                  {result.users.map((user: ViewAsUserTarget) => (
-                    <li key={user.id} className="min-w-0 rounded-lg border border-border p-3">
-                      <p className="break-words text-sm font-semibold text-text-primary">{user.displayName}</p>
-                      {user.email ? <p className="mt-0.5 break-all text-xs text-text-muted">{user.email}</p> : null}
-                      <fieldset className="mt-3">
-                        <legend className="mb-1.5 text-xs font-semibold text-text-muted">Workspace</legend>
-                        <div className="flex flex-wrap gap-x-4 gap-y-2">
-                          {user.workspaces.map(({ role, label }) => {
-                            const checked = selected?.profileId === user.id && selected.role === role;
-                            return (
-                              <label key={role} className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm text-text-primary">
-                                <input
-                                  type="radio"
-                                  name={`view-as-user-${user.id}`}
-                                  value={role}
-                                  checked={checked}
-                                  onChange={() => setSelected({ profileId: user.id, role })}
-                                  className="size-4 accent-brand-primary"
-                                />
-                                {label}
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </fieldset>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <div className="mb-1 hidden grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)] gap-3 px-3 text-[11px] font-semibold uppercase tracking-wide text-text-muted sm:grid" aria-hidden="true">
+                    <span>Individual</span>
+                    <span>Role</span>
+                    <span>Team</span>
+                  </div>
+                  <ul className="overflow-hidden rounded-lg border border-border divide-y divide-border">
+                  {result.users.map((user: ViewAsUserTarget) => {
+                    const singleWorkspace = user.workspaces.length === 1;
+                    const primaryWorkspace = user.workspaces[0];
+                    const selectedProfile = selected?.profileId === user.id;
+                    const gridClassName = "grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)] sm:gap-3";
+                    const profileDetails = <div className="min-w-0"><span className="block truncate text-sm font-semibold text-text-primary" title={user.displayName}>{user.displayName}</span>{user.email ? <span className="block truncate text-xs text-text-muted" title={user.email}>{user.email}</span> : null}</div>;
+                    const roleCell = <div className="min-w-0 pl-9 text-xs text-text-muted sm:pl-0">{user.workspaces.map(({ role, label }) => <span key={`${user.id}-${role}-label`} className="block truncate" title={label}>{label}</span>)}</div>;
+                    const teamCell = <div className="min-w-0 pl-9 text-xs text-text-muted sm:pl-0">{user.workspaces.map(({ role, teamName }) => <span key={`${user.id}-${role}-team`} className="block truncate" title={teamName ?? undefined}>{teamName ?? "—"}</span>)}</div>;
+                    const profileCell = singleWorkspace && primaryWorkspace
+                      ? <div className="flex min-w-0 items-start gap-2"><input type="radio" name={`view-as-user-${user.id}`} value={primaryWorkspace.role} checked={selected?.profileId === user.id && selected.role === primaryWorkspace.role} onChange={() => setSelected({ profileId: user.id, role: primaryWorkspace.role })} aria-label={[primaryWorkspace.label, primaryWorkspace.teamName].filter(Boolean).join(" · ")} className="mt-0.5 size-4 shrink-0 accent-brand-primary" />{profileDetails}</div>
+                      : <div className="flex min-w-0 items-start gap-2"><div className="flex shrink-0 flex-col gap-1 pt-0.5" role="radiogroup" aria-label={`Workspace for ${user.displayName}`}>{user.workspaces.map(({ role, label, teamName }) => { const workspaceDescription = [label, teamName].filter(Boolean).join(" · "); return <label key={`${user.id}-${role}`} className="grid size-7 cursor-pointer place-items-center rounded-md transition-colors hover:bg-surface-muted focus-within:bg-surface-muted focus-within:ring-2 focus-within:ring-brand-primary/50" title={workspaceDescription}><input type="radio" name={`view-as-user-${user.id}`} value={role} checked={selected?.profileId === user.id && selected.role === role} onChange={() => setSelected({ profileId: user.id, role })} aria-label={workspaceDescription} className="size-4 accent-brand-primary" /></label>; })}</div>{profileDetails}</div>;
+                    const rowCells = <>{profileCell}{roleCell}{teamCell}</>;
+                    return <li key={user.id} className={`min-h-16 min-w-0 px-3 py-2 transition-colors hover:bg-surface-muted ${selectedProfile ? "bg-brand-primary/5" : ""}`}>{singleWorkspace ? <label className={`${gridClassName} cursor-pointer focus-within:bg-surface-muted focus-within:ring-2 focus-within:ring-brand-primary/50`}>{rowCells}</label> : <div className={gridClassName}>{rowCells}</div>}</li>;
+                  })}
+                  </ul>
+                </>
               ) : null}
             </div>
           </div>
 
-          <footer className="shrink-0 border-t border-border px-4 py-3 sm:px-5">
-            {selectedTarget ? <p className="mb-2 break-words text-xs text-text-muted">Selected: {selectedTarget.user.displayName} · {selectedTarget.workspace.label}</p> : null}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs leading-relaxed text-text-muted">View as User will be available after security setup is complete.</p>
-              <button type="button" disabled className="min-h-10 w-full shrink-0 cursor-not-allowed rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white opacity-50 sm:w-auto">
-                View as User
+          <footer className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 sm:px-5">
+            <p className="min-w-0 truncate text-xs text-text-muted">{selectedTarget ? `Selected: ${selectedTarget.user.displayName}` : "Select an individual"}</p>
+            <form action={startViewAsUser} className="shrink-0">
+              <input type="hidden" name="targetProfileId" value={selectedTarget?.user.id ?? ""} />
+              <input type="hidden" name="workspace" value={selectedTarget?.workspace.role ?? ""} />
+              <button type="submit" disabled={!selectedTarget} className="min-h-9 rounded-md bg-brand-primary px-4 py-1.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                Impersonate User
               </button>
-            </div>
+            </form>
           </footer>
         </Dialog.Content>
       </Dialog.Portal>

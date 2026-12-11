@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ requireOneOfRoles: vi.fn(), rpc: vi.fn(), revalidatePath: vi.fn() }));
+const mocks = vi.hoisted(() => ({ requireOneOfRoles: vi.fn(), rpc: vi.fn(), revalidatePath: vi.fn(), writeBlock: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/auth/session", () => ({ requireOneOfRoles: mocks.requireOneOfRoles }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: vi.fn(async () => ({ rpc: mocks.rpc })) }));
+vi.mock("@/features/auth/view-as-context", () => ({ viewAsWriteBlockMessage: mocks.writeBlock }));
 
 import { reopenParticipantHomework } from "./homework-reopen-actions";
 
@@ -12,6 +13,7 @@ describe("reopenParticipantHomework server action", () => {
     vi.clearAllMocks();
     mocks.requireOneOfRoles.mockResolvedValue({ id: "counselor-a", roles: ["counselor"] });
     mocks.rpc.mockResolvedValue({ data: "case-session-1", error: null });
+    mocks.writeBlock.mockResolvedValue(null);
   });
 
   it("uses the atomic RPC and refreshes the affected Case and Couple Session", async () => {
@@ -27,5 +29,11 @@ describe("reopenParticipantHomework server action", () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { code: "P0001" } });
     await expect(reopenParticipantHomework("case-1", "progress-1")).resolves.toEqual({ success: false });
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("rejects View As writes before calling the reopen RPC", async () => {
+    mocks.writeBlock.mockResolvedValue("Changes are disabled while viewing as another user.");
+    await expect(reopenParticipantHomework("case-1", "progress-1")).resolves.toEqual({ success: false });
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

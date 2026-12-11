@@ -61,6 +61,18 @@ describe("SessionsWorkspace", () => {
     expect(markup).not.toContain("Accepting New Couples");
   });
 
+  it("keeps assigned cases visible but hides availability controls during impersonation", () => {
+    const markup = renderToStaticMarkup(createElement(SessionsWorkspace, {
+      cards: [card],
+      availability: { teamId: "team-1", acceptingNewCouples: true },
+      readOnly: true,
+    }));
+    expect(markup).toContain('href="/workspace/cases/case-1"');
+    expect(markup).toContain("View assigned counseling cases, current Sessions, and progress.");
+    expect(markup).not.toContain("Accepting New Couples");
+    expect(markup).not.toContain("<button");
+  });
+
   it("shows an accurate empty state for a Coach with no assigned cases", () => {
     const markup = renderToStaticMarkup(createElement(SessionsWorkspace, { cards: [], isCoachWorkspace: true }));
     expect(markup).toContain("Pending couple assignment");

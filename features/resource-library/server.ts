@@ -5,7 +5,8 @@ import { getAuthenticatedIdentity } from "@/lib/auth/session";
 import { hasAdministrativeAccess } from "@/lib/counseling/domain";
 import { getSupabaseEnvironment } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { assertViewAsPrivilegedResourceReadAllowed, assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
+import { assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
+import { getCoupleReadContext } from "@/features/couple-workspace/read-context";
 import type { Database } from "@/types/database.generated";
 import { canBrowseResources, RESOURCE_POLICY, sanitizeResourceFilename, validateResourceMetadata, type ResourceCategory, type ResourceMetadata } from "./policy";
 import { finalizeResourceUpload, prepareResourceUpload, type MaintenanceResult, type ResourceUploadStore, type UploadRequest } from "./uploads";
@@ -25,10 +26,9 @@ function unwrap<T>(result: { data: T; error: { message: string } | null }): NonN
 }
 
 async function context() {
-  await assertViewAsPrivilegedResourceReadAllowed();
   const client = await createServerSupabaseClient();
   const identity = await getAuthenticatedIdentity();
-  if (!identity || identity.accountStage !== "active") throw new Error("Not authorized");
+  if (!identity || identity.accountStage !== "active" || identity.isImpersonating) throw new Error("Not authorized");
   const actor = { id: identity.id, roles: identity.roles };
   if (!canBrowseResources(actor)) throw new Error("Not authorized");
   return { client, actor };
@@ -141,18 +141,23 @@ export async function editResourceMetadata(resourceId: string, metadata: Resourc
 }
 
 export async function signedResourceAccess(resourceId: string, options: { versionId?: string; download?: boolean } = {}) {
-  await assertViewAsPrivilegedResourceReadAllowed();
   const identity = await getAuthenticatedIdentity();
   if (!identity || identity.accountStage !== "active") throw new Error("Not authorized");
-  const client = await createServerSupabaseClient();
+  const coupleContext = identity.isImpersonating ? await getCoupleReadContext(identity.id) : null;
+  if (identity.isImpersonating && !coupleContext) throw new Error("Not authorized");
+  const client = coupleContext?.client ?? await createServerSupabaseClient();
   const mayBrowse = canBrowseResources({ id: identity.id, roles: identity.roles });
   let versionId = options.versionId;
   if (!mayBrowse) {
     if (!identity.roles.includes("couple") || !versionId) throw new Error("Not authorized");
-    const { data: teamRows, error: teamError } = await client.rpc("get_current_couple_case_team");
-    const team = teamRows?.[0];
-    if (teamError || !team) throw new Error("Not authorized");
-    const { data: sessions, error: sessionError } = await client.from("case_sessions").select("id").eq("counseling_case_id", team.counseling_case_id).in("status", ["active", "completed"]);
+    let caseId = coupleContext?.caseId;
+    if (!caseId) {
+      const { data: teamRows, error: teamError } = await client.rpc("get_current_couple_case_team");
+      const team = teamRows?.[0];
+      if (teamError || !team) throw new Error("Not authorized");
+      caseId = team.counseling_case_id;
+    }
+    const { data: sessions, error: sessionError } = await client.from("case_sessions").select("id").eq("counseling_case_id", caseId).in("status", ["active", "completed"]);
     if (sessionError || !sessions?.length) throw new Error("Not authorized");
     const { data: pinnedBlock, error: blockError } = await client.from("case_session_material_blocks").select("id").in("case_session_id", sessions.map(({ id }) => id)).eq("resource_id", resourceId).eq("resource_version_id", versionId).limit(1).maybeSingle();
     if (blockError || !pinnedBlock) throw new Error("Not authorized");
@@ -169,7 +174,6 @@ export async function signedResourceAccess(resourceId: string, options: { versio
 
 export async function signedResourcePreviews(resourceIds: readonly string[]) {
   if (!resourceIds.length) return {} as Record<string, string>;
-  await assertViewAsPrivilegedResourceReadAllowed();
   const { client } = await context();
   const rows = unwrap(await client.from("resources")
     .select("id, resource_versions!resources_current_version_fk(storage_path)")

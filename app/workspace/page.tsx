@@ -7,12 +7,12 @@ import { getCampusLeadCoachNodes, getCoachCounselorNodes } from "@/features/coun
 import { CampusLeadCoachesRail, CoachCounselorsRail } from "@/features/counseling-sessions/workspace-rail";
 import { CoupleWorkspace } from "@/features/couple-workspace/workspace";
 import { getCoupleWorkspaceData } from "@/features/couple-workspace/queries";
-import { getCouplePrepareEnrichDocument } from "@/features/prepare-enrich/server";
+import { getOptionalCouplePrepareEnrichDocument } from "@/features/prepare-enrich/server";
 import { getMyCounselingTeamAvailability } from "@/features/counseling-sessions/team-availability";
 import { requireActiveWorkspace } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 
-export default async function WorkspaceRoute() {
+export default async function WorkspaceRoute({ searchParams }: { searchParams?: Promise<{ prepareEnrichError?: string | string[] }> }) {
   const { identity, workspace } = await requireActiveWorkspace("/workspace");
 
   if (workspace === "campus_lead" || workspace === "coach" || workspace === "counselor") {
@@ -22,16 +22,18 @@ export default async function WorkspaceRoute() {
       return <WorkspaceShell workspace="campus_lead" activeHref="/workspace" identity={identity}><SessionsWorkspace cards={cards} workspaceRail={<CampusLeadCoachesRail coaches={coachNodes} />} availability={availability} /></WorkspaceShell>;
     }
     if (workspace === "coach") {
-      const [cards, counselors, availability] = await Promise.all([getCounselingSessionCards(workspace), getCurrentCoachCounselors(), getMyCounselingTeamAvailability(workspace)]);
+      const [cards, counselors, availability] = await Promise.all([getCounselingSessionCards(workspace), getCurrentCoachCounselors(), identity.isImpersonating ? null : getMyCounselingTeamAvailability(workspace)]);
       const counselorNodes = await getCoachCounselorNodes(counselors);
-      return <WorkspaceShell workspace="coach" activeHref="/workspace" identity={identity}><SessionsWorkspace cards={cards} workspaceRail={<CoachCounselorsRail counselors={counselorNodes} />} isCoachWorkspace availability={availability} /></WorkspaceShell>;
+      return <WorkspaceShell workspace="coach" activeHref="/workspace" identity={identity}><SessionsWorkspace cards={cards} workspaceRail={<CoachCounselorsRail counselors={counselorNodes} />} isCoachWorkspace availability={availability} readOnly={identity.isImpersonating} /></WorkspaceShell>;
     }
-    const [cards, availability] = await Promise.all([getCounselingSessionCards(workspace), getMyCounselingTeamAvailability(workspace)]);
-    return <WorkspaceShell workspace="counselor" activeHref="/workspace" identity={identity}><SessionsWorkspace cards={cards} availability={availability} /></WorkspaceShell>;
+    const [cards, availability] = await Promise.all([getCounselingSessionCards(workspace), identity.isImpersonating ? null : getMyCounselingTeamAvailability(workspace)]);
+    return <WorkspaceShell workspace="counselor" activeHref="/workspace" identity={identity}><SessionsWorkspace cards={cards} availability={availability} readOnly={identity.isImpersonating} /></WorkspaceShell>;
   }
   if (workspace === "couple") {
-    const [data, prepareEnrich] = await Promise.all([getCoupleWorkspaceData(identity.id), getCouplePrepareEnrichDocument()]);
-    return <WorkspaceShell workspace="couple" activeHref="/workspace" identity={identity}><CoupleWorkspace data={data} prepareEnrich={prepareEnrich} /></WorkspaceShell>;
+    const [data, prepareEnrich] = await Promise.all([getCoupleWorkspaceData(identity.id), getOptionalCouplePrepareEnrichDocument(identity.id)]);
+    const params = await searchParams;
+    const prepareEnrichError = params?.prepareEnrichError === "1";
+    return <WorkspaceShell workspace="couple" activeHref="/workspace" identity={identity}><CoupleWorkspace data={data} prepareEnrich={prepareEnrich.document} prepareEnrichUnavailable={prepareEnrich.unavailable || prepareEnrichError} readOnly={identity.isImpersonating} /></WorkspaceShell>;
   }
   if (workspace === "admin") redirect("/dashboard");
   return <WorkspaceShell workspace={workspace} activeHref="/workspace" identity={identity}><WorkspacePlaceholder workspace={workspace} identity={identity} /></WorkspaceShell>;

@@ -2,6 +2,8 @@ import "server-only";
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { canReadSharedDashboard } from "./data";
+import { getRequestIdentity } from "@/lib/auth/request-identity";
+import { getCurrentCampusLeadTeamScope } from "@/features/counseling-sessions/workspace-queries";
 import { mapDashboardAvailabilityTeams, type DashboardAvailabilityTeam } from "./team-availability";
 
 export type DashboardTeamAvailabilityResult = {
@@ -10,6 +12,15 @@ export type DashboardTeamAvailabilityResult = {
 };
 
 export async function getDashboardTeamAvailability(): Promise<DashboardTeamAvailabilityResult> {
+  if ((await getRequestIdentity())?.isImpersonating) {
+    const scope = await getCurrentCampusLeadTeamScope();
+    const allowed = new Set([...scope.ownTeamIds, ...scope.coachTeamIds, ...scope.counselorTeamIds]);
+    if (!scope.ownTeamIds.length) return { teams: null, error: "unauthorized" };
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase.rpc("get_dashboard_team_availability");
+    if (error || !Array.isArray(data)) return { teams: null, error: "unavailable" };
+    return { teams: mapDashboardAvailabilityTeams(data).filter((team) => allowed.has(team.id)), error: null };
+  }
   const supabase = await createServerSupabaseClient();
   const { data: claims, error: claimsError } = await supabase.auth.getClaims();
   const profileId = claims?.claims?.sub;

@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const createServerSupabaseClient = vi.hoisted(() => vi.fn());
+const state = vi.hoisted(() => ({ createServerSupabaseClient: vi.fn(), identity: vi.fn(async (): Promise<{ isImpersonating: boolean; effectiveIdentity?: { id: string; roles: string[] } }> => ({ isImpersonating: false })) }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient }));
+vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: state.createServerSupabaseClient }));
 vi.mock("@/lib/storage/profile-photo", () => ({ getProfilePhotoUrl: vi.fn() }));
+vi.mock("@/lib/auth/request-identity", () => ({ getRequestIdentity: state.identity }));
+vi.mock("@/features/counseling-sessions/view-as-scope", () => ({ getImpersonatedCampusLeadCaseAccess: vi.fn(async (caseId: string) => caseId === "case-id" ? { kind: "direct", teamId: "lead-team" } : null), getImpersonatedCounselorCaseScope: vi.fn(async () => ({ caseIds: ["case-id"], coupleContactCaseIds: [] })), getImpersonatedCoachCaseScope: vi.fn(async () => ({ caseIds: ["case-id"], coupleContactCaseIds: ["case-id"] })) }));
 
 import { getCounselingContactDetail, getCurrentCoupleCounselor } from "./queries";
 
 describe("counseling contact RPC queries", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); state.identity.mockResolvedValue({ isImpersonating: false }); });
 
   const coupleRows = () => [
     { group_id: "couple-id", group_name: "Pending Couple invitation", group_type: "couple", assignment_type: "couple", campus_name: "Test Campus", member_id: "female-id", first_name: "Alex", last_name: "Partner", email: "alex@example.test", phone: null, photo_path: null, profile_status: "active", onboarding_completed_at: "2026-01-01T00:00:00Z", roles: ["couple"], gender: "female", case_status: "in_progress" },
@@ -17,7 +19,7 @@ describe("counseling contact RPC queries", () => {
   ];
 
   function mockContactRows(data: unknown) {
-    createServerSupabaseClient.mockResolvedValue({ rpc: vi.fn().mockResolvedValue({ data, error: null }) });
+    state.createServerSupabaseClient.mockResolvedValue({ rpc: vi.fn().mockResolvedValue({ data, error: null }) });
   }
 
   it("invokes contact RPCs through the Supabase client instance", async () => {
@@ -32,7 +34,7 @@ describe("counseling contact RPC queries", () => {
         });
       }),
     };
-    createServerSupabaseClient.mockResolvedValue(client);
+    state.createServerSupabaseClient.mockResolvedValue(client);
 
     await expect(getCurrentCoupleCounselor()).resolves.toEqual({ caseId: "case-id", id: "group-id", name: "Counselor Team" });
     await expect(getCounselingContactDetail("case-id", "group-id")).resolves.toBeNull();
@@ -88,5 +90,39 @@ describe("counseling contact RPC queries", () => {
 
     expect(detail?.name).toBe("Counselor Team");
     expect(detail?.kind).toBe("team");
+  });
+
+  it("limits impersonated Counselor contact links to the assigned Case Couple", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: coupleRows(), error: null });
+    const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data: { couple_group_id: "couple-id" }, error: null })) };
+    state.identity.mockResolvedValue({ isImpersonating: true, effectiveIdentity: { id: "selected-counselor", roles: ["counselor"] } });
+    state.createServerSupabaseClient.mockResolvedValue({ from: vi.fn(() => query), rpc });
+
+    await expect(getCounselingContactDetail("case-id", "couple-id")).resolves.toMatchObject({ id: "couple-id", kind: "couple" });
+    await expect(getCounselingContactDetail("case-id", "other-group")).resolves.toBeNull();
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("limits impersonated Coach contact links to the supervised Case Couple", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: coupleRows(), error: null });
+    const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data: { couple_group_id: "couple-id" }, error: null })) };
+    state.identity.mockResolvedValue({ isImpersonating: true, effectiveIdentity: { id: "selected-coach", roles: ["coach"] } });
+    state.createServerSupabaseClient.mockResolvedValue({ from: vi.fn(() => query), rpc });
+
+    await expect(getCounselingContactDetail("case-id", "couple-id")).resolves.toMatchObject({ id: "couple-id", kind: "couple" });
+    await expect(getCounselingContactDetail("other-case", "couple-id")).resolves.toBeNull();
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("limits an impersonated Campus Lead to its direct Case Couple before the actor RPC", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: coupleRows(), error: null });
+    const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data: { couple_group_id: "couple-id" }, error: null })) };
+    state.identity.mockResolvedValue({ isImpersonating: true, effectiveIdentity: { id: "selected-lead", roles: ["campus_lead"] } });
+    state.createServerSupabaseClient.mockResolvedValue({ from: vi.fn(() => query), rpc });
+
+    await expect(getCounselingContactDetail("case-id", "couple-id")).resolves.toMatchObject({ id: "couple-id" });
+    await expect(getCounselingContactDetail("case-id", "other-group")).resolves.toBeNull();
+    await expect(getCounselingContactDetail("other-case", "couple-id")).resolves.toBeNull();
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 });

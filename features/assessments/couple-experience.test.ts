@@ -100,9 +100,9 @@ describe("Couple Assessment presentation", () => {
     const page = readFileSync("app/workspace/assessments/page.tsx", "utf8");
     expect(page.match(/<h1/g)).toHaveLength(1);
     expect(page).toContain("Complete your assigned Assessments privately at your own pace.");
-    expect(page).toContain('<AssessmentList assessments={assessments} returnContext="assessments" />');
+    expect(page).toContain('<AssessmentList assessments={assessments} returnContext="assessments" readOnly={identity.isImpersonating} />');
     const workspace = readFileSync("features/couple-workspace/workspace.tsx", "utf8");
-    expect(workspace).toContain('<AssessmentList assessments={data.assessments} returnContext="workspace" />');
+    expect(workspace).toContain('<AssessmentList assessments={data.assessments} returnContext="workspace" readOnly={readOnly} unavailable={data.assessmentsUnavailable} />');
   });
 
   it("renders a single paired-choice question with progress and a disabled Next before an answer", () => {

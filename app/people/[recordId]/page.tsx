@@ -17,6 +17,9 @@ import type { PeopleDetailMember } from "@/features/people/detail-model";
 import { getCounselorAssessmentManagement } from "@/features/assessments/counselor-management-queries";
 import { orderCouplePartners } from "@/features/people/partner-order";
 import { getCounselingSessionCard } from "@/features/counseling-sessions/queries";
+import { getMeetingNotificationRows } from "@/features/notifications/meeting-notifications";
+import { getCurrentCampusLeadTeamScope } from "@/features/counseling-sessions/workspace-queries";
+import type { CounselingProgressDetail } from "@/features/counseling-sessions/oversight-progress";
 
 async function withAdminOnboardingReadiness(member: PeopleDetailMember): Promise<PeopleDetailMember> {
   if (member.pending || member.accountAccessState !== "active_account" || member.onboardingComplete) return member;
@@ -35,24 +38,29 @@ export default async function PeopleDetailRoute({ params, searchParams }: { para
   const { recordId } = await params;
   const { trail: rawTrail, returnTo, from } = await searchParams;
   const identity = await requireOneOfWorkspaces(["admin", "campus_lead"], `/people/${recordId}`);
+  if (identity.isImpersonating && identity.roles.includes("campus_lead")) {
+    const scope = await getCurrentCampusLeadTeamScope();
+    if (![...scope.ownTeamIds, ...scope.coachTeamIds, ...scope.counselorTeamIds].includes(recordId)) notFound();
+  }
   let detail = await getPeopleDetail(recordId);
   if (!detail) notFound();
   const isAdmin = identity.workspaces.includes("admin");
+  const workspace = isAdmin ? "admin" : "campus_lead";
   if (isAdmin) {
     detail = detail.kind === "profile"
       ? { ...detail, member: await withAdminOnboardingReadiness(detail.member) }
       : { ...detail, members: await Promise.all(detail.members.map(withAdminOnboardingReadiness)) };
   }
-  const trail = parsePeopleTrail(rawTrail, recordId);
+  const trail = identity.isImpersonating ? [] : parsePeopleTrail(rawTrail, recordId);
   const parents = (await Promise.all(trail.map((id) => getPeopleDetail(id)))).filter((parent): parent is NonNullable<typeof parent> => Boolean(parent));
   const [context, hierarchy, prepareEnrich, oversightProgress, oversightChildren] = await Promise.all([
-    isAdmin ? getPeopleDetailActionContext(detail) : identity.workspaces.includes("campus_lead") ? getPeopleDetailActionContext(detail, "campus_lead") : null,
+    identity.isImpersonating ? null : isAdmin ? getPeopleDetailActionContext(detail) : identity.workspaces.includes("campus_lead") ? getPeopleDetailActionContext(detail, "campus_lead") : null,
     isAdmin && detail.kind === "group" && ["campus_leads", "coaches", "counselors"].includes(detail.type) ? getOperationalHierarchy() : null,
     isAdmin && detail.kind === "group" && detail.type === "couples" ? getAdminPrepareEnrichDocuments(detail.id) : null,
     detail.kind === "group" && detail.type !== "couples" ? getCounselingOversightProgress(detail.id) : null,
     detail.kind === "group" && detail.type === "coaches" ? getOversightCounselorNodes(detail.id, "people") : [],
   ]);
-  const [assessmentManagement, sessionSummary] = await Promise.all([
+  const [assessmentManagement, sessionSummary, oversightProgressDetails] = await Promise.all([
     isAdmin && detail.kind === "group" && detail.type === "couples" && prepareEnrich?.counselingCaseId
       ? getCounselorAssessmentManagement(
         prepareEnrich.counselingCaseId,
@@ -64,6 +72,24 @@ export default async function PeopleDetailRoute({ params, searchParams }: { para
     isAdmin && detail.kind === "group" && detail.type === "couples" && prepareEnrich?.counselingCaseId
       ? getCounselingSessionCard(prepareEnrich.counselingCaseId, "admin")
       : null,
+    !identity.isImpersonating && oversightProgress
+      ? Promise.all(oversightProgress.filter((progress) => progress.teamId === detail.id).map(async (progress): Promise<CounselingProgressDetail> => {
+        const session = await getCounselingSessionCard(progress.caseId, workspace).catch(() => {
+          console.error("Team profile session summary unavailable", { caseId: progress.caseId });
+          return null;
+        });
+        // The regular case loader enforces workspace access. Recheck the owner in case the assignment changed.
+        if (!session || session.team.counselor?.id !== detail.id) {
+          return { progress, session: null, assessments: null, meetingNotifications: [] };
+        }
+        const [assessmentManagementForCase, meetingNotifications] = await Promise.all([
+          getCounselorAssessmentManagement(progress.caseId, orderCouplePartners(session.partners.map(({ id, name, gender }) => ({ id, name, gender }))), true, null)
+            .catch(() => null),
+          session.state.meeting ? getMeetingNotificationRows(progress.caseId, session.state.meeting.id) : Promise.resolve([]),
+        ]);
+        return { progress, session, assessments: assessmentManagementForCase?.assessments ?? null, meetingNotifications };
+      }))
+      : null,
   ]);
   const availabilityTrail: PeopleBreadcrumb[] | null = from === "team-availability" && detail.kind === "group" && detail.type !== "couples"
     ? [
@@ -73,5 +99,5 @@ export default async function PeopleDetailRoute({ params, searchParams }: { para
     ]
     : null;
 
-  return <WorkspaceShell workspace={isAdmin ? "admin" : "campus_lead"} activeHref="/people" identity={identity}><PeopleDetailPage detail={detail} context={context} hierarchy={hierarchy} breadcrumbs={availabilityTrail ?? buildPeopleBreadcrumbs(detail, parents, trail, validatePeopleReturnTo(returnTo))} trail={[...trail, recordId]} isSuperAdmin={identity.roles.includes("super_admin")} prepareEnrich={prepareEnrich} assessmentManagement={assessmentManagement} sessionSummary={sessionSummary} oversightProgress={oversightProgress} oversightChildren={oversightChildren} /></WorkspaceShell>;
+  return <WorkspaceShell workspace={workspace} activeHref="/people" identity={identity}><PeopleDetailPage detail={detail} context={context} hierarchy={hierarchy} breadcrumbs={availabilityTrail ?? buildPeopleBreadcrumbs(detail, parents, trail, validatePeopleReturnTo(returnTo))} trail={[...trail, recordId]} isSuperAdmin={identity.roles.includes("super_admin")} readOnlySupervisoryView={identity.isImpersonating} prepareEnrich={prepareEnrich} assessmentManagement={assessmentManagement} sessionSummary={sessionSummary} oversightProgress={oversightProgress} oversightChildren={oversightChildren} oversightProgressDetails={oversightProgressDetails} /></WorkspaceShell>;
 }

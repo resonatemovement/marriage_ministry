@@ -167,14 +167,16 @@ describe("Couple Session View", () => {
 
   it("bounds Session and Resource reads to the Couple's released case-session snapshot", () => {
     const queries = readFileSync("features/couple-workspace/queries.ts", "utf8");
-    expect(queries).toContain('rpc("get_current_couple_case_team")');
-    expect(queries).toContain('.eq("id", caseSessionId).eq("counseling_case_id", team.counseling_case_id)');
+    const readContext = readFileSync("features/couple-workspace/read-context.ts", "utf8");
+    expect(readContext).toContain('rpc("get_current_couple_case_team")');
+    expect(queries).toContain('.eq("id", caseSessionId).eq("counseling_case_id", caseId)');
     expect(queries).toContain('case_session_material_blocks(*)');
     expect(queries).toContain('eq("id", versionId).maybeSingle()');
-    expect(queries).toContain('signedResourceAccess(resourceId, { versionId })');
+    expect(queries).toContain('createSignedUrl(version.storage_path, 300)');
     const resourceServer = readFileSync("features/resource-library/server.ts", "utf8");
     expect(resourceServer).toContain('eq("resource_version_id", versionId)');
-    expect(queries).not.toContain('from("sessions").select');
+    const sessionViewQuery = queries.slice(queries.indexOf("export async function getCoupleSessionViewData"), queries.indexOf("async function loadParticipantHomework"));
+    expect(sessionViewQuery).not.toContain('from("sessions").select');
   });
 
   it("uses the Couple Workspace outer width and responsive page padding", () => {

@@ -10,6 +10,7 @@ import { workspaceNavigation } from "./navigation";
 import { getInAppNotifications } from "@/features/notifications/in-app-queries";
 import { InAppNotificationMenu } from "@/features/notifications/in-app-notification-menu";
 import { InAppNotificationRealtime } from "@/features/notifications/in-app-notification-realtime";
+import { ViewAsBanner } from "@/components/auth/view-as-banner";
 
 export async function WorkspaceShell({
   workspace,
@@ -27,10 +28,11 @@ export async function WorkspaceShell({
 
   return (
     <div className="min-h-screen bg-background">
-      <AppSidebar activeHref={activeHref} items={items} displayName={identity.displayName} workspaceLabel={getWorkspaceDefinition(workspace).label} workspaces={identity.workspaces} activeWorkspace={workspace} isSuperAdmin={identity.roles.includes("super_admin")} />
+      {identity.isImpersonating ? <ViewAsBanner actorDisplayName={identity.actorDisplayName} subjectDisplayName={identity.displayName} /> : null}
+      <AppSidebar activeHref={activeHref} items={items} displayName={identity.displayName} workspaceLabel={getWorkspaceDefinition(workspace).label} workspaces={identity.workspaces} activeWorkspace={workspace} isSuperAdmin={identity.roles.includes("super_admin")} isImpersonating={identity.isImpersonating} />
       <div className="lg:pl-64">
         <MobileAppHeader activeHref={activeHref} workspace={workspace} displayName={identity.displayName} workspaceLabel={getWorkspaceDefinition(workspace).label} workspaces={identity.workspaces} activeWorkspace={workspace} isSuperAdmin={identity.roles.includes("super_admin")} />
-        {notifications ? <><InAppNotificationRealtime profileId={identity.id} /><div className="mx-auto max-w-[1100px] px-5 pt-4 sm:px-8 lg:px-10"><InAppNotificationMenu key={notifications.map(({ id, read_at }) => `${id}:${read_at ?? ""}`).join("|")} notifications={notifications} /></div></> : null}
+        {notifications ? <>{identity.isImpersonating ? null : <InAppNotificationRealtime profileId={identity.id} />}<div className="mx-auto max-w-[1100px] px-5 pt-4 sm:px-8 lg:px-10"><InAppNotificationMenu key={notifications.map(({ id, read_at }) => `${id}:${read_at ?? ""}`).join("|")} notifications={notifications} readOnly={identity.isImpersonating} /></div></> : null}
         {children}
       </div>
     </div>

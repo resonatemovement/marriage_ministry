@@ -9,5 +9,5 @@ export default async function ParticipantHomeworkRoute() {
   const { identity } = await requireDefaultWorkspace("/workspace/homework");
   if (!identity.roles.includes("couple")) redirect("/workspace");
   const homework = await getCurrentParticipantHomework(identity.id);
-  return <WorkspaceShell workspace="couple" activeHref="/workspace" identity={identity}><HomeworkParticipantPage homework={homework} /></WorkspaceShell>;
+  return <WorkspaceShell workspace="couple" activeHref="/workspace" identity={identity}><HomeworkParticipantPage homework={homework} readOnly={identity.isImpersonating} /></WorkspaceShell>;
 }

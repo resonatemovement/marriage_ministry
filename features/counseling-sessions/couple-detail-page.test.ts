@@ -329,6 +329,20 @@ describe("Counseling couple detail foundation", () => {
     expect(markup).toContain(">Settings</button>");
   });
 
+  it("renders the assigned case as read-only during Counselor impersonation", () => {
+    const markup = renderToStaticMarkup(createElement(CounselingCoupleDetailPage, {
+      card,
+      readOnly: true,
+      canManageAssessmentSchedule: true,
+      canManageAssessmentPreference: true,
+      canReopenHomework: true,
+    }));
+    expect(markup).not.toContain("Schedule Next Session");
+    expect(markup).not.toContain("Reopen Homework for");
+    expect(markup).not.toContain("Preview PDF");
+    expect(markup).not.toContain("Download PDF");
+  });
+
   it("keeps Prepare & Enrich directly after Counseling Status when no Counselor Copy is uploaded", () => {
     const markup = renderToStaticMarkup(createElement(CounselingCoupleDetailPage, { card }));
     expect(markup.indexOf("Counseling Status")).toBeLessThan(markup.indexOf("Prepare &amp; Enrich"));

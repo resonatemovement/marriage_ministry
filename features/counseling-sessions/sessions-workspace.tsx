@@ -38,7 +38,7 @@ function SessionCard({ card }: { card: CounselingSessionCard }) {
   </Card>;
 }
 
-export function SessionsWorkspace({ cards, workspaceRail, className, isCoachWorkspace = false, availability = null }: { cards: CounselingSessionCard[]; workspaceRail?: ReactNode; className?: string; isCoachWorkspace?: boolean; availability?: CounselingTeamAvailability | null }) {
+export function SessionsWorkspace({ cards, workspaceRail, className, isCoachWorkspace = false, availability = null, readOnly = false }: { cards: CounselingSessionCard[]; workspaceRail?: ReactNode; className?: string; isCoachWorkspace?: boolean; availability?: CounselingTeamAvailability | null; readOnly?: boolean }) {
   const railLayout = Boolean(workspaceRail);
   const sessionCards = cards.map((card) => <SessionCard key={card.caseId} card={card} />);
   const emptyState = !cards.length ? <Card className={cn("p-8 text-center text-sm text-text-muted", !railLayout && "sm:col-span-2")}>{isCoachWorkspace ? <><h2 className="font-heading text-lg font-bold text-text-primary">Pending couple assignment</h2><p className="mt-2">No couple has been assigned to you yet.</p></> : "No assigned counseling cases."}</Card> : null;
@@ -47,9 +47,9 @@ export function SessionsWorkspace({ cards, workspaceRail, className, isCoachWork
         <div>
         <p className="font-heading text-xs font-extrabold uppercase tracking-widest text-brand-secondary">Counseling workspace</p>
         <h1 className="font-heading mt-1 text-3xl font-bold text-text-primary">Sessions</h1>
-        <p className="mt-2 text-sm text-text-muted">Open a counseling case to schedule meetings and manage its current Session.</p>
+        <p className="mt-2 text-sm text-text-muted">{readOnly ? "View assigned counseling cases, current Sessions, and progress." : "Open a counseling case to schedule meetings and manage its current Session."}</p>
         </div>
-        {availability ? <div className="sm:pt-2"><TeamAvailabilityToggle teamId={availability.teamId} initialValue={availability.acceptingNewCouples} /></div> : null}
+        {!readOnly && availability ? <div className="sm:pt-2"><TeamAvailabilityToggle teamId={availability.teamId} initialValue={availability.acceptingNewCouples} /></div> : null}
       </header>
       {railLayout ? <section aria-label="Counseling workspace" className={cn(counselingSessionsOversightGridClassName, "mt-4")}>
         <div className={counselingSessionsOversightCardsGridClassName}>{sessionCards}{emptyState}</div>

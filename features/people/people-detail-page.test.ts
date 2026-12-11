@@ -6,10 +6,10 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/image", () => ({ default: ({ unoptimized, ...props }: Record<string, unknown>) => { void unoptimized; return createElement("img", props as ImgHTMLAttributes<HTMLImageElement>); } }));
 vi.mock("next/link", () => ({ default: ({ children, ...props }: { children: ReactNode } & Record<string, unknown>) => createElement("a", props, children) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("./people-detail-actions", () => ({ PeopleDetailActions: () => null }));
+vi.mock("./people-detail-actions", () => ({ PeopleDetailActions: ({ onlyEdit }: { onlyEdit?: boolean }) => onlyEdit ? createElement("button", null, "Edit") : null }));
 vi.mock("./resend-invitation-button", () => ({ ResendInvitationButton: () => null }));
 vi.mock("./resend-setup-button", () => ({ ResendSetupButton: () => null }));
-vi.mock("./relationship-card", () => ({ RelationshipCard: ({ title }: { title: string }) => createElement("section", null, createElement("h2", null, title)) }));
+vi.mock("./relationship-card", () => ({ RelationshipCard: ({ title, rows = [] }: { title: string; rows?: { name: string; metadata: string; href?: string }[] }) => createElement("section", null, createElement("h2", null, title), rows.map((row) => createElement("a", { key: row.name, href: row.href }, `${row.name} ${row.metadata}`))) }));
 vi.mock("./team-lifecycle", () => ({ TeamLifecycle: ({ isSuperAdmin }: { isSuperAdmin: boolean }) => isSuperAdmin ? createElement("button", null, "Permanently Delete") : null }));
 vi.mock("./person-lifecycle", () => ({ PersonLifecycle: () => null }));
 vi.mock("./unassign-counselor-of-record", () => ({ UnassignCounselorOfRecord: () => null }));
@@ -178,6 +178,90 @@ describe("Admin Couple detail tabs and rail", () => {
   });
 });
 
+describe("Coach team detail scope presentation", () => {
+  it("consolidates supervised Counselors into one card with their authorized Case count", () => {
+    const coachDetail = { ...detail, id: "coach-team", type: "coaches" as const, name: "James & Gina Jacobs", counselingStatus: null, activeAssignmentCount: 1, assignmentSummary: "Ann Johnson & James Bond", supervisionSummary: "John & Stacy Wu", coachAssignment: null, counselorAssignment: null, campusLeadAssignment: null, assignedCouples: [] };
+    const contextWithCounselor = { ...context, currentCounselorTeams: [{ id: "counselor-team", name: "John & Stacy Wu", campus: "Fremont", type: "counselor" as const }] };
+    const markup = renderToStaticMarkup(createElement(PeopleDetailPage, {
+      detail: coachDetail,
+      context: contextWithCounselor,
+      isSuperAdmin: true,
+      breadcrumbs: [{ label: "People & Teams", href: "/people" }, { label: coachDetail.name, current: true }],
+      trail: [coachDetail.id],
+      oversightProgress: [{ teamId: coachDetail.id, teamName: coachDetail.name, caseId: "direct-case", coupleId: "couple", coupleName: "Ann Johnson & James Bond", caseStatus: "matched", sessionProgress: "Initial Meeting", nextMeetingAt: null, homeworkStatus: "Not assigned" }],
+      oversightChildren: [{ id: "counselor-team", name: "John & Stacy Wu", campus: "Fremont", href: "/people/counselor-team", role: "Counselor", cases: [{}, {}, {}], children: [] }] as never,
+    }));
+
+    expect((markup.match(/>Counselors</g) ?? [])).toHaveLength(1);
+    expect(markup).not.toContain("Supervised Counselor Teams");
+    expect(markup).toContain("John &amp; Stacy Wu Counselor · Fremont · 3 Couples");
+    expect(markup).toContain('href="/people/counselor-team?trail=');
+    expect(markup).toContain("Ann Johnson &amp; James Bond");
+    const membersStart = markup.indexOf("Coach Members");
+    const progressStart = markup.indexOf(">Counseling Progress<");
+    expect(membersStart).toBeGreaterThan(0);
+    expect(progressStart).toBeGreaterThan(membersStart);
+    const header = markup.slice(0, membersStart);
+    expect(header).toContain("flex flex-wrap items-center justify-between gap-3 px-5 py-4");
+    expect(header).toContain("Fremont · Updated");
+    expect(header).toContain(">Active<");
+    expect(header).toContain(">Edit</button></div></div></section>");
+    const members = markup.slice(membersStart, progressStart);
+    expect(members).toContain("grid-cols-1 gap-3 @min-[32rem]:grid-cols-2");
+    expect(members.match(/grid-cols-\[auto_minmax\(0,1fr\)\]/g)).toHaveLength(2);
+    expect(members).toContain('src="https://example.test/jordan.jpg"');
+    expect(members).toContain('width="80" height="80"');
+    expect(members).toContain("size-20 rounded-full");
+    expect(members).not.toContain("size-40");
+    expect(members).toContain("jordan@example.test");
+    expect(members).toContain("(510) 555-0101");
+    expect(members).toContain("Account: Active");
+    expect(members).toContain("Onboarding: Complete");
+    expect(members).toContain("Permanently Delete");
+    expect(members).toContain("Team members are ready");
+    expect(markup).toContain("Meetings &amp; Reminders");
+    expect(markup).toContain("Assigned Couples");
+
+    const readOnlyMarkup = renderToStaticMarkup(createElement(PeopleDetailPage, {
+      detail: coachDetail, context: null, breadcrumbs: [], trail: [], readOnlySupervisoryView: true, isSuperAdmin: true,
+    }));
+    expect(readOnlyMarkup).not.toContain(">Edit</button>");
+    expect(readOnlyMarkup).not.toContain("Permanently Delete");
+  });
+});
+
+describe("shared counseling team profile", () => {
+  it.each([
+    ["counselors", "Counselor", "Counselor Members"],
+    ["campus_leads", "Campus Lead", "Campus Lead Members"],
+  ] as const)("renders the compact %s profile with only its direct progress", (type, title, memberTitle) => {
+    const team = { ...detail, type, id: "direct-team", name: "Stored Team Label" };
+    const progress = { teamId: team.id, teamName: team.name, caseId: "direct", coupleId: "couple-1", coupleName: "Direct Couple", caseStatus: "active", sessionProgress: "Session 2 of 8", nextMeetingAt: null, homeworkStatus: "Complete" };
+    const markup = renderToStaticMarkup(createElement(PeopleDetailPage, {
+      detail: team, breadcrumbs: [], trail: [], isSuperAdmin: true,
+      context: { ...context, currentCampusLeadCoaches: [{ id: "child-team", name: "Supervised Coach", campus: "Fremont", type: "coach" }] },
+      oversightProgress: [progress, { ...progress, teamId: "child-team", caseId: "supervised", coupleName: "Supervised Couple" }],
+    }));
+
+    expect(markup).toContain(`>${title} Team<`);
+    expect(markup).toContain("flex flex-wrap items-center justify-between gap-3 px-5 py-4");
+    expect(markup).toContain(`>${memberTitle}<`);
+    expect(markup).toContain("grid-cols-1 gap-3 @min-[32rem]:grid-cols-2");
+    expect(markup.match(/grid-cols-\[auto_minmax\(0,1fr\)\]/g)).toHaveLength(2);
+    expect(markup).toContain('width="80" height="80"');
+    expect(markup).toContain("Jordan Smith");
+    expect(markup).toContain("Casey Smith");
+    expect(markup).toContain("Permanently Delete");
+    expect(markup).toContain("Team members are ready");
+    expect(markup.indexOf(memberTitle)).toBeLessThan(markup.indexOf(">Counseling Progress<"));
+    expect(markup.match(/>Counseling Progress</g)).toHaveLength(1);
+    expect(markup).toContain("Direct Couple");
+    expect(markup).not.toContain("Supervised Couple");
+    expect(markup).toContain("Assigned Couples");
+    if (type === "campus_leads") expect(markup).toContain('href="/people/child-team?trail=');
+  });
+});
+
 describe("read-only supervisory team detail", () => {
   it("reuses member cards while omitting administrative and Couple assignment controls", () => {
     const team: GroupPeopleDetail = {
@@ -205,6 +289,8 @@ describe("read-only supervisory team detail", () => {
     expect(markup).toContain("(510) 555-0101");
     expect(markup).toContain('src="https://photos.example.test/john.jpg"');
     expect(markup).toContain("Onboarding: Complete");
+    expect(markup).toContain("size-20 rounded-full");
+    expect(markup).toContain("@min-[32rem]:grid-cols-2");
     expect(markup).not.toContain("Permanently Delete");
     expect(markup).not.toContain("Assigned Couples");
     expect(markup).not.toContain("Assign");

@@ -18,6 +18,10 @@ vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () =
     return builder;
   }),
 }) }));
+vi.mock("./read-context", () => ({ getCoupleReadContext: async (profileId: string) => {
+  const { createServerSupabaseClient } = await import("@/lib/supabase/server");
+  return { caseId: mock.caseId, client: await createServerSupabaseClient(), isImpersonating: false, profileId };
+} }));
 vi.mock("@/lib/storage/profile-photo", () => ({ getProfilePhotoUrl: vi.fn() }));
 vi.mock("@/features/resource-library/server", () => ({ signedResourceAccess: vi.fn() }));
 vi.mock("@/features/counseling-contacts/queries", () => ({ getCurrentCoupleCounselor: vi.fn() }));
@@ -35,7 +39,7 @@ describe("completed Couple Session review query", () => {
   });
 
   it("reads only assigned case Sessions and orders by actual journey sequence", async () => {
-    const result = await getCompletedCoupleSessionReview();
+    const result = await getCompletedCoupleSessionReview("profile-id");
     expect(result?.sessions).toEqual([
       { id: "one", actualSequence: 1, number: 1, title: "Pinned one", status: "completed" },
       { id: "two", actualSequence: 2, number: 2, title: "Pinned two", status: "completed" },
@@ -47,8 +51,8 @@ describe("completed Couple Session review query", () => {
 
   it("does not expose the review list for active or Closed — Incomplete cases", async () => {
     mock.caseRow = { id: "couple-case", status: "active", closed_at: null };
-    await expect(getCompletedCoupleSessionReview()).resolves.toBeNull();
+    await expect(getCompletedCoupleSessionReview("profile-id")).resolves.toBeNull();
     mock.caseRow = { id: "couple-case", status: "inactive", closed_at: "2026-10-15T22:13:44Z" };
-    await expect(getCompletedCoupleSessionReview()).resolves.toBeNull();
+    await expect(getCompletedCoupleSessionReview("profile-id")).resolves.toBeNull();
   });
 });

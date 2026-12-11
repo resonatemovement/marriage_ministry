@@ -23,7 +23,7 @@ export function inAppNotificationHref(notification: InAppNotification) {
   return `/workspace/sessions/${notification.case_session_id}?tab=homework`;
 }
 
-export function InAppNotificationMenu({ notifications }: { notifications: InAppNotification[] }) {
+export function InAppNotificationMenu({ notifications, readOnly = false }: { notifications: InAppNotification[]; readOnly?: boolean }) {
   const [rows, setRows] = useState(notifications);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
@@ -33,6 +33,10 @@ export function InAppNotificationMenu({ notifications }: { notifications: InAppN
   function openNotification(notification: InAppNotification) {
     const href = inAppNotificationHref(notification);
     requestDiscard(() => {
+      if (readOnly) {
+        router.push(href);
+        return;
+      }
       if (notification.read_at) {
         router.push(href);
         return;

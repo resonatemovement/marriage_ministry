@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
@@ -6,12 +6,14 @@ const mocks = vi.hoisted(() => ({
   requireWorkspace: vi.fn(),
   requireOneOfWorkspaces: vi.fn(),
   rpc: vi.fn(),
+  writeBlock: vi.fn(),
   filters: [] as { table: string; method: string; column: string; value: unknown }[],
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/auth/session", () => ({ requireOneOfWorkspaces: mocks.requireOneOfWorkspaces, requireWorkspace: mocks.requireWorkspace }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ from: mocks.from, rpc: mocks.rpc }) }));
+vi.mock("@/features/auth/view-as-context", () => ({ viewAsWriteBlockMessage: mocks.writeBlock }));
 
 const coupleId = "11111111-1111-1111-1111-111111111111";
 const providerId = "22222222-2222-2222-2222-222222222222";
@@ -129,11 +131,54 @@ describe("Campus Lead Couple assignment candidates", () => {
   });
 });
 
+describe("Campus Lead assignment actions during View as User", () => {
+  beforeEach(() => {
+    mocks.from.mockReset();
+    mocks.rpc.mockReset();
+    mocks.requireOneOfWorkspaces.mockReset();
+    mocks.writeBlock.mockReset().mockResolvedValue("Changes are disabled while viewing as another user.");
+  });
+  afterEach(() => mocks.writeBlock.mockReset().mockResolvedValue(null));
+
+  it.each([
+    ["assignCoupleToCounselorOfRecord", "teamGroupId"],
+    ["assignCoupleToCoachTeam", "coachGroupId"],
+    ["assignCoupleToCounselorTeam", "counselorGroupId"],
+    ["assignCoupleToCampusLeadTeam", "campusLeadGroupId"],
+    ["assignCoupleAsCampusLead", "targetGroupId"],
+    ["assignCoachToCampusLead", "targetGroupId"],
+  ] as const)("rejects direct %s invocation before authorization or database access", async (name, targetField) => {
+    const form = new FormData();
+    form.set("coupleGroupId", coupleId);
+    form.set("recordId", coupleId);
+    form.set(targetField, targetField === "targetGroupId" && name === "assignCoupleAsCampusLead" ? `group:${providerId}` : providerId);
+    const actions = await import("./detail-actions");
+    await expect(actions[name](form)).resolves.toEqual({ error: "Changes are disabled while viewing as another user." });
+    expect(mocks.writeBlock).toHaveBeenCalledOnce();
+    expect(mocks.requireOneOfWorkspaces).not.toHaveBeenCalled();
+    expect(mocks.from).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    mocks.writeBlock.mockClear();
+  });
+
+  it("fails closed when signed impersonation verification is unavailable", async () => {
+    mocks.writeBlock.mockResolvedValueOnce("We could not verify whether changes are allowed. Please try again.");
+    const actions = await import("./detail-actions");
+    const form = new FormData();
+    form.set("recordId", coupleId);
+    form.set("targetGroupId", `group:${providerId}`);
+    await expect(actions.assignCoupleAsCampusLead(form)).resolves.toEqual({ error: "We could not verify whether changes are allowed. Please try again." });
+    expect(mocks.from).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
+
 describe("updateCouplePartnerGender", () => {
   beforeEach(() => {
     mocks.revalidatePath.mockReset();
     mocks.requireOneOfWorkspaces.mockReset();
     mocks.rpc.mockReset();
+    mocks.writeBlock.mockReset().mockResolvedValue(null);
   });
 
   it("uses the narrow authorized RPC and refreshes Couple surfaces", async () => {
@@ -172,6 +217,17 @@ describe("updateCouplePartnerGender", () => {
     await expect(updateCouplePartnerGender(form)).resolves.toEqual({ error: "The change could not be saved. Please try again." });
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
   });
+
+  it("blocks a direct impersonated Counselor update before calling its RPC", async () => {
+    const form = new FormData();
+    form.set("coupleGroupId", coupleId);
+    form.set("profileId", providerId);
+    form.set("gender", "female");
+    mocks.writeBlock.mockResolvedValue("Changes are disabled while viewing as another user.");
+    const { updateCouplePartnerGender } = await import("./detail-actions");
+    await expect(updateCouplePartnerGender(form)).resolves.toEqual({ error: "Changes are disabled while viewing as another user." });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
 });
 
 describe("updateCouplePartnerDetails", () => {
@@ -179,6 +235,7 @@ describe("updateCouplePartnerDetails", () => {
     mocks.revalidatePath.mockReset();
     mocks.requireOneOfWorkspaces.mockReset();
     mocks.rpc.mockReset();
+    mocks.writeBlock.mockReset().mockResolvedValue(null);
   });
 
   it("validates and sends only editable profile fields through the authorized RPC", async () => {

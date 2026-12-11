@@ -14,5 +14,5 @@ export default async function CoupleAssessmentRoute({ params, searchParams }: { 
   const assessment = await getCoupleAssessment(identity.id, assignmentId);
   if (!assessment) notFound();
   const activeHref = returnContext === "workspace" ? "/workspace" : "/workspace/assessments";
-  return <WorkspaceShell workspace="couple" activeHref={activeHref} identity={identity}><CoupleAssessmentExperience key={`${assessment.assignmentId}-${assessment.status}-${assessment.attemptId ?? "none"}`} assessment={assessment} returnContext={returnContext} /></WorkspaceShell>;
+  return <WorkspaceShell workspace="couple" activeHref={activeHref} identity={identity}><CoupleAssessmentExperience key={`${assessment.assignmentId}-${assessment.status}-${assessment.attemptId ?? "none"}`} assessment={assessment} returnContext={returnContext} readOnly={identity.isImpersonating} /></WorkspaceShell>;
 }

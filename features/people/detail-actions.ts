@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireOneOfWorkspaces, requireWorkspace } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isValidPhone, normalizePhone } from "@/features/onboarding/phone";
+import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 
 import { isAssignmentReadyCouple } from "./detail-actions-model";
 import { coupleDisplayName } from "./types";
@@ -142,6 +143,8 @@ export async function updateCouplePartnerDetails(formData: FormData): Promise<Ac
   }
 
   await requireOneOfWorkspaces(["admin", "counselor"], `/people/${coupleGroupId}`);
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return invalid(writeBlock);
   const supabase = await createServerSupabaseClient();
   const { data, error } = await (supabase as unknown as CoupleDetailsRpcClient).rpc("update_couple_partner_details", {
     target_couple_group_id: coupleGroupId,
@@ -164,6 +167,8 @@ export async function updateCouplePartnerGender(formData: FormData): Promise<Act
   const gender = formValue(formData, "gender");
   if (!coupleGroupId || !profileId || (gender !== "male" && gender !== "female")) return invalid("Choose a valid gender.");
   await requireOneOfWorkspaces(["admin", "counselor"], `/people/${coupleGroupId}`);
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return invalid(writeBlock);
   const supabase = await createServerSupabaseClient();
   const { data, error } = await (supabase as unknown as CoupleGenderRpcClient).rpc("update_couple_partner_gender", {
     target_couple_group_id: coupleGroupId,
@@ -279,6 +284,8 @@ export async function assignCoupleToCounselorOfRecord(formData: FormData): Promi
   const coupleGroupId = formValue(formData, "coupleGroupId");
   const teamGroupId = formValue(formData, "teamGroupId");
   if (!coupleGroupId || !teamGroupId) return invalid("Choose a Couple.");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return invalid(writeBlock);
   const identity = await requireOneOfWorkspaces(["admin", "campus_lead"], `/people/${teamGroupId}`);
   const supabase = await createServerSupabaseClient();
   const { data: target } = await supabase.from("groups").select("id,group_type,campus_id").eq("id", teamGroupId).eq("active", true).in("group_type", ["counselor_team", "coach_team", "campus_lead_team" as "counselor_team"]).maybeSingle();
@@ -301,6 +308,8 @@ export async function assignCoupleToCoachTeam(formData: FormData): Promise<Actio
   const coupleGroupId = formValue(formData, "coupleGroupId");
   const coachGroupId = formValue(formData, "coachGroupId");
   if (!coupleGroupId || !coachGroupId) return invalid("Choose a Couple.");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return invalid(writeBlock);
   const identity = await requireOneOfWorkspaces(["admin", "campus_lead"], `/people/${coachGroupId}`);
   const supabase = await createServerSupabaseClient();
   const { data: target } = await supabase.from("groups").select("id,group_type,campus_id").eq("id", coachGroupId).eq("group_type", "coach_team").eq("active", true).maybeSingle();
@@ -323,6 +332,8 @@ export async function assignCoupleToCounselorTeam(formData: FormData): Promise<A
   const coupleGroupId = formValue(formData, "coupleGroupId");
   const counselorGroupId = formValue(formData, "counselorGroupId");
   if (!coupleGroupId || !counselorGroupId) return invalid("Choose a Couple.");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return invalid(writeBlock);
   const identity = await requireOneOfWorkspaces(["admin", "campus_lead"], `/people/${counselorGroupId}`);
   const supabase = await createServerSupabaseClient();
   const { data: target } = await supabase.from("groups").select("id,group_type,campus_id").eq("id", counselorGroupId).eq("group_type", "counselor_team").eq("active", true).maybeSingle();
@@ -345,6 +356,8 @@ export async function assignCoupleToCampusLeadTeam(formData: FormData): Promise<
   const coupleGroupId = formValue(formData, "coupleGroupId");
   const campusLeadGroupId = formValue(formData, "campusLeadGroupId");
   if (!coupleGroupId || !campusLeadGroupId) return invalid("Choose a Couple.");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return invalid(writeBlock);
   const identity = await requireOneOfWorkspaces(["admin", "campus_lead"], `/people/${campusLeadGroupId}`);
   const supabase = await createServerSupabaseClient();
   const { data: target } = await supabase.from("groups").select("id,group_type,campus_id").eq("id", campusLeadGroupId).eq("group_type", "campus_lead_team" as "couple").eq("active", true).maybeSingle();
@@ -364,6 +377,8 @@ export async function assignCoupleAsCampusLead(formData: FormData): Promise<Acti
   const targetValue = formValue(formData, "targetGroupId");
   const targetGroupId = targetValue.startsWith("group:") ? targetValue.slice("group:".length) : "";
   if (!recordId) return invalid("Choose an active Couple.");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return invalid(writeBlock);
   await requireOneOfWorkspaces(["campus_lead"], `/people/${recordId}`);
   const supabase = await createServerSupabaseClient();
   if (targetGroupId) {
@@ -415,6 +430,8 @@ export async function assignCoachToCampusLead(formData: FormData): Promise<Actio
   const campusLeadGroupId = formValue(formData, "recordId");
   const coachGroupId = formValue(formData, "targetGroupId");
   if (!campusLeadGroupId || !coachGroupId) return invalid("Choose a Coach team.");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return invalid(writeBlock);
   await requireOneOfWorkspaces(["admin", "campus_lead"], `/people/${campusLeadGroupId}`);
   const supabase = await createServerSupabaseClient();
   if (!await activeTeam(supabase, campusLeadGroupId, "campus_lead_team") || !await activeTeam(supabase, coachGroupId, "coach_team")) return invalid("Choose a Coach team.");

@@ -10,12 +10,14 @@ export type CoachCaseScope = {
   coupleContactCaseIds: string[];
 };
 
-/** Projects only active assignments belonging to the signed-in Coach's active team. */
+/** Projects only active direct assignments belonging to the requested active team set. */
 export function coachCaseScope(
   assignments: readonly CoachCaseAssignment[],
   activeCoachTeamIds: readonly string[],
+  assignmentTypes: readonly string[] = ["counselor"],
 ): CoachCaseScope {
   const activeTeamIds = new Set(activeCoachTeamIds);
+  const allowedAssignmentTypes = new Set(assignmentTypes);
   const caseIds = new Set<string>();
   const coupleContactCaseIds = new Set<string>();
 
@@ -24,7 +26,7 @@ export function coachCaseScope(
       assignment.ended_at !== null ||
       !assignment.assigned_group_id ||
       !activeTeamIds.has(assignment.assigned_group_id) ||
-      assignment.assignment_type !== "counselor"
+      !allowedAssignmentTypes.has(assignment.assignment_type)
     ) return;
 
     caseIds.add(assignment.counseling_case_id);

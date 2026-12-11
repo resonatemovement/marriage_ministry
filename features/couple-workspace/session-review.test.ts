@@ -26,7 +26,7 @@ describe("completed Couple Session review", () => {
     const reviewRoute = readFileSync("app/workspace/sessions/page.tsx", "utf8");
     const sessionRoute = readFileSync("app/workspace/sessions/[caseSessionId]/page.tsx", "utf8");
     expect(reviewRoute).toContain('identity.roles.includes("couple")');
-    expect(reviewRoute).toContain("getCompletedCoupleSessionReview()");
+    expect(reviewRoute).toContain("getCompletedCoupleSessionReview(identity.id)");
     expect(reviewRoute).toContain("<CoupleSessionReview data={data}");
     expect(sessionRoute).toContain("getCoupleSessionViewData(identity.id, caseSessionId)");
     expect(sessionRoute).toContain("<CoupleSessionView key={");

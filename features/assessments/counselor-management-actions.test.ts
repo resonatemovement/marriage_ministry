@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mock = vi.hoisted(() => ({ rpc: vi.fn(), requireRoles: vi.fn(), revalidate: vi.fn() }));
+const mock = vi.hoisted(() => ({ rpc: vi.fn(), requireRoles: vi.fn(), revalidate: vi.fn(), writeBlock: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: mock.revalidate }));
 vi.mock("@/lib/auth/session", () => ({ requireOneOfRoles: mock.requireRoles }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ rpc: mock.rpc }) }));
+vi.mock("@/features/auth/view-as-context", () => ({ viewAsWriteBlockMessage: mock.writeBlock }));
 
 import { rescheduleCaseAssessment, saveCaseAssessmentSchedule, saveCounselorAssessmentPreference } from "./counselor-management-actions";
 
@@ -13,7 +14,7 @@ const versionId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const sessionId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
 describe("Counselor Assessment management actions", () => {
-  beforeEach(() => { vi.clearAllMocks(); mock.rpc.mockResolvedValue({ error: null }); });
+  beforeEach(() => { vi.clearAllMocks(); mock.rpc.mockResolvedValue({ error: null }); mock.writeBlock.mockResolvedValue(null); });
 
   it("saves a Counselor preference through its own authorized RPC", async () => {
     await expect(saveCounselorAssessmentPreference(assessmentId, sessionId)).resolves.toEqual({ success: true });
@@ -45,5 +46,11 @@ describe("Counselor Assessment management actions", () => {
     mock.rpc.mockResolvedValue({ error: { code: "42501" } });
     await expect(saveCaseAssessmentSchedule(caseId, assessmentId, versionId, sessionId)).resolves.toHaveProperty("error");
     expect(mock.revalidate).not.toHaveBeenCalled();
+  });
+
+  it("blocks a direct Counselor schedule mutation during impersonation before the RPC", async () => {
+    mock.writeBlock.mockResolvedValue("Changes are disabled while viewing as another user.");
+    await expect(saveCaseAssessmentSchedule(caseId, assessmentId, versionId, null)).resolves.toHaveProperty("error", "Changes are disabled while viewing as another user.");
+    expect(mock.rpc).not.toHaveBeenCalled();
   });
 });

@@ -7,11 +7,27 @@ import { hasAdministrativeAccess } from "@/lib/counseling/domain";
 import { getSupabaseEnvironment } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
+import { getCoupleReadContext } from "@/features/couple-workspace/read-context";
+import { isCaseInImpersonatedCounselorScope } from "@/features/counseling-sessions/view-as-scope";
 import { sanitizeResourceFilename, validateResourceFile } from "@/features/resource-library/policy";
 import type { Database } from "@/types/database.generated";
 import { isPrepareEnrichSlot, PREPARE_ENRICH_BUCKET, type PrepareEnrichDocument, type PrepareEnrichSlot } from "./model";
 
 type UploadInput = { counselingCaseId: string; slot: PrepareEnrichSlot; mimeType: string; sizeBytes: number; originalFilename: string };
+
+class PrepareEnrichAuthorizationError extends Error {
+  constructor() {
+    super("Prepare & Enrich document authorization failed");
+    this.name = "PrepareEnrichAuthorizationError";
+  }
+}
+
+class PrepareEnrichDocumentUnavailableError extends Error {
+  constructor() {
+    super("Prepare & Enrich document is unavailable");
+    this.name = "PrepareEnrichDocumentUnavailableError";
+  }
+}
 
 export { PREPARE_ENRICH_BUCKET, PREPARE_ENRICH_SLOTS, type PrepareEnrichDocument, type PrepareEnrichSlot } from "./model";
 
@@ -42,26 +58,42 @@ export async function getAdminPrepareEnrichDocuments(coupleGroupId: string) {
 }
 
 export async function getCounselorPrepareEnrichDocument(counselingCaseId: string): Promise<PrepareEnrichDocument | null> {
+  if (!await isCaseInImpersonatedCounselorScope(counselingCaseId)) return null;
   const client = await createServerSupabaseClient();
   const { data, error } = await client.from("assessment_documents").select("id,document_slot,file_name,content_type,size_bytes").eq("counseling_case_id", counselingCaseId).eq("document_slot", "counselor").maybeSingle();
   if (error) throw new Error("Prepare & Enrich document is unavailable");
   return data ? documentRow(data) : null;
 }
 
-async function currentCoupleCaseId() {
-  const client = await createServerSupabaseClient();
-  const result = await client.rpc("get_current_couple_case_team");
-  if (result.error || !result.data?.[0]) return null;
-  return result.data[0].counseling_case_id;
+export async function getCouplePrepareEnrichDocument(profileId: string): Promise<PrepareEnrichDocument | null> {
+  const context = await getCoupleReadContext(profileId);
+  if (!context) return null;
+  const { caseId: counselingCaseId } = context;
+  // The service-role key is intentionally granted only the narrow case graph
+  // used to resolve impersonated Couple context. assessment_documents remains
+  // an authenticated-table read, so use the verified Super Admin JWT for the
+  // document query; the case id is already derived from the selected Couple.
+  const client = context.isImpersonating ? await createServerSupabaseClient() : context.client;
+  const { data, error } = await client.from("assessment_documents").select("id,document_slot,file_name,content_type,size_bytes").eq("counseling_case_id", counselingCaseId).eq("document_slot", "couple").maybeSingle();
+  if (error) {
+    const code = typeof error.code === "string" ? error.code : "unknown";
+    const message = typeof error.message === "string" ? error.message : "unknown";
+    console.error("[Prepare & Enrich] Couple document query failed", `code=${code}`, `message=${message}`);
+    if (code === "42501" || code === "PGRST301") throw new PrepareEnrichAuthorizationError();
+    throw new PrepareEnrichDocumentUnavailableError();
+  }
+  return data ? documentRow(data) : null;
 }
 
-export async function getCouplePrepareEnrichDocument(): Promise<PrepareEnrichDocument | null> {
-  const counselingCaseId = await currentCoupleCaseId();
-  if (!counselingCaseId) return null;
-  const client = await createServerSupabaseClient();
-  const { data, error } = await client.from("assessment_documents").select("id,document_slot,file_name,content_type,size_bytes").eq("counseling_case_id", counselingCaseId).eq("document_slot", "couple").maybeSingle();
-  if (error) throw new Error("Prepare & Enrich document is unavailable");
-  return data ? documentRow(data) : null;
+export async function getOptionalCouplePrepareEnrichDocument(profileId: string): Promise<{ document: PrepareEnrichDocument | null; unavailable: boolean }> {
+  try {
+    return { document: await getCouplePrepareEnrichDocument(profileId), unavailable: false };
+  } catch (error) {
+    if (error instanceof PrepareEnrichAuthorizationError) throw error;
+    if (!(error instanceof PrepareEnrichDocumentUnavailableError)) throw error;
+    console.error("[Prepare & Enrich] Optional Couple document unavailable", `message=${error.message}`);
+    return { document: null, unavailable: true };
+  }
 }
 
 export async function preparePrepareEnrichUpload(input: UploadInput) {
@@ -104,6 +136,7 @@ export async function signedAdminPrepareEnrichAccess(coupleGroupId: string, slot
 }
 
 export async function signedCounselorPrepareEnrichAccess(counselingCaseId: string) {
+  if (!await isCaseInImpersonatedCounselorScope(counselingCaseId)) throw new Error("Document unavailable");
   const client = await createServerSupabaseClient();
   const { data, error } = await client.from("assessment_documents").select("object_path,file_name").eq("counseling_case_id", counselingCaseId).eq("document_slot", "counselor").maybeSingle();
   if (error || !data) throw new Error("Document unavailable");
@@ -113,9 +146,12 @@ export async function signedCounselorPrepareEnrichAccess(counselingCaseId: strin
 }
 
 export async function signedCouplePrepareEnrichAccess() {
-  const counselingCaseId = await currentCoupleCaseId();
-  if (!counselingCaseId) throw new Error("Document unavailable");
-  const client = await createServerSupabaseClient();
+  const identity = await getAuthenticatedIdentity();
+  if (!identity) throw new Error("Document unavailable");
+  const context = await getCoupleReadContext(identity.id);
+  if (!context) throw new Error("Document unavailable");
+  const { caseId: counselingCaseId } = context;
+  const client = context.isImpersonating ? await createServerSupabaseClient() : context.client;
   const { data, error } = await client.from("assessment_documents").select("object_path,file_name").eq("counseling_case_id", counselingCaseId).eq("document_slot", "couple").maybeSingle();
   if (error || !data) throw new Error("Document unavailable");
   const signed = await client.storage.from(PREPARE_ENRICH_BUCKET).createSignedUrl(data.object_path, 300, { download: sanitizeResourceFilename(data.file_name) });

@@ -1,14 +1,10 @@
 import type { AppRole } from "@/lib/counseling/domain";
 
-export const VIEW_AS_WORKSPACE_ROLES = ["couple", "counselor", "coach", "campus_lead"] as const satisfies readonly AppRole[];
+// These workspaces have completed effective-user authorization and read-only checks.
+export const VIEW_AS_WORKSPACE_ROLES = ["couple", "coach", "counselor", "campus_lead"] as const satisfies readonly AppRole[];
 export type ViewAsWorkspaceRole = (typeof VIEW_AS_WORKSPACE_ROLES)[number];
 
-const WORKSPACE_LABELS: Record<ViewAsWorkspaceRole, string> = {
-  couple: "Couple",
-  counselor: "Counselor",
-  coach: "Coach",
-  campus_lead: "Campus Lead",
-};
+const WORKSPACE_LABELS: Record<ViewAsWorkspaceRole, string> = { couple: "Couple", coach: "Coach", counselor: "Counselor", campus_lead: "Campus Lead" };
 
 export function eligibleViewAsRoles(roles: readonly string[]): ViewAsWorkspaceRole[] {
   // A mixed-role administrative account is still an administrative target.
@@ -24,4 +20,14 @@ export function viewAsWorkspaceLabel(role: ViewAsWorkspaceRole) {
 /** Escape LIKE wildcards so search text is treated literally by Postgres. */
 export function escapeViewAsSearchTerm(value: string) {
   return value.replace(/[\\%_]/g, "\\$&");
+}
+
+export function normalizeViewAsSearchQuery(value: string) {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+/** Returns null when submitting the same normalized query would duplicate a request. */
+export function nextViewAsSearchQuery(input: string, lastSubmitted: string) {
+  const nextQuery = normalizeViewAsSearchQuery(input);
+  return nextQuery === lastSubmitted ? null : nextQuery;
 }

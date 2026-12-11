@@ -29,7 +29,18 @@ function asTeamOption(row: Row): TeamOption {
 }
 
 function counselorTeamsFromSupervisionRows(rows: Row[]) {
-  return rows.map((assignment) => asTeamOption(assignment.counselor_group as Row));
+  return rows.map((assignment) => {
+    const team = assignment.counselor_group as Row;
+    const caseAssignments = rowsOf(team.case_assignments);
+    return {
+      ...asTeamOption(team),
+      ...(Array.isArray(team.case_assignments) ? { caseCount: caseAssignments.filter((caseAssignment) => caseAssignment.ended_at === null && value(caseAssignment, "assignment_type") === "counselor").length } : {}),
+    };
+  });
+}
+
+function rowsOf(input: unknown) {
+  return Array.isArray(input) ? input as Row[] : [];
 }
 
 function readyTeamOptions(rows: Row[]) {
@@ -51,7 +62,7 @@ export async function getPeopleDetailActionContext(detail: PeopleDetail, mode: "
         : detail.type === "counselors"
           ? supabase.from("supervision_assignments").select("ended_at,coach_group:groups!supervision_assignments_coach_group_id_fkey(id,name,group_type,active,campus:campuses(name))").eq("counselor_group_id", detail.id).is("ended_at", null).maybeSingle()
           : detail.type === "coaches"
-            ? supabase.from("supervision_assignments").select("ended_at,counselor_group:groups!supervision_assignments_counselor_group_id_fkey(id,name,group_type,active,campus:campuses(name))").eq("coach_group_id", detail.id).is("ended_at", null)
+          ? supabase.from("supervision_assignments").select("ended_at,counselor_group:groups!supervision_assignments_counselor_group_id_fkey(id,name,group_type,active,campus:campuses(name),case_assignments!case_assignments_assigned_group_id_fkey(assignment_type,ended_at))").eq("coach_group_id", detail.id).is("ended_at", null)
             : detail.type === "campus_leads"
               ? (supabase as unknown as { from: (table: "campus_lead_coach_assignments") => { select: (columns: string) => { eq: (column: string, value: string) => { is: (column: string, value: null) => Promise<{ data: Row[] | null; error: { message: string } | null }> } } } }).from("campus_lead_coach_assignments").select("ended_at,coach_group:groups!campus_lead_coach_assignments_coach_group_id_fkey(id,name,group_type,active,campus:campuses(id,name))").eq("campus_lead_group_id", detail.id).is("ended_at", null)
             : Promise.resolve({ data: null, error: null }),

@@ -114,6 +114,13 @@ describe("CoupleWorkspace", () => {
     expect(html).not.toContain("Coach Team");
   });
 
+  it("reports unavailable impersonated assessment reads without claiming that none are assigned", () => {
+    const html = renderToStaticMarkup(createElement(CoupleWorkspace, { data: { ...data, assessmentsUnavailable: true }, prepareEnrich: null, readOnly: true }));
+    expect(html).toContain("Assessments temporarily unavailable");
+    expect(html).toContain("Assessment details could not be loaded for this read-only view.");
+    expect(html).not.toContain("No Assessments assigned");
+  });
+
   it("keeps Couple Version as the final right-rail card", () => {
     const html = renderToStaticMarkup(createElement(CoupleWorkspace, { data, prepareEnrich: { id: "document", slot: "couple", fileName: "couple.pdf", contentType: "application/pdf", sizeBytes: 100 } }));
     expect(html).toContain("Couple Version");

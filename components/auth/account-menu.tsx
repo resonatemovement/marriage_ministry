@@ -32,6 +32,7 @@ export function AccountMenu({
   workspaces,
   activeWorkspace,
   isSuperAdmin = false,
+  isImpersonating = false,
   className,
 }: {
   displayName: string;
@@ -39,6 +40,7 @@ export function AccountMenu({
   workspaces: readonly WorkspaceId[];
   activeWorkspace: WorkspaceId;
   isSuperAdmin?: boolean;
+  isImpersonating?: boolean;
   className?: string;
 }) {
   const [isSwitching, startTransition] = useTransition();
@@ -100,7 +102,7 @@ export function AccountMenu({
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => setViewAsOpen(true)}>
               <Eye className="size-4" aria-hidden="true" />
-              View as User...
+              Impersonate User...
             </DropdownMenuItem>
           </> : null}
           <DropdownMenuSeparator />
@@ -109,7 +111,7 @@ export function AccountMenu({
             Profile Settings
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <LogoutButton variant="menu-item" />
+          {!isImpersonating ? <LogoutButton variant="menu-item" /> : null}
         </DropdownMenuContent>
       </DropdownMenu>
       <ViewAsUserDialog open={viewAsOpen} onOpenChange={setViewAsOpen} />

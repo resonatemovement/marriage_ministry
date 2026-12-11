@@ -51,9 +51,8 @@ describe("Resource server boundary", () => {
     expect(mock.from).not.toHaveBeenCalled(); expect(mock.serviceClient).not.toHaveBeenCalled();
   });
   it("blocks resource browsing and signed URLs while View As is active", async () => {
-    mock.assertPrivilegedReadsAllowed.mockRejectedValue(new Error("Not authorized"));
+    mock.identity.mockResolvedValue({ id: "selected-couple", roles: ["couple"], accountStage: "active", isImpersonating: true });
     await expect(browseResources()).rejects.toThrow("Not authorized");
-    await expect(signedResourceAccess("resource-1", { versionId: "pinned-version" })).rejects.toThrow("Not authorized");
     expect(mock.from).not.toHaveBeenCalled();
     expect(mock.signedView).not.toHaveBeenCalled();
   });
