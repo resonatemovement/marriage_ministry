@@ -75,6 +75,14 @@ Prefer extracting a small shared primitive over creating parallel feature-specif
 - Automated verifiers that create temporary persisted records must track and clean their own records; temporary verifier fixtures must not remain visible in normal DEV data. Persistent `DEV Test` fixtures are separate and must never be deleted.
 - Do not install heavy testing or browser tooling for a small task without explicit approval.
 
+### Local Supabase database testing
+
+- The user declined Docker and other container tooling. Do not install, recommend, or require Docker, Podman, or another container runtime.
+- Do not install/upgrade the Supabase CLI, initialize a native/local stack, download runtime services, or add database-testing infrastructure unless the user explicitly reauthorizes it. The N4A.5C local-runtime assessment is historical; it is not current authorization to set up that runtime.
+- For the approved Homework notification work, rely on the already completed rollback-only linked DEV verification plus focused automated tests with mocked provider responses. Do not represent those sequential SQL checks as genuine multi-session concurrency verification; CC-01–07 remain unverified until separately authorized and safely executable.
+- Never use hosted DEV/PROD for application-side tests that can send email. Keep provider calls mocked unless explicit live-email approval is given. Before any future deployment that could enable sending, verify the dedicated DEV project/ref, cron secret, strict synthetic-recipient allowlist, webhook secret, and schedule behavior.
+- Do not alter hosted project links, environment values, schedules, or database state without explicit task approval. If a required migration or external configuration is not authorized, leave it pending and report the exact next approval step.
+
 Current verification commands:
 
 - `npm run verify:supabase`
@@ -89,9 +97,9 @@ Current verification commands:
 - Keep each task narrowly scoped. Do not make extra UX or product decisions beyond the approved request.
 - If configuration, permissions, or external state blocks safe progress, stop and report the blocker instead of guessing.
 
-## Handoff Report
+## CHATGPT HANDOFF REPORT
 
-Every task returns `CHATGPT HANDOFF REPORT` with the current branch, files created and modified, behavior and decisions, migrations, validation/tests, browser or manual verification status, Git status and commit status, remaining concerns, and the exact recommended next task when requested.
+Follow the global CHATGPT Handoff Report Contract for the exact heading, eight-section order, single-copyable-block format, and completion notification. Include Marriage Ministry-specific details in the corresponding sections.
 
 ## Project State Updates
 
@@ -101,12 +109,11 @@ Every task returns `CHATGPT HANDOFF REPORT` with the current branch, files creat
 - Record relevant implementation changes, product and architecture decisions, validation actually performed, current branch and Git state, known risks or outstanding browser/manual verification, and exact next steps.
 - Do not claim tests that were not run, migrations that were not applied, commits or pushes that did not occur, or browser behavior that was not manually verified.
 
-The final `CHATGPT HANDOFF REPORT` must explicitly confirm that `PROJECT_STATE.md` was updated.
+The final report must explicitly confirm that `PROJECT_STATE.md` was updated when this instruction requires a project-state change.
 
 ## Audible Completion
 
-- After successful implementation and validation, run the task-specific macOS `say` command when the prompt provides one.
-- If speech fails with a known channel error such as `-915`, report it without treating implementation as failed. Never run success speech before validation is complete.
+- Follow the global CHATGPT Handoff Report Contract's completion notification at the end of every task, including blocked or failed tasks. Report if speech fails; this does not change implementation status.
 
 ## Documentation Precedence
 
