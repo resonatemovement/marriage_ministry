@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 import { TeamAvailabilityList } from "./team-availability-list";
 
 const teams = [
@@ -17,6 +18,8 @@ describe("Team Availability list", () => {
     expect(html).toContain("bg-surface-muted p-1");
     expect(html).toContain("Accepting · 0 Couples");
     expect(html).toContain("No teams match these filters");
+    expect(html).toContain('aria-label="Search teams"');
+    expect(html).not.toContain('aria-label="Clear search teams"');
     expect(html).not.toContain("Fremont Coach Team");
   });
 
@@ -27,6 +30,7 @@ describe("Team Availability list", () => {
     expect(html).toContain('href="/people/coach-id?from=team-availability&amp;returnTo=%2Fdashboard%2Fteam-availability%3Fview%3Dall%26q%3DFremont"');
     expect(html).toContain("Fremont Coach Team");
     expect(html).toContain("1 Couple");
+    expect(html).toContain('aria-label="Clear search teams"');
     expect(html).not.toContain("Oakland Counselor Team");
   });
 
