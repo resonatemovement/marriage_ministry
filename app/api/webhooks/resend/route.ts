@@ -41,6 +41,30 @@ export async function POST(request: Request) {
   if (!providerEventId) return NextResponse.json({ error: "Missing webhook event ID." }, { status: 400 });
   const failureMessage = "failed" in event.data ? event.data.failed.reason : "bounce" in event.data ? event.data.bounce.message : "suppressed" in event.data ? event.data.suppressed.message : null;
   const client = createServiceRoleSupabaseClient();
+  const notificationType = eventTag(event.data.tags, "notification_type");
+  if (notificationType === "intake_resend" || notificationType === "intake_notification") {
+    const deliveryId = eventTag(event.data.tags, "notification_delivery_id");
+    const recipients = "to" in event.data && Array.isArray(event.data.to) ? event.data.to : [];
+    const providerMessageId = "email_id" in event.data ? event.data.email_id : "";
+    if (!deliveryId || deliveryId !== notificationId
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deliveryId)
+      || recipients.length !== 1 || typeof recipients[0] !== "string" || !providerMessageId) return NextResponse.json({ received: true });
+    const rpc = client as unknown as { rpc(name: string, args: Record<string, unknown>): Promise<{ data: unknown; error: { message: string } | null }> };
+    const { error } = await rpc.rpc("record_intake_notification_webhook", {
+      target_provider_event_id: providerEventId,
+      target_event_type: event.type,
+      target_provider_message_id: providerMessageId,
+      target_occurred_at: event.created_at,
+      target_failure_message: failureMessage?.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted]").slice(0, 500) ?? null,
+      target_delivery_id: deliveryId,
+      target_provider_recipient: recipients[0],
+    });
+    if (error) {
+      console.error("Resend Intake notification webhook could not be recorded.", { code: "intake_webhook_record_failed" });
+      return NextResponse.json({ error: "Webhook event could not be recorded." }, { status: 500 });
+    }
+    return NextResponse.json({ received: true });
+  }
   if (eventTag(event.data.tags, "notification_type") === "homework_completion") {
     const attemptId = eventTag(event.data.tags, "notification_attempt_id");
     const deliveryId = eventTag(event.data.tags, "notification_delivery_id");

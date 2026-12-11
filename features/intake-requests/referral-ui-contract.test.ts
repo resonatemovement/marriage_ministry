@@ -30,8 +30,8 @@ describe("Intake referral UI and server-action contract", () => {
 
   it("clears transient state and refreshes after successful transitions but preserves input on failure", () => {
     expect(manager).toContain('key={`${props.requestId}:${props.status}`}');
-    expect(manager).toContain('selection?.status === status ? intakeActionForStatus(status, selection.action, canInvite) : ""');
-    expect(manager).toContain("setSelection({ status, action: value as IntakeRequestAction });");
+    expect(manager).toContain('selection?.status === status ? intakeActionForStatus(status, selection.action) : ""');
+    expect(manager).toContain("setSelection({ status, action: value as ManageRequestAction });");
     expect(manager).toContain("function resetFormState()");
     expect(manager).toContain("setSelection(initialAction ? { status, action: initialAction } : null);");
     expect(manager).toContain('setReasonCode("");');

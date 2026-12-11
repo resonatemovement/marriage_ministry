@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Send, SquareCheckBig } from "lucide-react";
+import { SquareCheckBig } from "lucide-react";
 import { showErrorToast, showSuccessToast } from "@/lib/toast";
 
 import {
@@ -16,28 +16,31 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 
 import { CLOSE_REASONS, intakeActionForStatus, intakeActionLabel, intakeRequestActions, normalizeIntakeReferralReason, type IntakeRequestAction } from "./action-model";
 import { INTAKE_STATUS_LABEL, type IntakeRequestStatus } from "./model";
-import { sendIntakeRequestInvite, takeIntakeRequestAction } from "./status-actions";
+import { correctIntakeRequestReviewStatus, takeIntakeRequestAction } from "./status-actions";
 import { DeleteIntakeRequest } from "./delete-request";
 import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
-type ActionSelection = { status: IntakeRequestStatus; action: IntakeRequestAction };
-type IntakeStatusManagerProps = { requestId: string; status: IntakeRequestStatus; isSuperAdmin: boolean; coupleName: string; deleteEligible: boolean; canInvite?: boolean };
+type ManageRequestAction = Exclude<IntakeRequestAction, "send_invite">;
+type ActionSelection = { status: IntakeRequestStatus; action: ManageRequestAction };
+type IntakeStatusManagerProps = { requestId: string; status: IntakeRequestStatus; isSuperAdmin: boolean; coupleName: string; deleteEligible: boolean; canCorrectStatus?: boolean };
 
 export function IntakeStatusManager(props: IntakeStatusManagerProps) {
   return <IntakeStatusForm key={`${props.requestId}:${props.status}`} {...props} />;
 }
 
-function IntakeStatusForm({ requestId, status, isSuperAdmin, coupleName, deleteEligible, canInvite = true }: IntakeStatusManagerProps) {
+function IntakeStatusForm({ requestId, status, isSuperAdmin, coupleName, deleteEligible, canCorrectStatus = false }: IntakeStatusManagerProps) {
   const router = useRouter();
-  const actions = intakeRequestActions(status).filter((option) => canInvite || option !== "send_invite");
+  const actions = intakeRequestActions(status).filter((option): option is ManageRequestAction => option !== "send_invite");
   const [selection, setSelection] = useState<ActionSelection | null>(() => actions[0] ? { status, action: actions[0] } : null);
-  const selectedAction = selection?.status === status ? intakeActionForStatus(status, selection.action, canInvite) : "";
+  const selectedAction = selection?.status === status ? intakeActionForStatus(status, selection.action) : "";
   const [reasonCode, setReasonCode] = useState("");
   const [reasonDetail, setReasonDetail] = useState("");
   const [confirmReferral, setConfirmReferral] = useState(false);
+  const [confirmStatusCorrection, setConfirmStatusCorrection] = useState(false);
   const [pending, startTransition] = useTransition();
   const invited = status === "invited";
   const unavailable = status === "ready_to_invite";
@@ -60,7 +63,7 @@ function IntakeStatusForm({ requestId, status, isSuperAdmin, coupleName, deleteE
   }
 
   function runSelectedAction() {
-    if (!selectedAction || selectedAction === "send_invite") return;
+    if (!selectedAction) return;
     const submittedAction = selectedAction;
     const form = new FormData();
     form.set("requestId", requestId);
@@ -76,7 +79,17 @@ function IntakeStatusForm({ requestId, status, isSuperAdmin, coupleName, deleteE
     });
   }
 
-  if (invited || unavailable) return <section className="rounded-lg border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(43,45,42,0.04)]"><h2 className="text-lg font-bold">Manage Request</h2><p className="mt-2 text-sm text-text-muted">{invited ? "Invitations have been created. Manage any delivery retries from People." : "This legacy status is retained for history only. Refresh the request list after the migration to continue review."}</p>{isSuperAdmin && invited ? <div className="mt-5 border-t border-border pt-5"><DeleteIntakeRequest requestId={requestId} coupleName={coupleName} /></div> : null}</section>;
+  function runStatusCorrection() {
+    startTransition(async () => {
+      const result = await correctIntakeRequestReviewStatus(requestId, "ready_for_review");
+      if ("error" in result) { showErrorToast(result.error); return; }
+      setConfirmStatusCorrection(false);
+      showSuccessToast("Intake Request status changed to Ready for Review.");
+      router.refresh();
+    });
+  }
+
+  if (invited || unavailable) return <section className="rounded-lg border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(43,45,42,0.04)]"><h2 className="text-lg font-bold">Manage Request</h2><p className="mt-2 text-sm text-text-muted">{invited ? "Couple account invitation status and resend actions are shown separately below." : "This legacy status is retained for history only. Refresh the request list after the migration to continue review."}</p>{isSuperAdmin && invited ? <div className="mt-5 border-t border-border pt-5"><DeleteIntakeRequest requestId={requestId} coupleName={coupleName} /></div> : null}</section>;
 
   return <section className="rounded-lg border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(43,45,42,0.04)]">
     <h2 className="text-lg font-bold">Manage Request</h2>
@@ -87,25 +100,13 @@ function IntakeStatusForm({ requestId, status, isSuperAdmin, coupleName, deleteE
         if (validReferralReason) setConfirmReferral(true);
         return;
       }
-      if (selectedAction === "send_invite") {
-        startTransition(async () => {
-          const result = await sendIntakeRequestInvite(requestId);
-          if ("error" in result) { showErrorToast(result.error); return; }
-          resetFormState();
-          if (result.delivery === "partial") showErrorToast("Couple invitations were created, but one or more email deliveries need a retry in People.");
-          else if (result.delivery === "complete") showSuccessToast("Couple invitations were created and email delivery was initiated.");
-          else showSuccessToast("Couple invitations already exist. Manage delivery retries from People.");
-          router.refresh();
-        });
-        return;
-      }
       runSelectedAction();
     }}>
       <div className="grid gap-1.5">
         <label htmlFor="intake-action" className="text-sm font-medium">Action</label>
         <Select value={selectedAction} onValueChange={(value) => {
-          if (actions.includes(value as IntakeRequestAction)) {
-            setSelection({ status, action: value as IntakeRequestAction });
+          if (actions.includes(value as ManageRequestAction)) {
+            setSelection({ status, action: value as ManageRequestAction });
             setReasonCode("");
             setReasonDetail("");
           }
@@ -116,15 +117,16 @@ function IntakeStatusForm({ requestId, status, isSuperAdmin, coupleName, deleteE
       </div>
       {selectedAction === "close" ? <>
         <div className="grid gap-1.5"><label htmlFor="intake-close-reason" className="text-sm font-medium">Close reason</label><Select value={reasonCode} onValueChange={setReasonCode}><SelectTrigger id="intake-close-reason"><SelectValue placeholder="Choose a reason" /></SelectTrigger><SelectContent>{CLOSE_REASONS.map(([code, label]) => <SelectItem key={code} value={code}>{label}</SelectItem>)}</SelectContent></Select></div>
-        {reasonCode === "other" ? <div className="grid gap-1.5"><label htmlFor="intake-close-detail" className="text-sm font-medium">Reason details</label><input id="intake-close-detail" value={reasonDetail} onChange={(event) => setReasonDetail(event.target.value)} required className="min-h-10 rounded-md border border-border bg-white px-3 text-sm focus:outline-2 focus:outline-offset-2 focus:outline-brand-primary" /></div> : null}
+        {reasonCode === "other" ? <div className="grid gap-1.5"><label htmlFor="intake-close-detail" className="text-sm font-medium">Reason details</label><Input id="intake-close-detail" value={reasonDetail} onChange={(event) => setReasonDetail(event.target.value)} required /></div> : null}
       </> : null}
       {selectedAction === "refer_elsewhere" ? <div className="grid gap-1.5">
         <label htmlFor="intake-referral-reason" className="text-sm font-medium">Referral reason</label>
-        <textarea id="intake-referral-reason" value={reasonDetail} onChange={(event) => setReasonDetail(event.target.value)} disabled={pending} rows={4} maxLength={500} required aria-describedby="intake-referral-reason-hint" className="min-h-24 resize-y rounded-md border border-border bg-white px-3 py-2 text-sm focus:outline-2 focus:outline-offset-2 focus:outline-brand-primary" />
+        <textarea id="intake-referral-reason" value={reasonDetail} onChange={(event) => setReasonDetail(event.target.value)} disabled={pending} rows={4} maxLength={500} required aria-describedby="intake-referral-reason-hint" className="min-h-24 resize-y rounded-md border border-border bg-white px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus-visible:border-brand-secondary focus-visible:ring-2 focus-visible:ring-brand-secondary/20 disabled:cursor-not-allowed disabled:opacity-60" />
         <p id="intake-referral-reason-hint" className="text-xs text-text-muted">Enter 10–500 characters. Surrounding whitespace is removed.</p>
       </div> : null}
-      <button type="submit" disabled={pending || !selectedAction || (selectedAction === "close" && (!reasonCode || (reasonCode === "other" && !reasonDetail.trim()))) || (selectedAction === "refer_elsewhere" && !validReferralReason)} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primary/90 disabled:opacity-60">{selectedAction === "send_invite" ? <Send className="size-4" aria-hidden="true" /> : <SquareCheckBig className="size-4" aria-hidden="true" />}{pending ? "Working..." : selectedAction ? selectedAction === "refer_elsewhere" ? "Review Referral" : intakeActionLabel(selectedAction) : "Choose an action"}</button>
+      <button type="submit" disabled={pending || !selectedAction || (selectedAction === "close" && (!reasonCode || (reasonCode === "other" && !reasonDetail.trim()))) || (selectedAction === "refer_elsewhere" && !validReferralReason)} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primary/90 disabled:opacity-60"><SquareCheckBig className="size-4" aria-hidden="true" />{pending ? "Working..." : selectedAction ? selectedAction === "refer_elsewhere" ? "Review Referral" : intakeActionLabel(selectedAction) : "Choose an action"}</button>
     </form>
+    {canCorrectStatus && status === "under_review" ? <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><div><h3 className="text-sm font-semibold">Change Status</h3><p className="mt-1 text-xs text-text-muted">Correct this request back to Ready for Review.</p></div><button type="button" disabled={pending} onClick={() => setConfirmStatusCorrection(true)} className="min-h-9 rounded-md border border-border bg-white px-3 py-1.5 text-sm font-semibold text-text-primary transition hover:bg-surface-muted focus-visible:bg-surface-muted disabled:opacity-60">Change Status</button></div> : null}
     <AlertDialog open={confirmReferral} onOpenChange={setConfirmReferral}>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -134,6 +136,18 @@ function IntakeStatusForm({ requestId, status, isSuperAdmin, coupleName, deleteE
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
           <AlertDialogAction disabled={pending || selectedAction !== "refer_elsewhere" || !validReferralReason} onClick={(event) => { event.preventDefault(); runSelectedAction(); }}>Confirm Referral</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    <AlertDialog open={confirmStatusCorrection} onOpenChange={setConfirmStatusCorrection}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Change Intake Request status?</AlertDialogTitle>
+          <AlertDialogDescription>This changes the status from Under Review to Ready for Review and records the correction in status history. It is unavailable if invitations, a Couple record, or a Counseling Case exist.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogAction disabled={pending} onClick={(event) => { event.preventDefault(); runStatusCorrection(); }}>{pending ? "Saving..." : "Confirm Change"}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

@@ -34,6 +34,7 @@ function makeServiceClient(
   let nextDeliveryId = 0;
   const inserts: Record<string, unknown>[] = [];
   const updates: Record<string, unknown>[] = [];
+  const updateFilters: { column: string; value: string }[][] = [];
   const profileSelections: string[] = [];
   const client = {
     from(table: string) {
@@ -55,13 +56,15 @@ function makeServiceClient(
         },
         update(input: Record<string, unknown>) {
           updates.push(input);
-          return { eq: async () => ({ error: null }) };
+          const filters: { column: string; value: string }[] = [];
+          updateFilters.push(filters);
+          return { eq: (column: string, value: string) => { filters.push({ column, value }); return { eq: async (nextColumn: string, nextValue: string) => { filters.push({ column: nextColumn, value: nextValue }); return { error: null }; } }; } };
         },
       };
       throw new Error(`Unexpected table: ${table}`);
     },
   };
-  return { client, inserts, updates, profileSelections };
+  return { client, inserts, updates, updateFilters, profileSelections };
 }
 
 describe("dispatchIntakeSubmittedNotifications", () => {
@@ -97,6 +100,7 @@ describe("dispatchIntakeSubmittedNotifications", () => {
       "staff@example.test",
     ]);
     expect(fake.updates).toHaveLength(3);
+    expect(fake.updateFilters.every((filters) => filters.some(({ column, value }) => column === "status" && value === "pending"))).toBe(true);
     expect(fake.updates.every((row) => row.status === "sent")).toBe(true);
     expect(fake.profileSelections).toContain("id,email,status,campus_lead_assignments!campus_lead_assignments_profile_id_fkey(campus_id,ended_at)");
   });

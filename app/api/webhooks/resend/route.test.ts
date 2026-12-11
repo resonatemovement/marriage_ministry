@@ -90,4 +90,54 @@ describe("Resend Homework completion webhook reconciliation", () => {
     expect((await POST(request())).status).toBe(200);
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
+
+  it("records only recipient-matched Intake resend delivery events through the separate RPC", async () => {
+    process.env.RESEND_WEBHOOK_SECRET = "test-webhook-secret";
+    const intakeTags = [
+      { name: "notification_id", value: deliveryId },
+      { name: "notification_delivery_id", value: deliveryId },
+      { name: "notification_type", value: "intake_resend" },
+    ];
+    mocks.verify.mockReturnValue({ type: "email.delivered", created_at: "2026-12-06T12:00:00.000Z", data: { email_id: "provider-message-id", to: ["person@example.test"], tags: intakeTags } });
+    mocks.rpc.mockResolvedValue({ data: true, error: null });
+
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("record_intake_notification_webhook", {
+      target_provider_event_id: "provider-event-id",
+      target_event_type: "email.delivered",
+      target_provider_message_id: "provider-message-id",
+      target_occurred_at: "2026-12-06T12:00:00.000Z",
+      target_failure_message: null,
+      target_delivery_id: deliveryId,
+      target_provider_recipient: "person@example.test",
+    });
+  });
+
+  it("also records provider delivery confirmation for initial Intake receipt attempts", async () => {
+    process.env.RESEND_WEBHOOK_SECRET = "test-webhook-secret";
+    const intakeTags = [
+      { name: "notification_id", value: deliveryId },
+      { name: "notification_delivery_id", value: deliveryId },
+      { name: "notification_type", value: "intake_notification" },
+    ];
+    mocks.verify.mockReturnValue({ type: "email.delivered", created_at: "2026-12-06T12:00:00.000Z", data: { email_id: "provider-message-id", to: ["person@example.test"], tags: intakeTags } });
+    mocks.rpc.mockResolvedValue({ data: true, error: null });
+
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("record_intake_notification_webhook", expect.objectContaining({ target_delivery_id: deliveryId, target_provider_recipient: "person@example.test" }));
+  });
+
+  it("does not record malformed or multi-recipient Intake events", async () => {
+    process.env.RESEND_WEBHOOK_SECRET = "test-webhook-secret";
+    const intakeTags = [
+      { name: "notification_id", value: deliveryId },
+      { name: "notification_delivery_id", value: deliveryId },
+      { name: "notification_type", value: "intake_resend" },
+    ];
+    mocks.verify.mockReturnValueOnce({ type: "email.delivered", data: { email_id: "provider-message-id", to: ["a@example.test", "b@example.test"], tags: intakeTags } });
+    expect((await POST(request())).status).toBe(200);
+    mocks.verify.mockReturnValueOnce({ type: "email.delivered", data: { email_id: "provider-message-id", to: ["a@example.test"], tags: intakeTags.map((tag) => tag.name === "notification_delivery_id" ? { ...tag, value: attemptId } : tag) } });
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
 });

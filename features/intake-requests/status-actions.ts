@@ -17,6 +17,7 @@ type IntakeActionClient = {
   rpc(name: "invite_intake_request", args: { target_request_id: string }): Promise<{ data: { invitation_ids: string[]; created: boolean } | null; error: { message: string } | null }>;
   rpc(name: "record_invitation_auth_identity", args: { target_invitation_id: string; target_auth_user_id: string }): Promise<{ error: { message: string } | null }>;
   rpc(name: "record_invitation_delivery", args: { target_invitation_id: string; target_auth_user_id: string | null; succeeded: boolean; failure_category: string | null }): Promise<{ error: { message: string } | null }>;
+  rpc(name: "correct_intake_request_review_status", args: { target_request_id: string; target_status: "ready_for_review" | "under_review" }): Promise<{ error: { message: string } | null }>;
   from(name: "invitations"): { select(columns: string): { in(column: string, values: string[]): Promise<{ data: { id: string; email: string }[] | null; error: { message: string } | null }> } };
 };
 
@@ -48,6 +49,22 @@ export async function takeIntakeRequestAction(formData: FormData): Promise<Actio
     target_reason_detail: action === "close" && reasonCode === "other" ? reasonDetail : referralReason,
   });
   if (error) return { error: error.message.includes("valid close reason") ? "Choose a valid close reason." : error.message.includes("Referral reason") ? "Enter a referral reason between 10 and 500 characters." : "Unable to update this request. Please try again." };
+  revalidate(requestId);
+  return { success: true };
+}
+
+export async function correctIntakeRequestReviewStatus(requestId: string, nextStatus: "ready_for_review" | "under_review"): Promise<ActionResult> {
+  await requireWorkspace("admin", "/intake-requests");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
+  if (!requestId || !["ready_for_review", "under_review"].includes(nextStatus)) return { error: "Choose a valid review status." };
+
+  const client = (await createServerSupabaseClient()) as unknown as IntakeActionClient;
+  const { error } = await client.rpc("correct_intake_request_review_status", {
+    target_request_id: requestId,
+    target_status: nextStatus,
+  });
+  if (error) return { error: "Unable to correct this request status. It may have changed or may no longer be eligible." };
   revalidate(requestId);
   return { success: true };
 }

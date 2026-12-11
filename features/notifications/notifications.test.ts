@@ -4,7 +4,7 @@ import { sendDeliveryAttempt } from "./delivery";
 import { mapResendFailure } from "./provider-errors";
 import { eligibleAdminRecipients, eligibleIntakeRecipients } from "./recipients";
 import { renderAdminIntakeSubmittedEmail, renderCoupleIntakeSubmittedEmail } from "./templates";
-import type { DeliveryStore, EmailProvider } from "./types";
+import type { DeliveryStore, EmailMessage, EmailProvider } from "./types";
 
 const message = { to: "person@example.test", subject: "Subject", text: "Text", html: "<p>Text</p>" };
 const input = { eventType: "intake.submitted" as const, relatedEntityType: "intake_request" as const, relatedEntityId: "e5a8c860-253c-4afc-a6dd-208c987e3e09", templateKey: "intake_submitted_couple_email" as const, channel: "email" as const, recipientProfileId: null, recipientEmail: message.to, message };
@@ -38,16 +38,44 @@ describe("intake notifications", () => {
     ]);
   });
 
-  it("renders non-sensitive Admin content and escaped template variables", () => {
-    const rendered = renderAdminIntakeSubmittedEmail({ coupleName: "Avery & Blair", relationshipStatus: "Married", campusName: "North", submittedDate: "Sep 9, 2026", requestedSupport: "Lay counselor", reviewUrl: "https://example.test/intake-requests/id" }, "admin@example.test");
-    expect(rendered.subject).toContain("Avery & Blair");
-    expect(rendered.text).not.toContain("private counseling goals");
+  it("renders the branded Admin email, escapes HTML variables, and preserves its plain-text fallback", () => {
+    const variables = { coupleName: 'Avery & Blair <script>alert("x")</script>', relationshipStatus: "Married", campusName: "North & <East>", submittedDate: "Sep 9, 2026", requestedSupport: "Lay counselor", reviewUrl: "https://example.test/intake-requests/id?from=admin&view=full" };
+    const rendered = renderAdminIntakeSubmittedEmail(variables, "admin@example.test");
+    expect(rendered.subject).toBe('New Marriage Ministry Counseling Request — Avery & Blair <script>alert("x")</script>');
+    expect(rendered.to).toBe("admin@example.test");
+    expect(rendered.text).toBe('A new counseling request has been submitted.\n\nCouple: Avery & Blair <script>alert("x")</script>\nRelationship status: Married\nCampus: North & <East>\nSubmitted: Sep 9, 2026\nRequested support: Lay counselor\n\nReview Intake Request: https://example.test/intake-requests/id?from=admin&view=full');
+    expect(rendered.html).toContain("logo-email.png");
+    expect(rendered.html).toContain('alt="Resonate Marriage Ministry logo"');
+    expect(rendered.html).toContain("Arial,Helvetica,sans-serif");
+    expect(rendered.html).toContain("background-color:#f7f7f5");
+    expect(rendered.html).toContain("max-width:560px");
+    expect(rendered.html).toContain("#70452c");
+    expect(rendered.html).toContain("Avery &amp; Blair &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
+    expect(rendered.html).toContain("North &amp; &lt;East&gt;");
+    expect(rendered.html).toContain('href="https://example.test/intake-requests/id?from=admin&amp;view=full"');
+    expect(rendered.html).not.toContain("<script>");
+    expect(rendered.html).toContain("A new counseling request has been submitted.");
+    expect(rendered.html).toContain("Relationship status:");
+    expect(rendered.html).toContain("Requested support:");
     expect(rendered.html).toContain("Review Intake Request");
   });
 
-  it("renders independent couple confirmations", () => {
-    expect(renderCoupleIntakeSubmittedEmail({ firstName: "Avery" }, "avery@example.test").text).toContain("Hi Avery");
-    expect(renderCoupleIntakeSubmittedEmail({ firstName: "Blair" }, "blair@example.test").text).toContain("Hi Blair");
+  it("renders the branded couple receipt, escapes the name, and preserves subject and plain text", () => {
+    const firstName = `Avery <img src=x onerror="alert('x')"> & Friends`;
+    const rendered = renderCoupleIntakeSubmittedEmail({ firstName }, "avery@example.test");
+    expect(rendered.subject).toBe("We received your counseling request");
+    expect(rendered.to).toBe("avery@example.test");
+    expect(rendered.text).toBe(`Hi ${firstName},\n\nThank you for reaching out to Resonate Marriage Ministry.\n\nYour counseling request has been received successfully. Our Marriage Ministry team will review the information you and your partner submitted and will contact you about the appropriate next steps.\n\nThere is nothing else you need to do at this time.\n\nResonate Marriage Ministry`);
+    expect(rendered.html).toContain("logo-email.png");
+    expect(rendered.html).toContain('alt="Resonate Marriage Ministry logo"');
+    expect(rendered.html).toContain("Arial,Helvetica,sans-serif");
+    expect(rendered.html).toContain("background-color:#f7f7f5");
+    expect(rendered.html).toContain("max-width:560px");
+    expect(rendered.html).toContain("#70452c");
+    expect(rendered.html).toContain("Hi Avery &lt;img src=x onerror=&quot;alert(&#39;x&#39;)&quot;&gt; &amp; Friends,");
+    expect(rendered.html).not.toContain("<img src=x");
+    expect(rendered.html).toContain("Your counseling request has been received successfully.");
+    expect(rendered.html).toContain("There is nothing else you need to do at this time.");
   });
 
   it("records one provider failure without preventing other deliveries", async () => {
@@ -57,6 +85,17 @@ describe("intake notifications", () => {
     await Promise.all([sendDeliveryAttempt(input, failedStore, failure), sendDeliveryAttempt(input, sentStore, success)]);
     expect(failedStore.failed).toEqual(["delivery-id"]);
     expect(sentStore.sent).toEqual(["delivery-id"]);
+  });
+
+  it("adds delivery correlation tags to Intake mail for signed provider webhook tracking", async () => {
+    let sentMessage: EmailMessage | null = null;
+    const provider: EmailProvider = { send: async (sent) => { sentMessage = sent; return { success: true, providerMessageId: "message-id" }; } };
+    await sendDeliveryAttempt(input, store(), provider);
+    expect(sentMessage).toMatchObject({ tags: [
+      { name: "notification_id", value: "delivery-id" },
+      { name: "notification_delivery_id", value: "delivery-id" },
+      { name: "notification_type", value: "intake_notification" },
+    ] });
   });
 
   it("maps provider errors to a safe category", () => {

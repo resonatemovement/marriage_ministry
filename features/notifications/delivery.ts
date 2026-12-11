@@ -10,7 +10,18 @@ export async function sendDeliveryAttempt(input: DeliveryInput, store: DeliveryS
     recipientProfileId: input.recipientProfileId,
     recipientEmail: input.recipientEmail,
   });
-  const result = await provider.send(input.message);
+  const message = input.eventType === "intake.submitted"
+    ? {
+      ...input.message,
+      tags: [
+        ...(input.message.tags ?? []).filter((tag) => !["notification_id", "notification_delivery_id", "notification_type"].includes(tag.name)),
+        { name: "notification_id", value: deliveryId },
+        { name: "notification_delivery_id", value: deliveryId },
+        { name: "notification_type", value: "intake_notification" },
+      ],
+    }
+    : input.message;
+  const result = await provider.send(message);
   if (result.success) {
     await store.markSent(deliveryId, result.providerMessageId);
     return result;
