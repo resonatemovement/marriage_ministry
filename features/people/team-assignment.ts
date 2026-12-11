@@ -2,9 +2,9 @@ import type { GroupPeopleDetail } from "./detail-model";
 
 export type AssignedCoupleAssignmentType = "coach" | "counselor";
 
-/** Coach team membership follows operational Coach assignment; other team detail semantics stay unchanged. */
+/** Team Assigned Couples follows direct Counselor-of-record care assignments. */
 export function assignedCoupleAssignmentType(type: GroupPeopleDetail["type"]): AssignedCoupleAssignmentType | null {
-  if (type === "coaches") return "coach";
+  if (type === "coaches") return "counselor";
   if (type === "counselors" || type === "campus_leads") return "counselor";
   return null;
 }

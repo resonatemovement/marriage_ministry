@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type Result = { data: unknown; error: { message: string } | null; count?: number };
 const mock = vi.hoisted(() => ({ identity: vi.fn(), claims: vi.fn(), clientRpc: vi.fn(), serviceRpc: vi.fn(),
   from: vi.fn(), serviceFrom: vi.fn(), signedView: vi.fn(), signedUpload: vi.fn(), remove: vi.fn(),
-  storageFrom: vi.fn(), serviceStorageFrom: vi.fn(), serviceClient: vi.fn(), results: [] as Result[], builders: [] as ReturnType<typeof builder>[] }));
+  storageFrom: vi.fn(), serviceStorageFrom: vi.fn(), serviceClient: vi.fn(), assertWritesAllowed: vi.fn(), assertPrivilegedReadsAllowed: vi.fn(), results: [] as Result[], builders: [] as ReturnType<typeof builder>[] }));
 
 function builder() {
   return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), not: vi.fn().mockReturnThis(),
@@ -18,6 +18,7 @@ vi.mock("@/lib/supabase/env", () => ({ getSupabaseEnvironment: () => ({ url: "ht
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({
   auth: { getClaims: mock.claims }, rpc: mock.clientRpc, from: mock.from, storage: { from: mock.storageFrom },
 }) }));
+vi.mock("@/features/auth/view-as-context", () => ({ assertViewAsWritesAllowed: mock.assertWritesAllowed, assertViewAsPrivilegedResourceReadAllowed: mock.assertPrivilegedReadsAllowed }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: mock.serviceClient }));
 
 import { archiveResource, browseResources, currentResourceActor, editResourceMetadata, finalizeUpload, getResourceDetail, permanentlyDeleteResource, prepareUpload, retryResourceCleanup, signedResourceAccess } from "./server";
@@ -36,6 +37,8 @@ describe("Resource server boundary", () => {
     mock.serviceStorageFrom.mockReturnValue({ createSignedUploadUrl: mock.signedUpload, remove: mock.remove });
     mock.serviceClient.mockReturnValue({ rpc: mock.serviceRpc, from: mock.serviceFrom, storage: { from: mock.serviceStorageFrom } });
     mock.signedView.mockResolvedValue({ data: { signedUrl: "private-view" }, error: null });
+    mock.assertWritesAllowed.mockResolvedValue(undefined);
+    mock.assertPrivilegedReadsAllowed.mockResolvedValue(undefined);
     mock.signedUpload.mockResolvedValue({ data: { token: "upload-token", signedUrl: "direct-storage", path: "resource/version/file.pdf" }, error: null });
     mock.remove.mockResolvedValue({ data: [], error: null });
   });
@@ -46,6 +49,12 @@ describe("Resource server boundary", () => {
       await expect(browseResources()).rejects.toThrow("Not authorized");
     }
     expect(mock.from).not.toHaveBeenCalled(); expect(mock.serviceClient).not.toHaveBeenCalled();
+  });
+  it("blocks resource browsing and signed URLs while View As is active", async () => {
+    mock.identity.mockResolvedValue({ id: "selected-couple", roles: ["couple"], accountStage: "active", isImpersonating: true });
+    await expect(browseResources()).rejects.toThrow("Not authorized");
+    expect(mock.from).not.toHaveBeenCalled();
+    expect(mock.signedView).not.toHaveBeenCalled();
   });
   it("uses the canonical identity ID and full multi-role set without a second claims lookup", async () => {
     mock.identity.mockResolvedValue({ id: "john-id", roles: ["super_admin", "coach"], workspaces: ["coach"], accountStage: "active" });
@@ -128,6 +137,14 @@ describe("Resource server boundary", () => {
     expect(mock.signedUpload).toHaveBeenCalledWith("resource/version/file.pdf", { upsert: false });
     expect(mock.serviceStorageFrom).toHaveBeenCalledWith("resource-library");
     expect(mock.clientRpc.mock.calls[0][1]).toMatchObject({ target_resource_id: null, target_mime_type: "application/pdf", target_size_bytes: 10 });
+  });
+  it("denies a View As upload preflight before creating a reservation or signing Storage access", async () => {
+    mock.assertWritesAllowed.mockRejectedValue(new Error("Changes are disabled while viewing as another user."));
+    await expect(prepareUpload({ title: "Title", category: "document", mimeType: "application/pdf", sizeBytes: 10, originalFilename: "file.pdf" }))
+      .rejects.toThrow("Changes are disabled while viewing as another user.");
+    expect(mock.clientRpc).not.toHaveBeenCalled();
+    expect(mock.signedUpload).not.toHaveBeenCalled();
+    expect(mock.serviceClient).not.toHaveBeenCalled();
   });
   it("cancels a stale reservation without issuing a longer-lived token", async () => {
     mock.clientRpc.mockResolvedValueOnce({ data: { id: "version", created_at: "2000-01-01T00:00:00Z" }, error: null });

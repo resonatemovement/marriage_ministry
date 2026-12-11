@@ -293,6 +293,6 @@ export function ParticipantHomeworkContent({ homework, emptyTitle = "Your Homewo
   return <HomeworkAssignment key={`${homework.progressId}-${homework.status}`} homework={homework} readOnly={readOnly} showHeader={showHeader} onDirtyChange={onDirtyChange} onStatusChange={onStatusChange} />;
 }
 
-export function HomeworkParticipantPage({ homework }: { homework: ParticipantHomework | null }) {
-  return <main id="homework-response" className="mx-auto w-full max-w-[1100px] p-5 sm:p-8">{homework ? <HomeworkProgressRealtime assignmentRevisionId={homework.revisionId} /> : null}<ParticipantHomeworkContent homework={homework} /></main>;
+export function HomeworkParticipantPage({ homework, readOnly = false }: { homework: ParticipantHomework | null; readOnly?: boolean }) {
+  return <main id="homework-response" className="mx-auto w-full max-w-[1100px] p-5 sm:p-8">{homework && !readOnly ? <HomeworkProgressRealtime assignmentRevisionId={homework.revisionId} /> : null}<ParticipantHomeworkContent homework={homework} readOnly={readOnly} /></main>;
 }

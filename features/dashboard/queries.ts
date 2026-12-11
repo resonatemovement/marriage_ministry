@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getRequestIdentity } from "@/lib/auth/request-identity";
 import { getIntakeRequestAlerts } from "@/features/intake-requests/alert-queries";
 import { getPeopleRecords } from "@/features/people/queries";
 import { coupleDisplayName } from "@/features/people/types";
@@ -60,6 +61,21 @@ function integer(value: unknown) {
 }
 
 export async function getCampusLeadDashboardCounts(): Promise<AdminDashboardResult> {
+  const request = await getRequestIdentity();
+  if (request?.isImpersonating) {
+    const campusIds = await getImpersonatedCampusLeadCampusIds();
+    if (!campusIds?.length) return { counts: null, error: "unauthorized" };
+    const supabase = await createServerSupabaseClient();
+    const couples = await supabase.from("groups").select("id").eq("group_type", "couple").eq("active", true).in("campus_id", campusIds);
+    if (couples.error) return { counts: null, error: "unavailable" };
+    const coupleIds = (couples.data ?? []).map(({ id }) => id);
+    const [cases, intakes] = await Promise.all([
+      coupleIds.length ? supabase.from("counseling_cases").select("couple_group_id,status,case_assignments(assignment_type,ended_at)").in("couple_group_id", coupleIds) : Promise.resolve({ data: [], error: null }),
+      supabase.from("intake_requests").select("id", { count: "exact", head: true }).eq("status", "under_review").in("campus_id", campusIds),
+    ]);
+    if (cases.error || intakes.error || intakes.count === null) return { counts: null, error: "unavailable" };
+    return { counts: calculateDashboardCounts(coupleIds, (cases.data ?? []) as unknown as DashboardCase[], intakes.count), error: null };
+  }
   const supabase = await createServerSupabaseClient();
   const { data: claims, error: claimsError } = await supabase.auth.getClaims();
   const profileId = claims?.claims?.sub;
@@ -98,7 +114,21 @@ export async function getCampusLeadDashboardCounts(): Promise<AdminDashboardResu
   }, error: null };
 }
 
+/** The signed View as User target is the only source of identity for impersonated Dashboard scope. */
+export async function getImpersonatedCampusLeadCampusIds(): Promise<string[] | null> {
+  const request = await getRequestIdentity();
+  if (!request?.isImpersonating || request.effectiveIdentity.accountStage !== "active" || !request.effectiveIdentity.roles.includes("campus_lead")) return null;
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.from("campus_lead_assignments")
+    .select("campus_id,campuses!inner(active)")
+    .eq("profile_id", request.effectiveIdentity.id)
+    .is("ended_at", null);
+  if (error) return null;
+  return [...new Set((data ?? []).filter((row) => row.campuses?.active === true).map((row) => row.campus_id))];
+}
+
 export async function getDashboardCounselingProgression(canNavigate: boolean): Promise<{ progression: DashboardProgression | null; error: "unauthorized" | "unavailable" | null }> {
+  if ((await getRequestIdentity())?.isImpersonating) return { progression: null, error: "unavailable" };
   const supabase = await createServerSupabaseClient();
   const rpc = supabase as unknown as { rpc(name: "get_dashboard_counseling_progression" | "get_dashboard_intake_referral_count"): Promise<{ data: unknown; error: { message: string } | null }> };
   const [{ data, error }, { data: intakeReferralCountRaw, error: referralError }] = await Promise.all([
@@ -144,6 +174,19 @@ export async function getDashboardCounselingProgression(canNavigate: boolean): P
 
 export async function getDashboardAttentionItems(identity: { id: string; roles: readonly string[]; workspaces: readonly string[] }): Promise<{ items: DashboardAttentionItem[] | null; error: "unauthorized" | "unavailable" | null }> {
   if (!canReadSharedDashboard(identity.roles)) return { items: null, error: "unauthorized" };
+  if ((await getRequestIdentity())?.isImpersonating) {
+    const campusIds = await getImpersonatedCampusLeadCampusIds();
+    if (!campusIds?.length) return { items: null, error: "unauthorized" };
+    const [alertsByCampus, unassigned] = await Promise.all([
+      Promise.all(campusIds.map((id) => getIntakeRequestAlerts(id))),
+      getCampusLeadUnassignedCandidates(identity.id),
+    ]);
+    if (alertsByCampus.some(({ error }) => error) || unassigned.error) return { items: null, error: "unavailable" };
+    return { items: dedupeDashboardAttentionItems([
+      ...intakeAttentionItems(alertsByCampus.flatMap(({ alerts }) => alerts).filter((alert) => campusIds.includes(alert.campusId))),
+      ...unassigned.candidates.map((candidate) => ({ id: `couple:${candidate.id}`, category: "Unassigned Couple" as const, title: candidate.name, detail: `Unassigned · ${candidate.campus} · ${candidate.caseStatus ?? "No Case"}`, href: candidate.href })),
+    ]), error: null };
+  }
   const isAdmin = canReadAdminDashboard(identity.roles);
   const [{ alerts, error: alertError }, unassigned, homeworkNotifications] = await Promise.all([
     getIntakeRequestAlerts(),

@@ -1,9 +1,8 @@
-import { Search } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { ClearableSearchInput } from "@/components/ui/clearable-search-input";
 import { SegmentedNavigation, segmentedNavigationItemClassName } from "@/components/ui/segmented-navigation";
 import { filterDashboardAvailabilityTeams, teamAvailabilityDetailHref, teamAvailabilityListHref, teamCoupleCountLabel, type DashboardAvailabilityTeam, type TeamAvailabilityView } from "./team-availability";
 
@@ -39,7 +38,7 @@ export function TeamAvailabilityList({ teams, view, search, error = false }: { t
       <SegmentedNavigation label="Team availability filters">{views.map((item) => <Link key={item.id} aria-current={view === item.id ? "page" : undefined} href={teamAvailabilityListHref(item.id, search)} className={segmentedNavigationItemClassName(view === item.id)}>{item.label}</Link>)}</SegmentedNavigation>
       <form action="/dashboard/team-availability" method="get" className="mt-4 flex flex-col gap-3 sm:flex-row">
         {view === "all" ? <input type="hidden" name="view" value="all" /> : null}
-        <label className="relative flex-1"><span className="sr-only">Search teams</span><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" aria-hidden="true" /><Input name="q" defaultValue={search} placeholder="Search team or campus" className="pl-10" /></label>
+        <ClearableSearchInput label="Search teams" initialValue={search} placeholder="Search team or campus" />
         <button className="min-h-10 rounded-md bg-brand-primary px-4 text-sm font-bold text-white transition hover:bg-info-strong focus-visible:bg-info-strong focus-visible:outline-none">Search</button>
       </form>
     </Card>

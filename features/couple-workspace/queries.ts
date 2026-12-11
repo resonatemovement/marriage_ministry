@@ -8,12 +8,12 @@ import { participantHomeworkTitle, type HomeworkProgressStatus } from "@/feature
 import { homeworkAnswerChoicesFromJson, type HomeworkAnswerChoice } from "@/features/homework/selection-question";
 import { groupSideBySideRows, sideBySideAnswerRows } from "@/features/homework/side-by-side-response";
 import { getCurrentCoupleCounselor } from "@/features/counseling-contacts/queries";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { signedResourceAccess } from "@/features/resource-library/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ResourceCategory } from "@/features/resource-library/policy";
-import type { Json } from "@/types/database.generated";
+import type { Database, Json } from "@/types/database.generated";
 import type { ParticipantHomework, ParticipantHomeworkAnswer } from "./homework-participant";
-import { getCoupleAssessmentSummaries, type CoupleAssessmentSummary } from "@/features/assessments/couple-queries";
+import { CoupleAssessmentAuthorizationError, getCoupleAssessmentSummaries, type CoupleAssessmentSummary } from "@/features/assessments/couple-queries";
+import { getCoupleReadContext } from "./read-context";
 
 type Row = Record<string, unknown>;
 const rows = (value: unknown): Row[] => Array.isArray(value) ? value as Row[] : [];
@@ -34,6 +34,7 @@ export type CoupleWorkspaceData = {
   homeworkRevisionId: string | null;
   homework: { status: HomeworkProgressStatus } | null;
   assessments: CoupleAssessmentSummary[];
+  assessmentsUnavailable?: boolean;
 };
 export type Meeting = { startsAt: string; location: string };
 
@@ -55,22 +56,21 @@ export type CoupleSessionReviewData = {
 };
 
 export async function getCoupleWorkspaceData(authenticatedProfileId: string): Promise<CoupleWorkspaceData | null> {
-  const supabase = await createServerSupabaseClient();
-  const teamResult = await supabase.rpc("get_current_couple_case_team");
-  if (teamResult.error) throw new Error("Couple Workspace is unavailable");
-  const teamRow = teamResult.data?.[0];
-  if (!teamRow) return null;
+  const context = await getCoupleReadContext(authenticatedProfileId);
+  if (!context) return null;
+  const { client: supabase, caseId } = context;
 
-  const [caseResult, meetingsResult, caseSessionResult, counselor] = await Promise.all([
-    supabase.from("counseling_cases").select("id,status,closed_at,couple:groups!counseling_cases_couple_group_id_fkey(name,group_members(ended_at,profile:profiles(id,first_name,last_name,gender,email,photo_path)))").eq("id", teamRow.counseling_case_id).maybeSingle(),
-    supabase.from("case_session_meetings").select("case_session_id,session_id,starts_at,location,completed_at,created_at").eq("counseling_case_id", teamRow.counseling_case_id).order("created_at"),
-    supabase.from("case_sessions").select("id,session_id,actual_sequence,template_sequence_number,title,status,homework_assignment_revision_id").eq("counseling_case_id", teamRow.counseling_case_id).eq("status", "active").maybeSingle(),
-    getCurrentCoupleCounselor(),
+  const [caseResult, meetingsResult, caseSessionResult, counselor, publishedSessions] = await Promise.all([
+    supabase.from("counseling_cases").select("id,status,closed_at,couple:groups!counseling_cases_couple_group_id_fkey(name,group_members(ended_at,profile:profiles(id,first_name,last_name,gender,email,photo_path)))").eq("id", caseId).maybeSingle(),
+    supabase.from("case_session_meetings").select("case_session_id,session_id,starts_at,location,completed_at,created_at").eq("counseling_case_id", caseId).order("created_at"),
+    supabase.from("case_sessions").select("id,session_id,actual_sequence,template_sequence_number,title,status,homework_assignment_revision_id").eq("counseling_case_id", caseId).eq("status", "active").maybeSingle(),
+    getCurrentCoupleCounselor(caseId, supabase),
+    supabase.from("sessions").select("id", { count: "exact", head: true }).eq("status", "published"),
   ]);
   for (const [label, error] of [["caseResult", caseResult.error], ["meetingsResult", meetingsResult.error], ["caseSessionResult", caseSessionResult.error]] as const) {
     if (error) console.error(`[Couple Workspace] Query failure: ${label}`, { message: error.message, code: error.code, details: error.details, hint: error.hint });
   }
-  if (caseResult.error || meetingsResult.error || caseSessionResult.error || !caseResult.data) throw new Error("Couple Workspace is unavailable");
+  if (caseResult.error || meetingsResult.error || caseSessionResult.error || publishedSessions.error || !caseResult.data) throw new Error("Couple Workspace is unavailable");
 
   const counselingCase = caseResult.data as unknown as Row;
   const couple = counselingCase.couple as Row | null;
@@ -99,8 +99,15 @@ export async function getCoupleWorkspaceData(authenticatedProfileId: string): Pr
     console.error("[Couple Workspace] Query failure: homeworkStatusResult", { message: homeworkStatusResult.error.message, code: homeworkStatusResult.error.code, details: homeworkStatusResult.error.details, hint: homeworkStatusResult.error.hint });
     throw new Error("Couple Workspace is unavailable");
   }
-  const caseId = string(counselingCase, "id")!;
-  const assessments = await getCoupleAssessmentSummaries(caseId, authenticatedProfileId);
+  let assessments: CoupleAssessmentSummary[] = [];
+  let assessmentsUnavailable = false;
+  try {
+    assessments = await getCoupleAssessmentSummaries(caseId, authenticatedProfileId);
+  } catch (error) {
+    if (!context.isImpersonating || !(error instanceof CoupleAssessmentAuthorizationError)) throw error;
+    assessmentsUnavailable = true;
+    console.error("[Couple Workspace] Impersonated assessment reads are unavailable", "reason=authorization");
+  }
   return {
     caseId,
     coupleName,
@@ -108,7 +115,7 @@ export async function getCoupleWorkspaceData(authenticatedProfileId: string): Pr
     status: string(counselingCase, "status") ?? "active",
     completed: string(counselingCase, "status") === "finished",
     team: { counselor: counselor ? { caseId: counselor.caseId, id: counselor.id, name: counselor.name } : null },
-    totalSessions: teamRow.published_session_count,
+    totalSessions: publishedSessions.count ?? 0,
     currentSession,
     homeworkRequired: Boolean(homeworkRevisionId),
     homeworkRevisionId,
@@ -116,15 +123,14 @@ export async function getCoupleWorkspaceData(authenticatedProfileId: string): Pr
     nextMeeting: currentMeeting ? { startsAt: currentMeeting.startsAt, location: currentMeeting.location } : initialMeeting ? { startsAt: initialMeeting.startsAt, location: initialMeeting.location } : null,
     homework: homeworkStatusResult?.data?.status ? { status: homeworkStatusResult.data.status as HomeworkProgressStatus } : null,
     assessments,
+    assessmentsUnavailable,
   };
 }
 
-export async function getCompletedCoupleSessionReview(): Promise<CoupleSessionReviewData | null> {
-  const supabase = await createServerSupabaseClient();
-  const { data: teamRows, error: teamError } = await supabase.rpc("get_current_couple_case_team");
-  if (teamError) throw new Error("Session history is unavailable.");
-  const caseId = teamRows?.[0]?.counseling_case_id;
-  if (!caseId) return null;
+export async function getCompletedCoupleSessionReview(authenticatedProfileId: string): Promise<CoupleSessionReviewData | null> {
+  const context = await getCoupleReadContext(authenticatedProfileId);
+  if (!context) return null;
+  const { client: supabase, caseId } = context;
 
   const [{ data: counselingCase, error: caseError }, { data: sessions, error: sessionsError }] = await Promise.all([
     supabase.from("counseling_cases").select("id,status,closed_at").eq("id", caseId).maybeSingle(),
@@ -145,14 +151,12 @@ export async function getCompletedCoupleSessionReview(): Promise<CoupleSessionRe
 }
 
 export async function getCoupleSessionViewData(authenticatedProfileId: string, caseSessionId: string): Promise<CoupleSessionViewData | null> {
-  const supabase = await createServerSupabaseClient();
-  const { data: teamRows, error: teamError } = await supabase.rpc("get_current_couple_case_team");
-  if (teamError) throw new Error("Session is unavailable.");
-  const team = teamRows?.[0];
-  if (!team) return null;
+  const context = await getCoupleReadContext(authenticatedProfileId);
+  if (!context) return null;
+  const { client: supabase, caseId } = context;
   const { data: session, error: sessionError } = await supabase.from("case_sessions")
     .select("id,counseling_case_id,session_id,actual_sequence,template_sequence_number,title,status,homework_assignment_revision_id,case_session_material_blocks(*)")
-    .eq("id", caseSessionId).eq("counseling_case_id", team.counseling_case_id).in("status", ["active", "completed"]).maybeSingle();
+    .eq("id", caseSessionId).eq("counseling_case_id", caseId).in("status", ["active", "completed"]).maybeSingle();
   if (sessionError) throw new Error("Session is unavailable.");
   if (!session) return null;
 
@@ -163,9 +167,10 @@ export async function getCoupleSessionViewData(authenticatedProfileId: string, c
     const versionId = string(block, "resource_version_id");
     let resource: StagedMaterialBlock["resource"] = null;
     if (resourceId && versionId) {
-      const { data: version, error: versionError } = await supabase.from("resource_versions").select("id,original_filename,mime_type,size_bytes,created_at").eq("resource_id", resourceId).eq("id", versionId).maybeSingle();
+      const { data: version, error: versionError } = await supabase.from("resource_versions").select("id,original_filename,mime_type,size_bytes,created_at,storage_path").eq("resource_id", resourceId).eq("id", versionId).maybeSingle();
       if (versionError || !version) throw new Error("Released Session Resource is unavailable.");
-      const access = await signedResourceAccess(resourceId, { versionId });
+      const access = await supabase.storage.from("resource-library").createSignedUrl(version.storage_path, 300);
+      if (access.error || !access.data) throw new Error("Released Session Resource is unavailable.");
       resource = {
         id: resourceId,
         title: string(block, "title") ?? "Resource",
@@ -176,7 +181,7 @@ export async function getCoupleSessionViewData(authenticatedProfileId: string, c
         updatedAt: "",
         canManage: false,
         currentVersion: { originalFilename: version.original_filename, mimeType: version.mime_type, sizeBytes: version.size_bytes, uploadedAt: version.created_at },
-        previewUrl: access.signedUrl,
+        previewUrl: access.data.signedUrl,
       };
     }
     return {
@@ -216,7 +221,7 @@ export async function getCoupleSessionViewData(authenticatedProfileId: string, c
   };
 }
 
-async function loadParticipantHomework(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, authenticatedProfileId: string, revisionId: string, title: string): Promise<ParticipantHomework | null> {
+async function loadParticipantHomework(supabase: SupabaseClient<Database>, authenticatedProfileId: string, revisionId: string, title: string): Promise<ParticipantHomework | null> {
   const { data: revision, error: revisionError } = await supabase.from("homework_assignment_revisions").select("id,homework_version_id").eq("id", revisionId).maybeSingle();
   if (revisionError || !revision) return null;
   const [{ data: progress, error: progressError }, { data: content, error: contentError }, { data: version, error: versionError }] = await Promise.all([
@@ -296,15 +301,13 @@ function participantAnswerFromRow(
 }
 
 export async function getCurrentParticipantHomework(authenticatedProfileId: string): Promise<ParticipantHomework | null> {
-  const supabase = await createServerSupabaseClient();
-  const { data: teamRows, error: teamError } = await supabase.rpc("get_current_couple_case_team");
-  if (teamError) throw new Error("Homework is unavailable.");
-  const team = teamRows?.[0];
-  if (!team) return null;
-  const { data: counselingCase, error: caseError } = await supabase.from("counseling_cases").select("status,closed_at").eq("id", team.counseling_case_id).maybeSingle();
+  const context = await getCoupleReadContext(authenticatedProfileId);
+  if (!context) return null;
+  const { client: supabase, caseId } = context;
+  const { data: counselingCase, error: caseError } = await supabase.from("counseling_cases").select("status,closed_at").eq("id", caseId).maybeSingle();
   if (caseError) throw new Error("Homework is unavailable.");
   if (!counselingCase || counselingCase.closed_at || ["finished", "inactive"].includes(counselingCase.status)) return null;
-  const { data: session, error: sessionError } = await supabase.from("case_sessions").select("id,title,status,homework_assignment_revision_id").eq("counseling_case_id", team.counseling_case_id).eq("status", "active").maybeSingle();
+  const { data: session, error: sessionError } = await supabase.from("case_sessions").select("id,title,status,homework_assignment_revision_id").eq("counseling_case_id", caseId).eq("status", "active").maybeSingle();
   if (sessionError) throw new Error("Homework is unavailable.");
   if (!session) return null;
   if (!session.homework_assignment_revision_id) return null;

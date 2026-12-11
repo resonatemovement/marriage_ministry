@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 
-const state = vi.hoisted(() => ({ failed: null as "caseResult" | "meetingsResult" | "caseSessionResult" | "homeworkStatusResult" | null }));
+const state = vi.hoisted(() => ({ failed: null as "caseResult" | "meetingsResult" | "caseSessionResult" | "homeworkStatusResult" | null, impersonating: false }));
 const createServerSupabaseClient = vi.hoisted(() => vi.fn());
 const getCurrentCoupleCounselor = vi.hoisted(() => vi.fn());
-const selection = vi.hoisted(() => ({ homework: "", ownProgressFilter: "", activeCaseSession: true, meetings: [] as Array<Record<string, string | null>> }));
+const selection = vi.hoisted(() => ({ homework: "", ownProgressFilter: "", activeCaseSession: true, assessmentError: false, meetings: [] as Array<Record<string, string | null>> }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient }));
+vi.mock("./read-context", () => ({ getCoupleReadContext: async (profileId: string) => ({ caseId: "case-id", client: await createServerSupabaseClient(), isImpersonating: state.impersonating, profileId }) }));
 vi.mock("@/lib/storage/profile-photo", () => ({ getProfilePhotoUrl: vi.fn() }));
 vi.mock("@/features/resource-library/server", () => ({ getResourceDetail: vi.fn(), signedResourceAccess: vi.fn() }));
 vi.mock("@/features/counseling-contacts/queries", () => ({ getCurrentCoupleCounselor }));
@@ -22,12 +23,14 @@ function result(label: "caseResult" | "meetingsResult" | "caseSessionResult" | "
 
 beforeEach(() => {
   state.failed = null;
+  state.impersonating = false;
   caseData.status = "active";
   caseData.closed_at = null;
   caseData.couple = { name: "Alex & Jordan", group_members: [] };
   selection.homework = "";
   selection.ownProgressFilter = "";
   selection.activeCaseSession = true;
+  selection.assessmentError = false;
   selection.meetings = [{ case_session_id: "case-session-id", session_id: "session-id", starts_at: "2026-10-10T18:00:00.000Z", location: "Fremont", completed_at: null, created_at: "2026-10-09T10:00:00.000Z" }];
   getCurrentCoupleCounselor.mockResolvedValue({ caseId: "case-id", id: "counselor-team", name: "Counselor Team" });
   createServerSupabaseClient.mockResolvedValue({
@@ -36,7 +39,7 @@ beforeEach(() => {
       if (table === "counseling_cases") return { select: () => ({ eq: () => ({ maybeSingle: () => result("caseResult", caseData) }) }) };
       if (table === "case_session_meetings") return { select: () => ({ eq: () => ({ order: () => result("meetingsResult", selection.meetings) }) }) };
       if (table === "case_sessions") return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: () => result("caseSessionResult", selection.activeCaseSession ? { id: "case-session-id", session_id: "session-id", actual_sequence: 1, template_sequence_number: 2, title: "Connection", status: "active", homework_assignment_revision_id: "revision-id" } : null) }) }) }) };
-      if (table === "assessment_participant_assignments") return { select: () => ({ eq: () => ({ eq: () => ({ order: () => Promise.resolve({ data: [], error: null }) }) }) }) };
+      if (table === "assessment_participant_assignments") return { select: () => ({ eq: () => ({ eq: () => ({ order: () => Promise.resolve({ data: [], error: selection.assessmentError ? failure : null }) }) }) }) };
       return { select: (columns: string) => {
         selection.homework = columns;
         return { eq: (column: string, revisionId: string) => ({ eq: (profileColumn: string, profileId: string) => {
@@ -127,5 +130,27 @@ describe("Couple Workspace query diagnostics", () => {
     expect(data?.caseId).toBe("case-id");
     expect(data?.currentSession).toEqual({ id: "session-id", caseSessionId: "case-session-id", number: 2, actualSequence: 1, title: "Connection" });
     expect(JSON.stringify(data)).not.toContain("case_session_material_blocks");
+  });
+
+  it("keeps the impersonated dashboard available when assessment reads lack a privileged table grant", async () => {
+    state.impersonating = true;
+    selection.assessmentError = true;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const data = await getCoupleWorkspaceData("partner-one");
+
+    expect(data?.assessments).toEqual([]);
+    expect(data?.assessmentsUnavailable).toBe(true);
+    expect(errorSpy).toHaveBeenCalledWith("[Couple Assessments] Query failure: participant assignments", "code=42501", "message=policy failure");
+    errorSpy.mockRestore();
+  });
+
+  it("does not convert an ordinary Couple assessment authorization failure into an empty dashboard", async () => {
+    selection.assessmentError = true;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(getCoupleWorkspaceData("partner-one")).rejects.toThrow("Assessment authorization failed.");
+    expect(errorSpy).toHaveBeenCalledWith("[Couple Assessments] Query failure: participant assignments", "code=42501", "message=policy failure");
+    errorSpy.mockRestore();
   });
 });

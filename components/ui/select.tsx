@@ -15,7 +15,7 @@ function SelectValue({ ...props }: React.ComponentProps<typeof SelectPrimitive.V
 }
 
 function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
-  return <SelectPrimitive.Trigger data-slot="select-trigger" className={cn("flex min-h-10 w-full items-center justify-between gap-2 rounded-md border border-border bg-white px-3 text-sm text-text-primary outline-none transition focus-visible:border-brand-primary focus-visible:ring-2 focus-visible:ring-brand-primary/20 disabled:cursor-not-allowed disabled:opacity-60 [&>span]:truncate", className)} {...props}>{children}<SelectPrimitive.Icon asChild><ChevronDown className="size-4 shrink-0 text-text-muted" aria-hidden="true" /></SelectPrimitive.Icon></SelectPrimitive.Trigger>;
+  return <SelectPrimitive.Trigger data-slot="select-trigger" className={cn("flex min-h-10 w-full items-center justify-between gap-2 rounded-md border border-border bg-white px-3 text-base sm:text-sm text-text-primary outline-none transition focus-visible:border-brand-secondary focus-visible:ring-2 focus-visible:ring-brand-secondary/20 disabled:cursor-not-allowed disabled:opacity-60 [&>span]:truncate", className)} {...props}>{children}<SelectPrimitive.Icon asChild><ChevronDown className="size-4 shrink-0 text-text-muted" aria-hidden="true" /></SelectPrimitive.Icon></SelectPrimitive.Trigger>;
 }
 
 function SelectScrollUpButton({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.ScrollUpButton>) {

@@ -1,8 +1,10 @@
 import "server-only";
 
 import { getAuthenticatedIdentity } from "@/lib/auth/session";
+import { getCoupleReadContext } from "@/features/couple-workspace/read-context";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { canExportSessionMaterials, isPrintableSessionMaterialPdfBlock, sessionSnapshotOrder, type SessionMaterialsPdfBlock } from "./model";
+import { isCaseSessionInImpersonatedCounselorScope } from "@/features/counseling-sessions/view-as-scope";
 
 type Row = Record<string, unknown>;
 const rows = (value: unknown): Row[] => Array.isArray(value) ? value as Row[] : [];
@@ -11,8 +13,20 @@ const str = (row: Row | null | undefined, key: string) => typeof row?.[key] === 
 export type ExportSession = { title: string; blocks: SessionMaterialsPdfBlock[] };
 
 export async function getAuthorizedSessionMaterials(caseSessionId: string): Promise<ExportSession | null> {
-  const [identity, supabase] = await Promise.all([getAuthenticatedIdentity(), createServerSupabaseClient()]);
+  const identity = await getAuthenticatedIdentity();
   if (!identity || identity.accountStage !== "active") return null;
+  let supabase = await createServerSupabaseClient();
+  let coupleCaseId: string | null = null;
+  if (identity.isImpersonating) {
+    if (identity.roles.includes("counselor") || identity.roles.includes("campus_lead")) {
+      if (!await isCaseSessionInImpersonatedCounselorScope(caseSessionId)) return null;
+    } else {
+      const context = await getCoupleReadContext(identity.id);
+      if (!context) return null;
+      supabase = context.client;
+      coupleCaseId = context.caseId;
+    }
+  }
   const { data: sessionValue, error: sessionError } = await supabase.from("case_sessions")
     .select("id,counseling_case_id,title,status")
     .eq("id", caseSessionId).in("status", ["active", "completed"]).maybeSingle();
@@ -21,8 +35,7 @@ export async function getAuthorizedSessionMaterials(caseSessionId: string): Prom
   const caseId = str(session, "counseling_case_id");
   if (!caseId) return null;
 
-  let coupleCaseId: string | null = null;
-  if (identity.roles.includes("couple")) {
+  if (!identity.isImpersonating && identity.roles.includes("couple")) {
     const { data } = await supabase.rpc("get_current_couple_case_team");
     coupleCaseId = typeof data?.[0]?.counseling_case_id === "string" ? data[0].counseling_case_id : null;
   }

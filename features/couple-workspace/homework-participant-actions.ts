@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import type { HomeworkResponseValue } from "@/features/homework/selection-question";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 
 export type ParticipantHomeworkIntent = "save" | "submit";
 type ParticipantHomeworkActionInput = {
@@ -29,6 +30,11 @@ export async function persistParticipantHomework(input: ParticipantHomeworkActio
           && new Set(answer).size === answer.length)));
   if (!progressId || !answersAreValid || !["save", "submit"].includes(input.intent)) {
     return { success: false, error: "Homework assignment is unavailable.", fieldErrors: {}, status: null };
+  }
+
+  const viewAsBlockMessage = await viewAsWriteBlockMessage();
+  if (viewAsBlockMessage) {
+    return { success: false, error: viewAsBlockMessage, fieldErrors: {}, status: null };
   }
 
   const supabase = await createServerSupabaseClient();

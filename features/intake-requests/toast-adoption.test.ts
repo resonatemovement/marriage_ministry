@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const manager = read("features/intake-requests/status-manager.tsx");
+const invitationsSection = read("features/intake-requests/couple-account-invitations-section.tsx");
 const deleteDialog = read("features/intake-requests/delete-request.tsx");
 const statusActions = read("features/intake-requests/status-actions.ts");
 const deleteActions = read("features/intake-requests/delete-actions.ts");
@@ -22,12 +23,12 @@ describe("Intake Request toast feedback", () => {
   });
 
   it("keeps invitation creation and email delivery outcomes distinct and honest", () => {
-    expect(manager).toContain("result.delivery === \"partial\"");
-    expect(manager).toContain("Couple invitations were created, but one or more email deliveries need a retry in People.");
-    expect(manager).toContain("Couple invitations were created and email delivery was initiated.");
-    expect(manager).toContain("Couple invitations already exist. Manage delivery retries from People.");
-    expect(manager).not.toContain("created and sent");
-    expect(manager).not.toContain("delivered");
+    expect(invitationsSection).toContain("result.delivery === \"partial\"");
+    expect(invitationsSection).toContain("Couple invitations were created, but one or more email deliveries need a retry in People.");
+    expect(invitationsSection).toContain("Couple invitations were created and email delivery was initiated.");
+    expect(invitationsSection).toContain("Couple invitations already exist. Their current status will be refreshed.");
+    expect(invitationsSection).not.toContain("created and sent");
+    expect(invitationsSection).not.toContain("delivered");
     expect(statusActions).toContain('delivery: outcomes.every(Boolean) ? "complete" : "partial"');
   });
 

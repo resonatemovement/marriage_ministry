@@ -52,7 +52,7 @@ describe("Coach assigned couples", () => {
     expect(markup).toContain("Sam &amp; Taylor");
   });
 
-  it("passes case, Couple, and Coach Team identifiers to the Coach-specific unassign action", () => {
+  it("uses the Counselor-of-record unassign path for direct Coach-team care assignments", () => {
     const markup = renderToStaticMarkup(createElement(AssignedCouples, {
       detailId: "coach-team",
       teamName: "Coach Team",
@@ -64,9 +64,8 @@ describe("Coach assigned couples", () => {
     }));
 
     expect(markup).toContain('data-couple-id="couple-1"');
-    expect(markup).toContain('data-case-id="case-1"');
     expect(markup).toContain('data-team-id="coach-team"');
-    expect(markup).toContain('data-assignment-type="coach"');
+    expect(markup).toContain('data-assignment-type="counselor"');
   });
 
   it("renders zero when the Coach Team has no assigned couples", () => {

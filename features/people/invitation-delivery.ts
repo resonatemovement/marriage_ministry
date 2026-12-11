@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 import { getSupabaseEnvironment } from "@/lib/supabase/env";
+import { assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
 import { deliveryCategory, type InvitationDeliveryFailure } from "./invitation-delivery-model";
 
 export type { InvitationDeliveryFailure } from "./invitation-delivery-model";
@@ -32,6 +33,7 @@ function internalPassword() {
 }
 
 export async function createAuthIdentityAndSendActivation(email: string): Promise<ActivationDeliveryResult> {
+  await assertViewAsWritesAllowed();
   let redirectTo: string;
   try {
     redirectTo = activationRedirectUrl();
@@ -60,6 +62,7 @@ export async function createAuthIdentityAndSendActivation(email: string): Promis
 }
 
 export async function sendActivationForExistingAuthIdentity(email: string): Promise<{ success: true } | { success: false; category: InvitationDeliveryFailure }> {
+  await assertViewAsWritesAllowed();
   let redirectTo: string;
   try {
     redirectTo = activationRedirectUrl();
@@ -72,6 +75,7 @@ export async function sendActivationForExistingAuthIdentity(email: string): Prom
 }
 
 export async function deleteAuthIdentity(authUserId: string) {
+  await assertViewAsWritesAllowed();
   const { url } = getSupabaseEnvironment();
   const admin = createClient(url, requiredSecretKey(), { auth: { autoRefreshToken: false, persistSession: false } });
   return admin.auth.admin.deleteUser(authUserId);

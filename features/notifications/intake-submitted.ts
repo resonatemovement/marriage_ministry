@@ -42,11 +42,11 @@ function createDeliveryStore(client: ReturnType<typeof createServiceRoleSupabase
       return (data as unknown as { id: string }).id;
     },
     async markSent(id, providerMessageId) {
-      const { error } = await client.from("notification_deliveries" as never).update({ status: "sent", provider_message_id: providerMessageId, sent_at: new Date().toISOString() } as never).eq("id", id);
+      const { error } = await client.from("notification_deliveries" as never).update({ status: "sent", provider_message_id: providerMessageId, sent_at: new Date().toISOString() } as never).eq("id", id).eq("status", "pending");
       if (error) throw persistenceError(error.code);
     },
     async markFailed(id, errorCategory, errorMessage) {
-      const { error } = await client.from("notification_deliveries" as never).update({ status: "failed", error_category: errorCategory, error_message: errorMessage.slice(0, 500), failed_at: new Date().toISOString() } as never).eq("id", id);
+      const { error } = await client.from("notification_deliveries" as never).update({ status: "failed", error_category: errorCategory, error_message: errorMessage.slice(0, 500), failed_at: new Date().toISOString() } as never).eq("id", id).eq("status", "pending");
       if (error) throw persistenceError(error.code);
     },
   };

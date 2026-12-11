@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ claims: vi.fn(), profile: vi.fn(), roles: vi.fn(), from: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/headers", () => ({ cookies: vi.fn(async () => ({ get: vi.fn() })) }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({
   auth: { getClaims: mock.claims },
   from: mock.from,
@@ -23,8 +24,9 @@ describe("getAuthenticatedIdentity", () => {
 
   it("returns the verified subject and every recognized role for a multi-role account", async () => {
     await expect(getAuthenticatedIdentity()).resolves.toEqual({
-      id: "john-id", displayName: "John Walker", roles: ["super_admin", "coach"],
+      id: "john-id", actorUserId: "john-id", effectiveUserId: "john-id", actorDisplayName: "John Walker", displayName: "John Walker", roles: ["super_admin", "coach"],
       workspaces: ["admin", "coach"], onboardingRequired: false, accountStage: "active",
+      isImpersonating: false,
     });
   });
 

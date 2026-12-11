@@ -9,8 +9,8 @@ const rls = readFileSync("supabase/migrations/20261029130000_assessments_databas
 describe("Couple Assessment access contract", () => {
   it("scopes personal attempts and answers to the authenticated profile and loads only authorized partner scores", () => {
     expect(query).toContain('.eq("profile_id", profileId)');
-    expect(query).toContain('rpc("get_partner_assessment_score_history"');
-    expect(query).not.toContain("service_role");
+    expect(query).toContain('.eq("counseling_case_id", caseId).eq("assessment_schedule_id", scheduleId)');
+    expect(query).toContain('.neq("profile_id", profileId)');
     expect(query).not.toContain("partner_attempts");
     expect(query).not.toContain("partner_responses");
   });
@@ -31,10 +31,18 @@ describe("Couple Assessment access contract", () => {
     expect(rls).toContain("on conflict (attempt_id, question_id) do update");
   });
 
+  it("keeps approved read-only impersonation reads scoped to the effective participant's in-progress attempts", () => {
+    expect(query).toContain('initialAttempt?.status === "in_progress" ? initialAttempt.id : null');
+    expect(query).toContain('activeRetake?.id ?? null');
+    expect(query).toContain('.from("assessment_responses").select("attempt_id,question_id,choice_id").in("attempt_id", attemptIds).eq("profile_id", profileId)');
+    expect(actions).toContain("viewAsWriteBlockMessage");
+  });
+
   it("does not expose partner answer or attempt history in the rendered assessment contract", () => {
     expect(route).toContain('identity.roles.includes("couple")');
     expect(actions).toContain("voluntary_retake");
     expect(query).toContain('.eq("profile_id", profileId).order("attempt_number"');
-    expect(query).toContain('rpc("get_partner_assessment_score_history"');
+    expect(query).toContain('.select("category_id,score,rank,is_primary").eq("attempt_id", latestAttempt.id)');
+    expect(query).not.toContain('assessment_responses").select("attempt_id,question_id,choice_id").eq("profile_id", partnerAssignment.profile_id)');
   });
 });

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireOneOfWorkspaces, requireWorkspace } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 
 import { createAuthIdentityAndSendActivation } from "@/features/people/invitation-delivery";
 import { recordInvitationDelivery } from "@/features/people/invitation-actions";
@@ -16,6 +17,7 @@ type IntakeActionClient = {
   rpc(name: "invite_intake_request", args: { target_request_id: string }): Promise<{ data: { invitation_ids: string[]; created: boolean } | null; error: { message: string } | null }>;
   rpc(name: "record_invitation_auth_identity", args: { target_invitation_id: string; target_auth_user_id: string }): Promise<{ error: { message: string } | null }>;
   rpc(name: "record_invitation_delivery", args: { target_invitation_id: string; target_auth_user_id: string | null; succeeded: boolean; failure_category: string | null }): Promise<{ error: { message: string } | null }>;
+  rpc(name: "correct_intake_request_review_status", args: { target_request_id: string; target_status: "ready_for_review" | "under_review" }): Promise<{ error: { message: string } | null }>;
   from(name: "invitations"): { select(columns: string): { in(column: string, values: string[]): Promise<{ data: { id: string; email: string }[] | null; error: { message: string } | null }> } };
 };
 
@@ -27,6 +29,8 @@ function revalidate(requestId: string) {
 
 export async function takeIntakeRequestAction(formData: FormData): Promise<ActionResult> {
   await requireOneOfWorkspaces(["admin", "campus_lead"], "/intake-requests");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const requestId = String(formData.get("requestId") ?? "");
   const action = String(formData.get("action") ?? "");
   const reasonCode = String(formData.get("reasonCode") ?? "");
@@ -49,8 +53,26 @@ export async function takeIntakeRequestAction(formData: FormData): Promise<Actio
   return { success: true };
 }
 
+export async function correctIntakeRequestReviewStatus(requestId: string, nextStatus: "ready_for_review" | "under_review"): Promise<ActionResult> {
+  await requireWorkspace("admin", "/intake-requests");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
+  if (!requestId || !["ready_for_review", "under_review"].includes(nextStatus)) return { error: "Choose a valid review status." };
+
+  const client = (await createServerSupabaseClient()) as unknown as IntakeActionClient;
+  const { error } = await client.rpc("correct_intake_request_review_status", {
+    target_request_id: requestId,
+    target_status: nextStatus,
+  });
+  if (error) return { error: "Unable to correct this request status. It may have changed or may no longer be eligible." };
+  revalidate(requestId);
+  return { success: true };
+}
+
 export async function sendIntakeRequestInvite(requestId: string): Promise<ActionResult> {
   await requireWorkspace("admin", "/intake-requests");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   if (!requestId) return { error: "This request is no longer available." };
   const client = (await createServerSupabaseClient()) as unknown as IntakeActionClient;
   const { data, error } = await client.rpc("invite_intake_request", { target_request_id: requestId });

@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { requireWorkspace } from "@/lib/auth/session";
 import { getSupabaseEnvironment } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 import { deleteAuthIdentity } from "./invitation-delivery";
 import { teamDeleteBlockerMessage } from "./person-lifecycle-messages";
 import { intakeCoupleDisplayName } from "./types";
@@ -31,6 +32,8 @@ async function profileDependencies(client: Awaited<ReturnType<typeof createServe
 
 export async function setPersonActive(formData: FormData, active: boolean): Promise<Result> {
   await requireWorkspace("admin", "/people");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const profileId = id(formData); if (!profileId) return { error: "Choose a person." };
   const client = await createServerSupabaseClient();
   if (!active) {
@@ -45,6 +48,8 @@ export async function setPersonActive(formData: FormData, active: boolean): Prom
 
 export async function permanentlyDeletePerson(formData: FormData): Promise<Result> {
   const identity = await requireWorkspace("admin", "/people");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   const profileId = id(formData); if (!profileId) return { error: "Choose a person." };
   if (!identity.roles.includes("super_admin")) return { error: "Only a Super Admin may permanently delete a person." };
   const client = await createServerSupabaseClient();
@@ -66,6 +71,8 @@ export async function permanentlyDeletePerson(formData: FormData): Promise<Resul
 
 export async function permanentlyDeleteTeam(formData: FormData): Promise<Result> {
   const identity = await requireWorkspace("admin", "/people");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   if (!identity.roles.includes("super_admin")) return { error: "Only a Super Admin may permanently delete a team." };
   const targetGroupId = groupId(formData); if (!targetGroupId) return { error: "Choose a team." };
   const session = await createServerSupabaseClient(); const { data: claims } = await session.auth.getClaims(); const selfId = typeof claims?.claims?.sub === "string" ? claims.claims.sub : null;

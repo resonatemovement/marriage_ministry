@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FolderOpen, Plus, Search } from "lucide-react";
+import { FolderOpen, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Card } from "@/components/ui/card";
+import { ClearableSearchInput } from "@/components/ui/clearable-search-input";
 import { segmentedNavigationItemClassName, segmentedNavigationTrackClassName } from "@/components/ui/segmented-navigation";
 import { formatResourceFileSize } from "./policy";
 import { filterResourceItems, RESOURCE_CATEGORY_FILTERS, resourceEmptyState, type ResourceCategoryFilter, type ResourceLibraryItem } from "./presentation";
@@ -122,11 +123,7 @@ export function ResourceLibrary({ initialResources, initialCount, initialError, 
 
       <Card className="mt-7 p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-          <label className="relative min-w-0 flex-1">
-            <span className="sr-only">Search resources</span>
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search resources..." className="h-11 w-full rounded-md border border-border bg-white pl-10 pr-3 text-sm text-text-primary outline-none focus:border-brand-primary" />
-          </label>
+          <ClearableSearchInput label="Search resources" value={search} onValueChange={setSearch} placeholder="Search resources..." />
           {isAdmin ? <div role="group" aria-label="Resource status" className={segmentedNavigationTrackClassName}>
             {[{ value: false, label: "Active" }, { value: true, label: "Archived" }].map((view) => <button key={view.label} type="button" aria-pressed={archived === view.value} disabled={loading} onClick={() => void changeArchiveView(view.value)} className={`${segmentedNavigationItemClassName(archived === view.value)} min-h-9 flex-1`}>{view.label}</button>)}
           </div> : null}

@@ -5,6 +5,7 @@ import { Dialog } from "radix-ui";
 import { X } from "lucide-react";
 
 import { focusFirstDialogTextField } from "@/components/ui/dialog-focus";
+import { ClearableSearchInput } from "@/components/ui/clearable-search-input";
 import { filterResourceItems, sessionResourcePickerEmptyState, type ResourceLibraryItem } from "@/features/resource-library/presentation";
 import { formatResourceFileSize, formatResourceFileType, type ResourceCategory } from "@/features/resource-library/policy";
 import { ResourceThumbnail, ResourceTypeIcon } from "@/features/resource-library/resource-thumbnail";
@@ -50,10 +51,7 @@ export function SessionResourcePicker({ category, onClose, onSelect }: {
           </Dialog.Close>
         </header>
         <div className="grid shrink-0 gap-2 px-4 py-4 sm:px-6">
-          <label className="grid gap-1 text-sm font-medium text-text-primary">Search Resources
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.search}
-              className="min-h-10 rounded-md border border-border px-3 text-sm outline-none focus-visible:border-brand-primary focus-visible:ring-2 focus-visible:ring-brand-primary/20" />
-          </label>
+          <div className="grid gap-1 text-sm font-medium text-text-primary"><label htmlFor="session-resource-search">Search Resources</label><ClearableSearchInput id="session-resource-search" label="Search Resources" value={search} onValueChange={setSearch} placeholder={copy.search} /></div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-6 sm:pb-6">
           {loading ? <p role="status" className="py-2 text-sm text-text-muted">Loading Resources…</p> : null}

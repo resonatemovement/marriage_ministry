@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpc, from, revalidatePath } = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), revalidatePath: vi.fn() }));
+const { rpc, from, revalidatePath, viewAsWriteBlockMessage } = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), revalidatePath: vi.fn(), viewAsWriteBlockMessage: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ rpc, from }) }));
+vi.mock("@/features/auth/view-as-context", () => ({ viewAsWriteBlockMessage }));
 
 import { saveCoupleAssessmentResponse, startCoupleAssessment, submitCoupleAssessment } from "./couple-actions";
 
@@ -12,7 +13,7 @@ const questionId = "4e50bdf3-6839-4d43-a8f6-042ff724fb87";
 const choiceId = "4e50bdf3-6839-4d43-a8f6-042ff724fb88";
 
 describe("Couple Assessment server actions", () => {
-  beforeEach(() => { rpc.mockReset(); from.mockReset(); revalidatePath.mockReset(); });
+  beforeEach(() => { rpc.mockReset(); from.mockReset(); revalidatePath.mockReset(); viewAsWriteBlockMessage.mockReset().mockResolvedValue(null); });
 
   it("starts only the idempotent initial participant attempt", async () => {
     rpc.mockResolvedValue({ data: attemptId, error: null });
@@ -58,5 +59,13 @@ describe("Couple Assessment server actions", () => {
   it("does not report an autosave as successful if the database rejects it", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "read only" } });
     await expect(saveCoupleAssessmentResponse({ attemptId, questionId, choiceId })).resolves.toMatchObject({ success: false });
+  });
+
+  it("rejects View As assessment writes before starting, saving, or submitting an attempt", async () => {
+    viewAsWriteBlockMessage.mockResolvedValue("Changes are disabled while viewing as another user.");
+    await expect(startCoupleAssessment(assignmentId)).resolves.toMatchObject({ success: false, error: "Changes are disabled while viewing as another user." });
+    await expect(saveCoupleAssessmentResponse({ attemptId, questionId, choiceId })).resolves.toMatchObject({ success: false, error: "Changes are disabled while viewing as another user." });
+    await expect(submitCoupleAssessment(attemptId)).resolves.toMatchObject({ success: false, error: "Changes are disabled while viewing as another user." });
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

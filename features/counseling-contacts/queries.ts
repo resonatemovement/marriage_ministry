@@ -5,6 +5,11 @@ import { getProfilePhotoUrl } from "@/lib/storage/profile-photo";
 import { createDetailMember, type PeopleDetailMember } from "@/features/people/detail-model";
 import { orderCouplePartners } from "@/features/people/partner-order";
 import { coupleDisplayName } from "@/features/people/types";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database.generated";
+import { getRequestIdentity } from "@/lib/auth/request-identity";
+import { requireImpersonatedCoupleCase } from "@/features/couple-workspace/read-context";
+import { getImpersonatedCampusLeadCaseAccess, getImpersonatedCoachCaseScope, getImpersonatedCounselorCaseScope } from "@/features/counseling-sessions/view-as-scope";
 
 export type CounselingContactDetail = {
   id: string;
@@ -32,6 +37,34 @@ function roleLabel(assignmentType: string | null, groupType: string) {
 
 export async function getCounselingContactDetail(caseId: string, groupId: string): Promise<CounselingContactDetail | null> {
   const supabase = await createServerSupabaseClient();
+  const request = await getRequestIdentity();
+  if (request?.isImpersonating) {
+    if (request.effectiveIdentity.roles.includes("campus_lead")) {
+      if ((await getImpersonatedCampusLeadCaseAccess(caseId))?.kind !== "direct") return null;
+      const { data: counselingCase, error: caseError } = await supabase.from("counseling_cases")
+        .select("couple_group_id").eq("id", caseId).maybeSingle();
+      if (caseError || counselingCase?.couple_group_id !== groupId) return null;
+    } else if (request.effectiveIdentity.roles.includes("counselor")) {
+      const scope = await getImpersonatedCounselorCaseScope();
+      if (!scope?.caseIds.includes(caseId)) return null;
+      const { data: counselingCase, error: caseError } = await supabase.from("counseling_cases")
+        .select("couple_group_id").eq("id", caseId).maybeSingle();
+      if (caseError || counselingCase?.couple_group_id !== groupId) return null;
+    } else if (request.effectiveIdentity.roles.includes("coach")) {
+      const scope = await getImpersonatedCoachCaseScope();
+      if (!scope?.caseIds.includes(caseId)) return null;
+      const { data: counselingCase, error: caseError } = await supabase.from("counseling_cases")
+        .select("couple_group_id").eq("id", caseId).maybeSingle();
+      if (caseError || counselingCase?.couple_group_id !== groupId) return null;
+    } else {
+      const context = await requireImpersonatedCoupleCase(caseId);
+      if (!context) return null;
+      const { data: assignment, error: assignmentError } = await context.client.from("case_assignments")
+        .select("assigned_group_id").eq("counseling_case_id", caseId).eq("assignment_type", "counselor")
+        .eq("assigned_group_id", groupId).is("ended_at", null).limit(1).maybeSingle();
+      if (assignmentError || !assignment) return null;
+    }
+  }
   const { data, error } = await supabase.rpc("get_counseling_contact_group", { target_case_id: caseId, target_group_id: groupId });
   if (error) throw new Error("Counseling contact data is unavailable");
   const rows = (data ?? []) as unknown as ContactRow[];
@@ -76,10 +109,21 @@ export async function getCounselingContactDetail(caseId: string, groupId: string
   };
 }
 
-export async function getCurrentCoupleCounselor() {
-  const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase.rpc("get_current_couple_case_counselor");
+export async function getCurrentCoupleCounselor(caseId?: string, suppliedClient?: SupabaseClient<Database>) {
+  if (!caseId || !suppliedClient) {
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase.rpc("get_current_couple_case_counselor");
+    if (error) throw new Error("Couple Workspace is unavailable");
+    const counselor = data?.[0];
+    return counselor ? { caseId: counselor.counseling_case_id, id: counselor.counselor_group_id, name: counselor.counselor_name ?? "Counselor" } : null;
+  }
+
+  const { data, error } = await suppliedClient.from("case_assignments")
+    .select("assigned_group_id,assigned_group:groups!case_assignments_assigned_group_id_fkey(name)")
+    .eq("counseling_case_id", caseId).eq("assignment_type", "counselor").is("ended_at", null)
+    .order("started_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error("Couple Workspace is unavailable");
-  const counselor = data?.[0];
-  return counselor ? { caseId: counselor.counseling_case_id, id: counselor.counselor_group_id, name: counselor.counselor_name ?? "Counselor" } : null;
+  const group = data?.assigned_group as { name: string | null } | { name: string | null }[] | null | undefined;
+  const name = Array.isArray(group) ? group[0]?.name : group?.name;
+  return data?.assigned_group_id ? { caseId, id: data.assigned_group_id, name: name ?? "Counselor" } : null;
 }

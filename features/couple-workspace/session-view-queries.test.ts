@@ -21,6 +21,10 @@ vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () =
   }),
   storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: "pinned-url" }, error: null }) }) },
 }) }));
+vi.mock("./read-context", () => ({ getCoupleReadContext: async (profileId: string) => {
+  const { createServerSupabaseClient } = await import("@/lib/supabase/server");
+  return { caseId: "couple-case", client: await createServerSupabaseClient(), isImpersonating: false, profileId };
+} }));
 vi.mock("@/features/resource-library/server", () => ({ signedResourceAccess: vi.fn(async () => ({ signedUrl: "pinned-url" })) }));
 vi.mock("@/lib/storage/profile-photo", () => ({ getProfilePhotoUrl: vi.fn() }));
 vi.mock("@/features/counseling-contacts/queries", () => ({ getCurrentCoupleCounselor: vi.fn() }));

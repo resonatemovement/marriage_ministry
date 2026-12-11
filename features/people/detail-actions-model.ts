@@ -11,6 +11,7 @@ export interface TeamOption {
   type: TeamType;
   active?: boolean;
   campusId?: string | null;
+  caseCount?: number;
 }
 
 export interface CampusOption {

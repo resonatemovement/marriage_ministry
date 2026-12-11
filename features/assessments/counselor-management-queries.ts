@@ -1,6 +1,8 @@
 import "server-only";
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getRequestIdentity } from "@/lib/auth/request-identity";
+import { getImpersonatedCampusLeadCaseAccess } from "@/features/counseling-sessions/view-as-scope";
 import { projectCounselorAssessmentPartners, type CounselorAssessment, type CounselorAssessmentRows, type CounselorAssessmentSession } from "./counselor-management-model";
 
 type CatalogRow = { assessment_id: string; title: string; description: string | null; published_version_id: string | null; published_version_number: number | null; system_default_session_id: string | null };
@@ -12,6 +14,11 @@ export async function getCounselorAssessmentManagement(
   canReadResults: boolean,
   counselorProfileId: string | null,
 ): Promise<{ assessments: CounselorAssessment[]; sessions: CounselorAssessmentSession[]; preferences: Record<string, string> }> {
+  const request = await getRequestIdentity();
+  if (request?.isImpersonating && request.effectiveIdentity.roles.includes("campus_lead")
+    && (await getImpersonatedCampusLeadCaseAccess(caseId))?.kind !== "direct") {
+    throw new Error("Assessment management is unavailable.");
+  }
   const supabase = await createServerSupabaseClient();
   const [catalogResult, schedulesResult, sessionsResult, preferencesResult] = await Promise.all([
     supabase.rpc("get_case_assessment_catalog", { target_case_id: caseId }),

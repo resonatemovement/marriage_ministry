@@ -2,11 +2,12 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ card: { caseId: "case-1", partners: [], state: { meeting: undefined } } as { caseId: string; partners: { id: string; name: string }[]; state: { meeting: undefined } } | null, workspace: "counselor" as "counselor" | "campus_lead" | "couple" | "coach" | "admin", roles: ["counselor"] as string[], getCard: vi.fn(async () => mocks.card), getAssessmentManagement: vi.fn(async () => ({ assessments: [], sessions: [], preferences: {} })) }));
+const mocks = vi.hoisted(() => ({ card: { caseId: "case-1", partners: [], state: { meeting: undefined } } as { caseId: string; partners: { id: string; name: string }[]; state: { meeting: undefined } } | null, workspace: "counselor" as "counselor" | "campus_lead" | "couple" | "coach" | "admin", roles: ["counselor"] as string[], isImpersonating: false, access: { kind: "direct", teamId: "lead-team" } as { kind: "direct" | "supervisory"; teamId: string } | null, getCard: vi.fn(async () => mocks.card), getAssessmentManagement: vi.fn(async () => ({ assessments: [], sessions: [], preferences: {} })) }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ notFound: vi.fn(() => { throw new Error("not found"); }), redirect: vi.fn((href: string) => { throw new Error(`redirect:${href}`); }) }));
-vi.mock("@/lib/auth/session", () => ({ requireActiveWorkspace: vi.fn(async () => ({ identity: { id: "profile", displayName: "Counselor", roles: mocks.roles, workspaces: ["admin", "coach", "counselor"] }, workspace: mocks.workspace })) }));
+vi.mock("@/lib/auth/session", () => ({ requireActiveWorkspace: vi.fn(async () => ({ identity: { id: "profile", displayName: "Counselor", roles: mocks.roles, workspaces: ["admin", "coach", "counselor"], isImpersonating: mocks.isImpersonating }, workspace: mocks.workspace })) }));
+vi.mock("@/features/counseling-sessions/view-as-scope", () => ({ getImpersonatedCampusLeadCaseAccess: vi.fn(async () => mocks.access) }));
 vi.mock("@/features/counseling-sessions/queries", () => ({ getCounselingSessionCard: mocks.getCard }));
 vi.mock("@/features/counseling-sessions/workspace-queries", () => ({ getCurrentCoachCaseScope: vi.fn(async () => ({ caseIds: ["case-1"], coupleContactCaseIds: [] })) }));
 vi.mock("@/features/assessments/counselor-management-queries", () => ({ getCounselorAssessmentManagement: mocks.getAssessmentManagement }));
@@ -20,6 +21,24 @@ vi.mock("@/features/counseling-sessions/couple-detail-page", () => ({ Counseling
 import CounselingCaseDetailRoute from "./page";
 
 describe("Counseling case detail route", () => {
+  it("loads a direct Case under the selected Campus Lead", async () => {
+    mocks.workspace = "campus_lead"; mocks.roles = ["campus_lead"]; mocks.isImpersonating = true;
+    mocks.access = { kind: "direct", teamId: "lead-team" };
+    mocks.card = { caseId: "direct-case", partners: [], state: { meeting: undefined } };
+    const markup = renderToStaticMarkup(await CounselingCaseDetailRoute({ params: Promise.resolve({ caseId: "direct-case" }) }));
+    expect(markup).toContain('data-case="direct-case"');
+    expect(mocks.getCard).toHaveBeenCalledWith("direct-case", "campus_lead");
+    mocks.isImpersonating = false;
+  });
+
+  it.each([null, { kind: "supervisory", teamId: "coach-team" }] as const)("denies an unrelated or supervisory full Case before any private load", async (access) => {
+    mocks.workspace = "campus_lead"; mocks.roles = ["campus_lead"]; mocks.isImpersonating = true;
+    mocks.access = access; mocks.getCard.mockClear(); mocks.getAssessmentManagement.mockClear();
+    await expect(CounselingCaseDetailRoute({ params: Promise.resolve({ caseId: "other-case" }) })).rejects.toThrow("not found");
+    expect(mocks.getCard).not.toHaveBeenCalled();
+    expect(mocks.getAssessmentManagement).not.toHaveBeenCalled();
+    mocks.isImpersonating = false;
+  });
   it("loads an RLS-authorized counseling case for a counseling workspace", async () => {
     mocks.workspace = "counselor"; mocks.card = { caseId: "case-1", partners: [], state: { meeting: undefined } };
     mocks.roles = ["counselor"];

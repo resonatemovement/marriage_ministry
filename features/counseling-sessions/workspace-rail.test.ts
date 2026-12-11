@@ -1,6 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("./actions", () => ({ resendMeetingNotification: vi.fn() }));
+vi.mock("@/features/assessments/counselor-management-actions", () => ({
+  rescheduleCaseAssessment: vi.fn(),
+  saveCaseAssessmentSchedule: vi.fn(),
+  saveCounselorAssessmentPreference: vi.fn(),
+}));
 
 import { CoachCounselorsRail } from "./workspace-rail";
 

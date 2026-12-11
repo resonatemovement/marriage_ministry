@@ -1,6 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 
 import { PeoplePage } from "./people-page";
 import type { PeopleRecord } from "./types";
@@ -31,6 +33,9 @@ describe("Admin filtered Couple list", () => {
     expect(markup).toContain("Back to Dashboard");
     expect(markup).toContain('href="/dashboard"');
     expect(markup).toContain('name="caseStatus" value="unassigned"');
+    expect(markup).toContain('aria-label="Clear search couples"');
+    expect(markup).toContain('type="button" aria-label="Clear search couples"');
+    expect(markup).toContain('>Search</button>');
     expect(markup).toContain('aria-label="Couple status filters"');
     expect(markup).toContain('href="/people?filter=couples&amp;q=Jordan&amp;caseStatus=unassigned" aria-current="page"');
     expect(markup).toContain('href="/people?filter=couples&amp;q=Jordan&amp;caseStatus=interviewed"');
@@ -45,5 +50,6 @@ describe("Admin filtered Couple list", () => {
     }));
     expect(markup).toContain("No matching Couples");
     expect(markup).toContain("active Couple records for this filter");
+    expect(markup).not.toContain('aria-label="Clear search couples"');
   });
 });

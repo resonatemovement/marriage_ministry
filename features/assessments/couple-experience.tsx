@@ -21,14 +21,14 @@ function actionClass(primary = false) {
   return `inline-flex min-h-10 w-fit items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition focus-visible:bg-brand-primary/90 disabled:cursor-not-allowed disabled:opacity-60 ${primary ? "bg-brand-primary text-white hover:bg-brand-primary/90" : "border border-border bg-surface text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted"}`;
 }
 
-export function AssessmentList({ assessments, returnContext = "assessments" }: { assessments: CoupleAssessmentSummary[]; returnContext?: AssessmentReturnContext }) {
+export function AssessmentList({ assessments, returnContext = "assessments", readOnly = false, unavailable = false }: { assessments: CoupleAssessmentSummary[]; returnContext?: AssessmentReturnContext; readOnly?: boolean; unavailable?: boolean }) {
   return <section aria-label="Assigned assessments" className="space-y-4">
-    {assessments.length ? <div className="grid gap-4 sm:grid-cols-2">{assessments.map((assessment) => <AssessmentSummaryCard key={assessment.assignmentId} assessment={assessment} returnContext={returnContext} />)}</div>
-      : <Card className="p-5"><p className="font-semibold text-text-primary">No Assessments assigned</p><p className="mt-1 text-sm text-text-muted">Your Counselor will let you know when an Assessment is ready.</p></Card>}
+    {assessments.length ? <div className="grid gap-4 sm:grid-cols-2">{assessments.map((assessment) => <AssessmentSummaryCard key={assessment.assignmentId} assessment={assessment} returnContext={returnContext} readOnly={readOnly} />)}</div>
+      : <Card className="p-5"><p className="font-semibold text-text-primary">{unavailable ? "Assessments temporarily unavailable" : "No Assessments assigned"}</p><p className="mt-1 text-sm text-text-muted">{unavailable ? "Assessment details could not be loaded for this read-only view. Please try again later." : "Your Counselor will let you know when an Assessment is ready."}</p></Card>}
   </section>;
 }
 
-function AssessmentSummaryCard({ assessment, returnContext }: { assessment: CoupleAssessmentSummary; returnContext: AssessmentReturnContext }) {
+function AssessmentSummaryCard({ assessment, returnContext, readOnly }: { assessment: CoupleAssessmentSummary; returnContext: AssessmentReturnContext; readOnly: boolean }) {
   const assessmentHref = getAssessmentHref(assessment.assignmentId, returnContext);
   return <Card className="flex h-full flex-col p-5"><AssessmentSummary
     title={assessment.title}
@@ -39,7 +39,7 @@ function AssessmentSummaryCard({ assessment, returnContext }: { assessment: Coup
     {assessment.status === "unavailable" ? <p className="mt-4 text-sm text-text-muted">This Assessment is not available yet. Please contact your Counselor.</p>
       : assessment.status === "completed"
         ? <Link className={`${assessmentViewResultsClassName} mt-3`} href={assessmentHref}>View Results</Link>
-        : <Link className={`${actionClass(true)} mt-4`} href={assessmentHref}>{assessment.status === "in_progress" ? "Continue Assessment" : "Begin Assessment"}<ArrowRight className="size-4" aria-hidden="true" /></Link>}
+        : <Link className={`${readOnly ? assessmentViewResultsClassName : actionClass(true)} mt-4`} href={assessmentHref}>{readOnly ? "View Assessment" : assessment.status === "in_progress" ? "Continue Assessment" : "Begin Assessment"}{readOnly ? null : <ArrowRight className="size-4" aria-hidden="true" />}</Link>}
   </AssessmentSummary></Card>;
 }
 
@@ -63,7 +63,7 @@ export function AssessmentResults({
   </Card>;
 }
 
-export function CoupleAssessmentExperience({ assessment, returnContext = "assessments" }: { assessment: CoupleAssessmentData; returnContext?: AssessmentReturnContext }) {
+export function CoupleAssessmentExperience({ assessment, returnContext = "assessments", readOnly = false }: { assessment: CoupleAssessmentData; returnContext?: AssessmentReturnContext; readOnly?: boolean }) {
   const router = useRouter();
   const [starting, setStarting] = useState(false);
   const initialStartRequested = useRef(false);
@@ -87,7 +87,7 @@ export function CoupleAssessmentExperience({ assessment, returnContext = "assess
   const question = questions[questionIndex];
 
   const begin = useCallback(async (voluntaryRetake = false) => {
-    if (starting) return;
+    if (readOnly || starting) return;
     setStarting(true); setStartError(null);
     let result: Awaited<ReturnType<typeof startCoupleAssessment>>;
     try { result = await startCoupleAssessment(assessment.assignmentId, voluntaryRetake); }
@@ -100,16 +100,16 @@ export function CoupleAssessmentExperience({ assessment, returnContext = "assess
     dispatchNavigation({ type: "resume", questionIndex: assessmentResumeIndex(assessment.questions, result.answers) });
     if (voluntaryRetake) setSubmittedResults(null);
     router.refresh();
-  }, [assessment.assignmentId, assessment.questions, router, starting]);
+  }, [assessment.assignmentId, assessment.questions, readOnly, router, starting]);
 
   useEffect(() => {
-    if (assessment.status !== "not_started" || attemptId || initialStartRequested.current) return;
+    if (readOnly || assessment.status !== "not_started" || attemptId || initialStartRequested.current) return;
     initialStartRequested.current = true;
     void begin(false);
-  }, [assessment.status, attemptId, begin]);
+  }, [assessment.status, attemptId, begin, readOnly]);
 
   async function saveChoice(questionId: string, choiceId: string) {
-    if (!attemptId || saving || submitted) return;
+    if (readOnly || !attemptId || saving || submitted) return;
     setAnswers((current) => ({ ...current, [questionId]: choiceId }));
     setSaving(true); setError(null);
     let result: Awaited<ReturnType<typeof saveCoupleAssessmentResponse>>;
@@ -123,7 +123,7 @@ export function CoupleAssessmentExperience({ assessment, returnContext = "assess
   async function choose(questionId: string, choiceId: string) { await saveChoice(questionId, choiceId); }
 
   async function submit() {
-    if (submitLock.current || !attemptId || !assessmentCanSubmit(questions, savedAnswers, saving, submitting)) return;
+    if (readOnly || submitLock.current || !attemptId || !assessmentCanSubmit(questions, savedAnswers, saving, submitting)) return;
     submitLock.current = true;
     setSubmitting(true); setError(null);
     let result: Awaited<ReturnType<typeof submitCoupleAssessment>>;
@@ -149,13 +149,23 @@ export function CoupleAssessmentExperience({ assessment, returnContext = "assess
     <div className={assessment.partnerResults ? "grid gap-5 md:grid-cols-2" : "space-y-5"}>
       <AssessmentResults className={assessment.partnerResults ? "h-full md:col-start-1 md:row-start-1" : undefined} name={assessment.profileName} results={submittedResults ?? assessment.results} history={assessment.history} />
       <div className={`flex flex-wrap gap-3 ${assessment.partnerResults ? "md:col-start-1 md:row-start-2" : ""}`}>
-        <button type="button" onClick={() => begin(true)} disabled={starting} className={actionClass(true)}>{starting ? "Starting…" : assessment.activeRetakeId ? "Continue Retake" : "Retake Assessment"}<RotateCcw className="size-4" aria-hidden="true" /></button>
+        {readOnly ? <p className="text-sm text-text-muted">Read-only impersonation mode</p> : <button type="button" onClick={() => begin(true)} disabled={starting} className={actionClass(true)}>{starting ? "Starting…" : assessment.activeRetakeId ? "Continue Retake" : "Retake Assessment"}<RotateCcw className="size-4" aria-hidden="true" /></button>}
         {startError ? <p role="alert" className="text-sm text-danger">{startError}</p> : null}
       </div>
       {assessment.partnerResults ? <AssessmentResults className="h-full md:col-start-2 md:row-start-1" name={assessment.partnerResults.name} results={assessment.partnerResults.results} submittedAt={assessment.partnerResults.submittedAt} /> : <p className="text-sm text-text-muted">Partner results are shared after both partners complete their initial Assessment.</p>}
     </div>
   </AssessmentPageShell>;
-  if (!attemptId) return <AssessmentPageShell assessment={assessment} returnContext={returnContext}><Card className="p-5"><p className="text-sm text-text-muted">{startError ? "This Assessment is ready to open." : "Opening your Assessment…"}</p>{startError ? <><p role="alert" className="mt-2 text-sm text-danger">{startError}</p><button type="button" onClick={() => begin(false)} disabled={starting} className={`${actionClass(true)} mt-5`}>{starting ? "Opening…" : "Retry"}<ArrowRight className="size-4" aria-hidden="true" /></button></> : null}</Card></AssessmentPageShell>;
+  if (!attemptId) return <AssessmentPageShell assessment={assessment} returnContext={returnContext}><Card className="p-5"><p className="text-sm text-text-muted">{readOnly ? "This Assessment has not been started. Impersonation is read-only." : startError ? "This Assessment is ready to open." : "Opening your Assessment…"}</p>{!readOnly && startError ? <><p role="alert" className="mt-2 text-sm text-danger">{startError}</p><button type="button" onClick={() => begin(false)} disabled={starting} className={`${actionClass(true)} mt-5`}>{starting ? "Opening…" : "Retry"}<ArrowRight className="size-4" aria-hidden="true" /></button></> : null}</Card></AssessmentPageShell>;
+  if (readOnly) return <AssessmentPageShell assessment={assessment} returnContext={returnContext}>
+    <Card className="p-5 sm:p-7">
+      <h2 className="font-heading text-xl font-bold text-text-primary">Assessment responses</h2>
+      <p className="mt-2 text-sm text-text-muted">This in-progress Assessment is shown read-only.</p>
+      <ol className="mt-5 space-y-4">{questions.map((item, index) => {
+        const selected = item.choices.find((choice) => choice.id === answers[item.id]);
+        return <li key={item.id}><p className="font-semibold text-text-primary">{index + 1}. {item.prompt}</p><p className="mt-1 text-sm text-text-muted">{selected?.label ?? "No response saved"}</p></li>;
+      })}</ol>
+    </Card>
+  </AssessmentPageShell>;
   return <AssessmentPageShell assessment={assessment} returnContext={returnContext}>
     <div className="mb-5"><div className="flex justify-between gap-3 text-sm"><span className="font-medium text-text-primary">{review ? "Review your answers" : `Question ${questionIndex + 1} of ${questions.length}`}</span><span className="text-text-muted">{progress}%</span></div><div role="progressbar" aria-label="Assessment progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="mt-2 h-2 overflow-hidden rounded-full bg-surface-muted"><div className="h-full bg-brand-primary transition-[width]" style={{ width: `${progress}%` }} /></div></div>
     {review ? <Card className="p-5 sm:p-7"><h2 className="font-heading text-xl font-bold text-text-primary">Review &amp; Submit</h2><p className="mt-2 text-sm text-text-muted">Select any question number to review or change your answer.</p><div className="mt-5 grid grid-cols-5 gap-2 sm:grid-cols-10">{questions.map((item, index) => { const answered = Boolean(savedAnswers[item.id]); return <button key={item.id} type="button" onClick={() => { dispatchNavigation({ type: "open-review-question", questionIndex: index }); setError(null); }} aria-label={`Question ${index + 1}, ${answered ? "answered" : "not answered"}`} className="relative grid aspect-square min-h-10 place-items-center rounded-md border border-border bg-surface text-lg font-semibold text-text-primary hover:bg-surface-muted focus-visible:bg-surface-muted"><span>{index + 1}</span>{answered ? <Check className="absolute right-1 top-1 size-3 text-success-strong" aria-hidden="true" /> : null}</button>; })}</div><div className="mt-6 flex flex-wrap gap-3"><button type="button" onClick={() => dispatchNavigation({ type: "open-review-question", questionIndex: questions.length - 1 })} className={actionClass()}><ArrowLeft className="size-4" aria-hidden="true" />Back</button><button type="button" onClick={submit} disabled={!assessmentCanSubmit(questions, savedAnswers, saving, submitting)} className={actionClass(true)}>{submitting ? "Submitting…" : "Submit Assessment"}<ClipboardCheck className="size-4" aria-hidden="true" /></button></div></Card> : question ? <Card className="p-5 sm:p-7"><h2 className="font-heading text-xl font-bold leading-relaxed text-text-primary">{question.prompt}</h2><RadioGroup.Root value={currentAnswer ?? ""} onValueChange={(value) => choose(question.id, value)} disabled={saving || submitting} aria-label={`Answer to question ${questionIndex + 1}`} className="mt-6 grid gap-3">{question.choices.map((choice, index) => { const selected = currentAnswer === choice.id; return <RadioGroup.Item key={choice.id} id={`assessment-choice-${choice.id}`} value={choice.id} aria-label={choice.label} className={`box-border flex min-h-16 w-full cursor-pointer items-center gap-4 rounded-md border px-4 py-4 text-left text-sm text-text-primary transition-colors hover:border-brand-primary/50 hover:bg-surface-muted focus-visible:border-brand-primary focus-visible:ring-2 focus-visible:ring-brand-primary/30 disabled:cursor-not-allowed disabled:opacity-60 ${selected ? "border-brand-primary bg-brand-primary/5" : "border-border"}`}><span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full border border-border bg-white"><RadioGroup.Indicator className="size-2.5 rounded-full bg-brand-primary" /></span><span className="flex min-h-8 flex-1 items-center">{choice.label}</span><span className="shrink-0 text-xs text-text-muted">{String.fromCharCode(65 + index)}</span></RadioGroup.Item>; })}</RadioGroup.Root><div aria-live="polite" className="mt-4 min-h-5 text-sm">{saving ? <span className="text-text-muted">Saving answer…</span> : currentAnswerSaved ? <span className="text-success-strong">Answer saved</span> : currentAnswer ? <span className="text-danger">Not saved yet</span> : null}</div>{currentAnswer && !currentAnswerSaved && !saving ? <button type="button" onClick={() => saveChoice(question.id, currentAnswer)} className="mt-2 min-h-10 text-sm font-semibold text-brand-secondary hover:text-brand-primary">Retry saving answer</button> : null}<div className="mt-4 flex flex-wrap justify-between gap-3"><div className="flex flex-wrap gap-3"><button type="button" onClick={() => dispatchNavigation({ type: "go-to-question", questionIndex: previousAssessmentQuestionIndex(questionIndex, questions.length) })} disabled={saving || Boolean(currentAnswer && !currentAnswerSaved) || questionIndex === 0} className={actionClass()}><ArrowLeft className="size-4" aria-hidden="true" />Back</button>{openedFromReview ? <button type="button" onClick={() => { dispatchNavigation({ type: "return-to-review" }); setError(null); }} disabled={saving || Boolean(currentAnswer && !currentAnswerSaved)} className={actionClass()}><ArrowLeft className="size-4" aria-hidden="true" />Back to Review</button> : null}</div>{questionIndex === questions.length - 1 ? <button type="button" onClick={() => dispatchNavigation({ type: "show-review" })} disabled={saving || !currentAnswerSaved || !canReview} className={actionClass(true)}>Review &amp; Submit<ArrowRight className="size-4" aria-hidden="true" /></button> : <button type="button" onClick={() => dispatchNavigation({ type: "go-to-question", questionIndex: nextAssessmentQuestionIndex(questionIndex, questions.length) })} disabled={saving || !currentAnswerSaved} className={actionClass(true)}>Next<ArrowRight className="size-4" aria-hidden="true" /></button>}</div></Card> : null}

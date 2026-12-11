@@ -9,7 +9,8 @@ import { counselingSessionQueryFailure } from "./query-diagnostics";
 import { projectCounselingHomeworkProgress, type CounselingHomeworkProgress } from "./homework-query-projection";
 import { counselingWorkspaceCoupleIdentity, type CounselingWorkspaceCoupleIdentityRow } from "./workspace-identity";
 import type { SubmittedHomeworkReview } from "./submitted-homework-review";
-import { getCurrentCoachCaseScope } from "./workspace-queries";
+import { getCurrentCampusLeadCaseScope, getCurrentCoachCaseScope } from "./workspace-queries";
+import { getImpersonatedCounselorCaseScope } from "./view-as-scope";
 import type { WorkspaceId } from "@/lib/workspaces";
 
 type Row = Record<string, unknown>;
@@ -21,10 +22,23 @@ export type CounselingTeam = { campusLead: CounselingTeamMember | null; coach: C
 export type CounselingHomework = { title: string; complete: boolean; partners: { progressId: string; profileId: string; name: string; status: HomeworkProgressStatus }[] };
 export type CounselingSessionCard = { caseId: string; coupleId: string; coupleName: string; partners: CounselingSessionPartner[]; status: string; state: ReturnType<typeof sessionCardState>; publishedSessions: Session[]; team: CounselingTeam; homework: CounselingHomework | null; materialSessions: { id: string; sessionId: string; title: string; actualSequence: number; templateSequence: number; status: "active" | "completed" }[]; homeworkSessions: { caseSessionId: string; sessionId: string; title: string; actualSequence: number; templateSequence: number; status: "active" | "completed"; revisionAssigned: boolean; partners: { progressId: string; profileId: string; name: string; status: HomeworkProgressStatus }[] | null }[] };
 
+export function applyCounselorCaseScope<T extends { in(column: string, values: string[]): T }>(queries: T[], caseIds: string[]) {
+  if (!caseIds.length) return false;
+  queries[0]?.in("id", caseIds);
+  queries[1]?.in("counseling_case_id", caseIds);
+  queries[2]?.in("counseling_case_id", caseIds);
+  queries[3]?.in("counseling_case_id", caseIds);
+  return true;
+}
+
 export async function getCounselingSessionCards(workspace?: WorkspaceId, targetCaseId?: string): Promise<CounselingSessionCard[]> {
   const supabase = await createServerSupabaseClient();
+  const campusLeadScope = workspace === "campus_lead" ? await getCurrentCampusLeadCaseScope() : null;
   const coachScope = workspace === "coach" ? await getCurrentCoachCaseScope() : null;
+  const counselorImpersonation = workspace === "counselor" ? await getImpersonatedCounselorCaseScope() : null;
+  if (campusLeadScope && campusLeadScope.caseIds.length === 0) return [];
   if (coachScope && coachScope.caseIds.length === 0) return [];
+  if (counselorImpersonation && counselorImpersonation.caseIds.length === 0) return [];
   const caseQuery = supabase.from("counseling_cases").select("id,status,case_assignments(ended_at,assignment_type,assigned_group:groups!case_assignments_assigned_group_id_fkey(id,name))");
   const meetingsQuery = supabase.from("case_session_meetings").select("id,counseling_case_id,session_id,case_session_id,starts_at,ends_at,location,completed_at,created_at");
   const caseSessionsQuery = supabase.from("case_sessions").select("id,counseling_case_id,session_id,actual_sequence,template_sequence_number,title,status,is_final,homework_assignment_revision_id,material_released_at,homework_released_at");
@@ -40,6 +54,15 @@ export async function getCounselingSessionCards(workspace?: WorkspaceId, targetC
     meetingsQuery.in("counseling_case_id", coachScope.caseIds);
     caseSessionsQuery.in("counseling_case_id", coachScope.caseIds);
     homeworkAssignmentsQuery.in("counseling_case_id", coachScope.caseIds);
+  }
+  if (campusLeadScope) {
+    caseQuery.in("id", campusLeadScope.caseIds);
+    meetingsQuery.in("counseling_case_id", campusLeadScope.caseIds);
+    caseSessionsQuery.in("counseling_case_id", campusLeadScope.caseIds);
+    homeworkAssignmentsQuery.in("counseling_case_id", campusLeadScope.caseIds);
+  }
+  if (counselorImpersonation) {
+    applyCounselorCaseScope([caseQuery, meetingsQuery, caseSessionsQuery, homeworkAssignmentsQuery], counselorImpersonation.caseIds);
   }
   const [caseResult, sessionsResult, meetingsResult, caseSessionsResult, assignmentsResult, materialOptionsResult] = await Promise.all([
     caseQuery.order("updated_at", { ascending: false }),

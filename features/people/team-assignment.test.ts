@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { activeTeamAssignmentCounts, assignedCoupleAssignmentType } from "./team-assignment";
 
 describe("team Assigned Couples relationship", () => {
-  it("uses Coach assignments for Coach Teams and preserves Counselor semantics for other teams", () => {
-    expect(assignedCoupleAssignmentType("coaches")).toBe("coach");
+  it("uses direct Counselor-of-record assignments for Coach Teams and preserves other team semantics", () => {
+    expect(assignedCoupleAssignmentType("coaches")).toBe("counselor");
     expect(assignedCoupleAssignmentType("counselors")).toBe("counselor");
     expect(assignedCoupleAssignmentType("campus_leads")).toBe("counselor");
     expect(assignedCoupleAssignmentType("couples")).toBeNull();

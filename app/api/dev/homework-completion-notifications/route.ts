@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getAuthenticatedIdentity } from "@/lib/auth/session";
+import { assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
 import { processHomeworkCompletionDevTestNotification } from "@/features/notifications/homework-completion-delivery";
 import {
   getHomeworkCompletionDevTestConfig,
@@ -32,6 +33,17 @@ export async function POST(request: Request) {
   }
   if (!isHomeworkCompletionDevTestAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  try {
+    await assertViewAsWritesAllowed();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "We could not verify whether changes are allowed.";
+    const isReadOnly = message === "Changes are disabled while viewing as another user.";
+    return NextResponse.json(
+      { error: isReadOnly ? message : "Unable to verify View as User security state." },
+      { status: isReadOnly ? 403 : 503 },
+    );
   }
 
   let body: unknown;

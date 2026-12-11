@@ -2,13 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
+  getCurrentCampusLeadCaseScope: vi.fn(),
   getCurrentCoachCaseScope: vi.fn(),
   filters: [] as { table: string; method: string; args: unknown[] }[],
 }));
 
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: mocks.createClient }));
 vi.mock("server-only", () => ({}));
-vi.mock("./workspace-queries", () => ({ getCurrentCoachCaseScope: mocks.getCurrentCoachCaseScope }));
+vi.mock("./workspace-queries", () => ({ getCurrentCampusLeadCaseScope: mocks.getCurrentCampusLeadCaseScope, getCurrentCoachCaseScope: mocks.getCurrentCoachCaseScope }));
+vi.mock("./view-as-scope", () => ({ getImpersonatedCounselorCaseScope: vi.fn(async () => null) }));
 vi.mock("@/lib/storage/profile-photo", () => ({ getProfilePhotoUrl: vi.fn() }));
 
 import { getCounselingSessionCard, getCounselingSessionCards } from "./queries";
@@ -29,7 +31,9 @@ describe("Counseling Sessions Coach workspace query scope", () => {
   beforeEach(() => {
     mocks.filters.length = 0;
     mocks.getCurrentCoachCaseScope.mockReset();
+    mocks.getCurrentCampusLeadCaseScope.mockReset();
     mocks.getCurrentCoachCaseScope.mockResolvedValue({ caseIds: ["assigned-case"], coupleContactCaseIds: [] });
+    mocks.getCurrentCampusLeadCaseScope.mockResolvedValue({ caseIds: ["lead-case"], coupleContactCaseIds: [] });
     mocks.createClient.mockResolvedValue({
       from: (table: string) => createQuery(table),
       rpc: () => Promise.resolve({ data: [], error: null }),
@@ -53,6 +57,12 @@ describe("Counseling Sessions Coach workspace query scope", () => {
     expect(mocks.filters).toContainEqual({ table: "counseling_cases", method: "in", args: ["id", ["assigned-case"]] });
   });
 
+  it("returns an empty direct Sessions workspace when only supervised Cases exist", async () => {
+    mocks.getCurrentCoachCaseScope.mockResolvedValue({ caseIds: [], coupleContactCaseIds: [] });
+    await expect(getCounselingSessionCards("coach")).resolves.toEqual([]);
+    expect(mocks.filters.some(({ table }) => table === "counseling_cases")).toBe(false);
+  });
+
   it("preserves the existing unscoped Admin visibility path", async () => {
     await getCounselingSessionCard("admin-visible-case", "admin");
 
@@ -74,5 +84,13 @@ describe("Counseling Sessions Coach workspace query scope", () => {
 
     expect(mocks.getCurrentCoachCaseScope).not.toHaveBeenCalled();
     expect(mocks.filters.some(({ method }) => method === "in")).toBe(false);
+  });
+
+  it("applies only the Campus Lead's direct Case scope to its Sessions workspace", async () => {
+    await getCounselingSessionCards("campus_lead");
+
+    expect(mocks.getCurrentCampusLeadCaseScope).toHaveBeenCalledOnce();
+    expect(mocks.filters).toContainEqual({ table: "counseling_cases", method: "in", args: ["id", ["lead-case"]] });
+    expect(mocks.filters).toContainEqual({ table: "case_session_meetings", method: "in", args: ["counseling_case_id", ["lead-case"]] });
   });
 });

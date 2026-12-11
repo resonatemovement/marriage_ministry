@@ -2,6 +2,7 @@ import "server-only";
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { CounselorMaterialPage } from "@/features/session-builder/counselor-material-model";
+import { isCaseSessionInImpersonatedCounselorScope } from "./view-as-scope";
 
 type RpcInvoker = (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
 
@@ -10,6 +11,7 @@ function record(value: unknown): Record<string, unknown> | null {
 }
 
 export async function getCaseSessionCounselorMaterialSnapshot(caseSessionId: string): Promise<{ sourceVersionId: string; capturedAt: string; pages: CounselorMaterialPage[] } | null> {
+  if (!await isCaseSessionInImpersonatedCounselorScope(caseSessionId)) return null;
   const supabase = await createServerSupabaseClient();
   const invoke = supabase.rpc.bind(supabase) as unknown as RpcInvoker;
   const { data, error } = await invoke("get_case_session_counselor_material_snapshot", { target_case_session_id: caseSessionId });

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ rpc }) }));
+vi.mock("./view-as-scope", () => ({ isCaseSessionInImpersonatedCounselorScope: vi.fn(async () => true) }));
 
 import { getAuthorizedCounselorMaterialPdfPages, getCaseSessionCounselorMaterialSnapshot } from "./counselor-material-query";
 

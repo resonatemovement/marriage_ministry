@@ -6,10 +6,12 @@ const mocks = vi.hoisted(() => ({
   requireWorkspace: vi.fn(),
   revalidatePath: vi.fn(),
   rpc: vi.fn(),
+  viewAsWriteBlockMessage: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/auth/session", () => ({ requireWorkspace: mocks.requireWorkspace }));
+vi.mock("@/features/auth/view-as-context", () => ({ viewAsWriteBlockMessage: mocks.viewAsWriteBlockMessage }));
 vi.mock("@/lib/supabase/env", () => ({ getSupabaseEnvironment: () => ({ url: "https://example.supabase.co" }) }));
 vi.mock("@/features/people/invitation-delivery", () => ({ deleteAuthIdentity: mocks.deleteAuthIdentity }));
 vi.mock("@supabase/supabase-js", () => ({
@@ -26,6 +28,7 @@ describe("deleteIntakeRequest", () => {
     vi.clearAllMocks();
     process.env.SUPABASE_SECRET_KEY = "test-service-key";
     mocks.requireWorkspace.mockResolvedValue({ roles: ["admin", "super_admin"] });
+    mocks.viewAsWriteBlockMessage.mockResolvedValue(null);
     mocks.rpc.mockResolvedValue({ data: { profile_ids: ["profile-1"], auth_user_ids: ["auth-1"] }, error: null });
     mocks.removePhotos.mockResolvedValue({ error: null });
     mocks.deleteAuthIdentity.mockResolvedValue({ error: null });
@@ -47,6 +50,16 @@ describe("deleteIntakeRequest", () => {
 
     await expect(deleteIntakeRequest("intake-1")).resolves.toEqual({ error: "Only Super Admins may permanently delete Intake Requests." });
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("denies privileged deletion during View As before invoking service-role work", async () => {
+    mocks.viewAsWriteBlockMessage.mockResolvedValue("Changes are disabled while viewing as another user.");
+    await expect(deleteIntakeRequest("intake-1")).resolves.toEqual({
+      error: "Changes are disabled while viewing as another user.",
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.removePhotos).not.toHaveBeenCalled();
+    expect(mocks.deleteAuthIdentity).not.toHaveBeenCalled();
   });
 
   it("denies another role through the authoritative workspace guard", async () => {

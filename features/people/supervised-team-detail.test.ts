@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ selected: "", filters: [] as [string, unknown][], group: {
   id: "team-1", name: "John & Stacy Wu", group_type: "counselor_team", active: true, updated_at: "2026-11-03T10:00:00Z",
   campus: { id: "campus-1", name: "Oakland" },
-  group_members: [{ ended_at: null, profile: { id: "member-1", first_name: "John", last_name: "Wu", gender: "male", email: "john@example.test", phone: "5105550101", campus_id: "campus-1", photo_path: "john.jpg", status: "active", onboarding_completed_at: "2026-11-01T10:00:00Z" } }, { ended_at: "2026-10-01T00:00:00Z", profile: { id: "former", first_name: "Former", last_name: "Member", status: "active" } }],
+  group_members: [
+    { ended_at: null, profile: { id: "member-1", first_name: "John", last_name: "Wu", gender: "male", email: "john@example.test", phone: "5105550101", campus_id: "campus-1", photo_path: "john.jpg", status: "active", onboarding_completed_at: "2026-11-01T10:00:00Z" } },
+    { ended_at: null, profile: { id: "member-2", first_name: "Test", last_name: "Counselor Two", status: "active" } },
+    { ended_at: "2026-10-01T00:00:00Z", profile: { id: "former", first_name: "Former", last_name: "Member", status: "active" } },
+  ],
 } }));
 
 vi.mock("server-only", () => ({}));
@@ -31,7 +35,10 @@ describe("supervised team detail query", () => {
 
     expect(detail).toMatchObject({
       id: "team-1", type: "counselors", name: "John & Stacy Wu", campus: "Oakland",
-      members: [{ name: "John Wu", email: "john@example.test", phone: "5105550101", photoUrl: "https://photos.example.test/john.jpg", accountStatus: "Active", onboardingComplete: true }],
+      members: [
+        { id: "member-1", name: "John Wu", email: "john@example.test", phone: "5105550101", photoUrl: "https://photos.example.test/john.jpg", accountStatus: "Active", onboardingComplete: true },
+        { id: "member-2", name: "Test Counselor Two" },
+      ],
       assignedCouples: [],
     });
     expect(mocks.selected).toContain("email,phone,campus_id,photo_path,status,onboarding_completed_at");

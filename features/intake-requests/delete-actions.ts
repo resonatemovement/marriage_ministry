@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireWorkspace } from "@/lib/auth/session";
+import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseEnvironment } from "@/lib/supabase/env";
 import { deleteAuthIdentity } from "@/features/people/invitation-delivery";
@@ -14,6 +15,8 @@ function adminClient() { const { url } = getSupabaseEnvironment(); const key = p
 
 export async function deleteIntakeRequest(requestId: string): Promise<Result> {
   const identity = await requireWorkspace("admin", "/intake-requests");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   if (!identity.roles.includes("super_admin")) return { error: "Only Super Admins may permanently delete Intake Requests." };
   if (!requestId) return { error: "This Intake Request is no longer available." };
   const admin = adminClient();

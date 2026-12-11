@@ -132,7 +132,8 @@ describe("Meeting notification Realtime invalidation", () => {
     const query = readFileSync(new URL("../notifications/meeting-notifications.ts", import.meta.url), "utf8");
 
     expect(caseView).toContain("<MeetingNotificationRealtime meetingId={upcomingMeeting.id}");
-    expect(caseView).toContain("{upcomingMeeting ? <Card className=\"p-5\"><MeetingNotificationRealtime");
+    expect(caseView).toContain("{upcomingMeeting ? <Card className=\"p-5\">");
+    expect(caseView).toContain("{!readOnly ? <><MeetingNotificationRealtime");
     expect(coupleView).not.toContain("MeetingNotificationRealtime");
     expect(integration).toContain("startFeatureRealtimeSubscription");
     expect(integration).toContain("startAuthReadyRealtimeSubscription");
