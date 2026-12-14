@@ -1,6 +1,20 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 14, 2026
 
+## Counselor Team Retirement Closeout — December 14, 2026
+
+**Status: PASS.** Retirement was committed as `2988b70`, merged into `main` as `f784d41`, and pushed to `origin/main`. The Retirement branch was safely deleted locally; no remote Retirement branch existed. Only the root worktree remains, and `main` matches `origin/main`.
+
+Post-merge targeted regressions passed: 14 tests across the Retirement Server Action, migration contract, lifecycle actions, and team assignment suites. `git diff --check` passed. The five authoritative migration files are each present exactly once: `20261208215046_super_admin_view_as_private_reads.sql`, `20261209175213_counselor_team_retirement.sql`, `20261209175719_fix_counselor_team_retirement_trigger.sql`, `20261210162750_counselor_team_retirement_lock_order.sql`, and `20261211143000_guard_active_counselor_team_membership.sql`.
+
+The push triggered deployment `dpl_Fua1eASRDu1cqyLPNLrQKojkSYQx` for commit `f784d41` in the dedicated `marriage-ministry-dev` Vercel project. It reached **READY** and is served on the `marriage-ministry-dev` DEV aliases. Vercel labels the environment target `production` within this DEV-only project; no separate Production project was connected in the verified Vercel accounts, and no Production database or deployment was touched.
+
+The Retirement Server Action is enabled for DEV application testing. Its authorized-admin guard, database eligibility checks, confirmation/blocker/success behavior, active-team selection filtering, and non-destructive retirement behavior remain as verified in the runtime section below. Browser/manual UI verification was not performed in this closeout.
+
+**Production release gates remain:** uniqueness U08 application authorization/audit/invitation end-to-end verification; genuine cross-team Uniqueness concurrency testing; and review of the 18 deferred dependency advisories. Uniqueness concurrency safeguards were reviewed and core database enforcement passed rollback-only runtime checks, but genuine concurrent sessions remain outstanding. These gates do not block DEV application testing. No database queries, migrations, or runtime verification were performed as part of this closeout.
+
+All eight stashes remain. The existing `.gitignore` and `.codex/config.toml` changes remain uncommitted and were excluded from the Retirement commits. The retirement worktree was the root checkout and was retained; there were no redundant worktrees to remove. Next: continue DEV application testing, then resolve the listed Production release gates before any Production release.
+
 ## Counselor Team Retirement Final Runtime Verification — December 14, 2026
 
 **Status: PASS for Retirement DEV runtime coverage and local Server Action enablement; no Retirement-to-main merge or push performed.** The local main integration remains merge commit `46f3870` on `feature/counselor-team-retirement`. DEV `lctkqjjkhpyootwvttvj` is PostgreSQL 17.6; the five authoritative migration versions are present once and the targeted Supabase CLI dry run reports no pending migrations, seeds, or roles.
@@ -17,7 +31,7 @@ The current uniqueness guard initially rejected the old test fixtures because th
 
 Focused application tests passed **49/49**; invitation tests passed **13/13** in the preceding validation run. Current targeted tests include the Server Action, Retirement and Uniqueness migration contracts, assignment model, selection queries, and People detail page. TypeScript, targeted ESLint, and `git diff --check` passed. The production build previously passed and was not repeated because this change only enabled the existing action and added its tests.
 
-The Retirement Server Action is enabled for DEV. It is ready to merge into `main`; this task did not commit, merge Retirement into main, or push. The uniqueness U08 application authorization/audit/invitation verification and genuine cross-team Uniqueness concurrency testing remain mandatory Production release gates; the 18 dependency advisories remain deferred. Existing `.gitignore`, `.codex/config.toml`, all eight stashes, and the Retirement worktree remain preserved.
+At that verification milestone, the Retirement Server Action was enabled for DEV. Its final merge/push and DEV Vercel deployment are recorded in the closeout section above. The uniqueness U08 application authorization/audit/invitation verification and genuine cross-team Uniqueness concurrency testing remain mandatory Production release gates; the 18 dependency advisories remain deferred.
 
 ## Counselor Team Retirement Lock-Order Correction Applied and Activated — December 10, 2026
 
