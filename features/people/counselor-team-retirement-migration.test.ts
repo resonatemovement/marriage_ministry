@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const sql = readFileSync(new URL("../../supabase/migrations/20261209100000_counselor_team_retirement.sql", import.meta.url), "utf8");
-const lockOrderSql = readFileSync(new URL("../../supabase/migrations/20261210000658_counselor_team_retirement_lock_order.sql", import.meta.url), "utf8");
+const sql = readFileSync(new URL("../../supabase/migrations/20261209175213_counselor_team_retirement.sql", import.meta.url), "utf8");
+const lockOrderSql = readFileSync(new URL("../../supabase/migrations/20261210162750_counselor_team_retirement_lock_order.sql", import.meta.url), "utf8");
 
 describe("Counselor team retirement migration contract", () => {
   it("provides a Super Admin-only transactional non-destructive retirement RPC", () => {
@@ -27,7 +27,7 @@ describe("Counselor team retirement migration contract", () => {
   });
 
   it("uses separate trigger-record field branches in the corrective migration", () => {
-    const fix = readFileSync(new URL("../../supabase/migrations/20261209182000_fix_counselor_team_retirement_trigger.sql", import.meta.url), "utf8");
+    const fix = readFileSync(new URL("../../supabase/migrations/20261209175719_fix_counselor_team_retirement_trigger.sql", import.meta.url), "utf8");
     expect(fix).toContain("if tg_table_name = 'group_members' then");
     expect(fix).toContain("target_group := new.group_id");
     expect(fix).toContain("target_group := new.assigned_group_id");
