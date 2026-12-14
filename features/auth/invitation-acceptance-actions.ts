@@ -4,7 +4,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export type InvitationAcceptanceResult =
   | { success: true }
-  | { success: false; error: "no_session" | "invalid" | "expired" | "revoked" | "identity_mismatch" | "already_accepted" | "unexpected" };
+  | { success: false; error: "no_session" | "invalid" | "expired" | "revoked" | "identity_mismatch" | "already_accepted" | "active_counselor_team_conflict" | "unexpected" };
 
 type InvitationAcceptanceError = Extract<InvitationAcceptanceResult, { success: false }>["error"];
 
@@ -22,6 +22,7 @@ function acceptanceError(message: string): InvitationAcceptanceError {
   if (normalized.includes("revoked")) return "revoked";
   if (normalized.includes("expired")) return "expired";
   if (normalized.includes("belongs to another") || normalized.includes("email does not match")) return "identity_mismatch";
+  if (normalized.includes("already belongs to another active counselor team")) return "active_counselor_team_conflict";
   if (normalized.includes("already belongs")) return "already_accepted";
   if (normalized.includes("not found") || normalized.includes("ambiguous") || normalized.includes("invalid")) return "invalid";
 
