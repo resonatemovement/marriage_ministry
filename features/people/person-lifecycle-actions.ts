@@ -93,7 +93,7 @@ export async function permanentlyDeleteTeam(formData: FormData): Promise<Result>
 }
 
 export async function retireCounselorTeam(formData: FormData): Promise<Result> {
-  // DEV migration, functional regressions, and genuine two-session concurrency checks passed.
+  // DEV blocker, history, and independent-session retirement checks are complete.
   const retirementRuntimeChecksComplete = true;
   if (!retirementRuntimeChecksComplete) return { error: "Team retirement remains unavailable pending complete DEV runtime verification." };
   const identity = await requireWorkspace("admin", "/people");

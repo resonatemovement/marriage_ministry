@@ -15,6 +15,8 @@ select jsonb_build_object(
   'active_members', (select count(*)::int from public.group_members where group_id = target_group_id and ended_at is null),
   'historical_assignments', (select count(*)::int from public.case_assignments where assigned_group_id = target_group_id and ended_at is not null),
   'parent_failed', (select count(*) = 1 from public.homework_completion_notifications where id = parent_notification_id and status = 'failed'),
+  'parent_pending', (select count(*) = 1 from public.homework_completion_notifications where id = parent_notification_id and status = 'pending'),
+  'delivery_delivered', (select count(*) = 1 from public.homework_completion_notification_deliveries where id = delivery_id and status = 'delivered'),
   'delivery_pending', (select count(*) = 1 from public.homework_completion_notification_deliveries where id = delivery_id and status = 'pending'),
   'retirement_audit_rows', (select count(*)::int from public.audit_events where entity_id = target_group_id and event_type = 'team.retired')
 );
@@ -24,6 +26,15 @@ insert into public.groups(id,campus_id,group_type,name,active) values
  ('a3200000-0000-4000-8000-000000000001','7695d7ab-0dc1-49a6-a8bf-3ca1cba817ca','counselor_team','Runtime Notification Blocker Team',true),
  ('a3200000-0000-4000-8000-000000000002','7695d7ab-0dc1-49a6-a8bf-3ca1cba817ca','counselor_team','Runtime Replacement Counselor Team',true),
  ('a3200000-0000-4000-8000-000000000003','7695d7ab-0dc1-49a6-a8bf-3ca1cba817ca','couple','Runtime Notification Blocker Couple',true);
+-- Temporarily free existing Counselor fixtures for the uniqueness guard.
+-- The outer test transaction rolls these membership endings back.
+do $$ declare ended_count integer; begin
+  update public.group_members m set ended_at=clock_timestamp() where m.profile_id in (    '171ee6ab-b27c-4091-9697-a2032672abb1'::uuid,
+    '389b1357-0513-4986-aa8d-b475fae4ce86'::uuid)
+    and m.ended_at is null and exists (select 1 from public.groups g where g.id=m.group_id and g.active and g.group_type='counselor_team');
+  get diagnostics ended_count = row_count;
+  if ended_count <> 2 then raise exception 'Expected to end 2 existing fixture memberships, got %',ended_count; end if;
+end $$;
 insert into public.group_members(group_id,profile_id) values
  ('a3200000-0000-4000-8000-000000000001','171ee6ab-b27c-4091-9697-a2032672abb1'),
  ('a3200000-0000-4000-8000-000000000002','389b1357-0513-4986-aa8d-b475fae4ce86'),
@@ -94,6 +105,31 @@ do $$ declare msg text; before_state jsonb; after_state jsonb; begin
  if after_state->>'delivery_pending' <> before_state->>'delivery_pending' then raise exception 'pending delivery changed'; end if;
  if after_state->>'retirement_audit_rows' <> '0' then raise exception 'partial retirement audit created'; end if;
  insert into pg_temp.notification_retirement_test_result values(jsonb_build_object('result','PASS','blocking_table','homework_completion_notification_deliveries','blocking_predicate','recipient_group_id matches target and status = pending','expected_error','Team has pending notification workflows','actual_error',msg,'active_assignments_before_retirement',0,'memberships_unchanged',true,'historical_assignment_preserved',true,'notification_and_delivery_unchanged',true,'retirement_audit_rows',0));
+
+end $$;
+reset role;
+
+-- Isolate the parent-notification branch: keep the parent pending and its
+-- synthetic child terminal. These direct synthetic state changes are rolled
+-- back with the outer transaction and do not invoke a provider or dispatcher.
+update public.homework_completion_notification_deliveries
+  set status='delivered',status_code='runtime_test_terminal',next_attempt_at=null
+  where id='a3200000-0000-4000-8000-00000000000c';
+update public.homework_completion_notifications
+  set status='pending',status_code='runtime_test_parent_pending',next_attempt_at=clock_timestamp()
+  where id='a3200000-0000-4000-8000-00000000000b';
+set local role authenticated;
+do $$ declare msg text; before_state jsonb; after_state jsonb; begin
+ before_state:=pg_temp.notification_retirement_state('a3200000-0000-4000-8000-000000000001','a3200000-0000-4000-8000-00000000000b','a3200000-0000-4000-8000-00000000000c');
+ if before_state->>'parent_pending' <> 'true' or before_state->>'delivery_delivered' <> 'true' then raise exception 'parent-notification isolation state was not established'; end if;
+ msg:=null;
+ begin perform public.retire_counselor_team('a3200000-0000-4000-8000-000000000001'); exception when others then msg:=sqlerrm; end;
+ if msg <> 'Team has pending notification workflows' then raise exception 'parent notification rejection mismatch: %',coalesce(msg,'no error'); end if;
+ after_state:=pg_temp.notification_retirement_state('a3200000-0000-4000-8000-000000000001','a3200000-0000-4000-8000-00000000000b','a3200000-0000-4000-8000-00000000000c');
+ if after_state->>'team_active' <> 'true' or after_state->>'parent_pending' <> 'true' or after_state->>'delivery_delivered' <> 'true' then raise exception 'parent blocker changed target or notification state'; end if;
+ if after_state->>'active_members' <> before_state->>'active_members' or after_state->>'historical_assignments' <> before_state->>'historical_assignments' then raise exception 'parent blocker changed membership or assignment history'; end if;
+ if after_state->>'retirement_audit_rows' <> '0' then raise exception 'parent blocker created a retirement audit'; end if;
+ insert into pg_temp.notification_retirement_test_result values(jsonb_build_object('result','PASS','blocking_table','homework_completion_notifications','blocking_predicate','recipient_group_id matches target and status = pending while its delivery is terminal','expected_error','Team has pending notification workflows','actual_error',msg,'active_assignments_before_retirement',0,'memberships_unchanged',true,'historical_assignment_preserved',true,'notification_and_delivery_unchanged',true,'retirement_audit_rows',0));
 end $$;
 reset role;
 select result from notification_retirement_test_result;

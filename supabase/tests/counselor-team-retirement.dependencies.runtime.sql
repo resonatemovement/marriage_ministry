@@ -6,6 +6,15 @@ insert into public.groups(id,campus_id,group_type,name,active) values
  ('a2000000-0000-4000-8000-000000000011','7695d7ab-0dc1-49a6-a8bf-3ca1cba817ca','counselor_team','RT invitation blocker',true),
  ('a2000000-0000-4000-8000-000000000012','7695d7ab-0dc1-49a6-a8bf-3ca1cba817ca','counselor_team','RT supervision blocker',true),
  ('a2000000-0000-4000-8000-000000000013','7695d7ab-0dc1-49a6-a8bf-3ca1cba817ca','coach_team','RT supervisor coach',true);
+-- Temporarily free existing Counselor fixtures for the uniqueness guard.
+-- The outer test transaction rolls these membership endings back.
+do $$ declare ended_count integer; begin
+  update public.group_members m set ended_at=clock_timestamp() where m.profile_id in (    '171ee6ab-b27c-4091-9697-a2032672abb1'::uuid,
+    '389b1357-0513-4986-aa8d-b475fae4ce86'::uuid)
+    and m.ended_at is null and exists (select 1 from public.groups g where g.id=m.group_id and g.active and g.group_type='counselor_team');
+  get diagnostics ended_count = row_count;
+  if ended_count <> 2 then raise exception 'Expected to end 2 existing fixture memberships, got %',ended_count; end if;
+end $$;
 insert into public.group_members(group_id,profile_id) values
  ('a2000000-0000-4000-8000-000000000011','171ee6ab-b27c-4091-9697-a2032672abb1'),
  ('a2000000-0000-4000-8000-000000000012','389b1357-0513-4986-aa8d-b475fae4ce86');
