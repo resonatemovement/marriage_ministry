@@ -91,3 +91,22 @@ export async function permanentlyDeleteTeam(formData: FormData): Promise<Result>
   for (const authUserId of authUserIds) { const removed = await deleteAuthIdentity(authUserId); if (removed.error) return { error: "The team record was deleted, but one disposable account could not be removed. Retry account cleanup from support." }; }
   revalidatePath("/people"); return storage.error ? { error: "The team record and accounts were deleted, but profile photo cleanup needs administrator attention." } : { success: true };
 }
+
+export async function retireCounselorTeam(formData: FormData): Promise<Result> {
+  // DEV blocker, history, and independent-session retirement checks are complete.
+  const retirementRuntimeChecksComplete = true;
+  if (!retirementRuntimeChecksComplete) return { error: "Team retirement remains unavailable pending complete DEV runtime verification." };
+  const identity = await requireWorkspace("admin", "/people");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
+  if (!identity.roles.includes("super_admin")) return { error: "Only a Super Admin may retire a Counselor team." };
+  const targetGroupId = groupId(formData);
+  if (!targetGroupId) return { error: "Choose a Counselor team." };
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("retire_counselor_team" as never, { target_group_id: targetGroupId } as never);
+  if (error || data !== true) return { error: error?.message?.includes("Could not find the function")
+    ? "Team retirement is unavailable until its database migration is approved and applied."
+    : error?.message ?? "The team could not be retired." };
+  revalidatePath("/people"); revalidatePath(`/people/${targetGroupId}`); revalidatePath("/workspace");
+  return { success: true };
+}
