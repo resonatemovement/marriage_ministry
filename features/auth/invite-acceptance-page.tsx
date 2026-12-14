@@ -15,6 +15,7 @@ const messages: Record<Extract<InvitationAcceptanceResult, { success: false }>["
   revoked: "This invitation is no longer available. Contact your ministry administrator for help.",
   identity_mismatch: "This invitation belongs to a different account. Sign in with the invited email address.",
   already_accepted: "This invitation cannot be completed with this account. Contact your ministry administrator for help.",
+  active_counselor_team_conflict: "This account already belongs to another active Counselor Team. Contact your ministry administrator to resolve the team assignment.",
   unexpected: "We could not establish your account. Please try again or contact your ministry administrator.",
 };
 

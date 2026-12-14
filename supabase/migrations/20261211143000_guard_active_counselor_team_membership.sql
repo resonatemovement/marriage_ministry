@@ -1,5 +1,7 @@
 -- Keep historical memberships and other operational team types unchanged.
 -- Stop before installing the guard if existing active Counselor Teams overlap.
+begin;
+
 lock table public.group_members, public.groups in share row exclusive mode;
 do $$
 begin
@@ -78,3 +80,5 @@ for each row execute function private.guard_counselor_team_reactivation();
 
 revoke all on function private.guard_unique_active_counselor_membership() from public, anon, authenticated;
 revoke all on function private.guard_counselor_team_reactivation() from public, anon, authenticated;
+
+commit;
