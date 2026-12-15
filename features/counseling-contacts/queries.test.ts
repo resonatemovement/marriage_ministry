@@ -18,12 +18,14 @@ describe("counseling contact RPC queries", () => {
     { group_id: "couple-id", group_name: "Pending Couple invitation", group_type: "couple", assignment_type: "couple", campus_name: "Test Campus", member_id: "male-id", first_name: "Jamie", last_name: "Partner", email: "jamie@example.test", phone: null, photo_path: null, profile_status: "active", onboarding_completed_at: "2026-01-01T00:00:00Z", roles: ["couple"], gender: "male", case_status: "in_progress" },
   ];
 
-  function mockContactRows(data: unknown) {
-    state.createServerSupabaseClient.mockResolvedValue({ rpc: vi.fn().mockResolvedValue({ data, error: null }) });
+  function mockContactRows(data: unknown, teamGroup: Record<string, unknown> | null = null) {
+    const query = { select: () => query, in: async () => ({ data: teamGroup ? [teamGroup] : [], error: null }) };
+    state.createServerSupabaseClient.mockResolvedValue({ rpc: vi.fn().mockResolvedValue({ data, error: null }), from: vi.fn(() => query) });
   }
 
   it("invokes contact RPCs through the Supabase client instance", async () => {
     const client = {
+      from: vi.fn(() => ({ select: () => ({ in: async () => ({ data: [], error: null }) }) })),
       rpc: vi.fn(function (this: unknown, name: string) {
         if (this !== client) throw new TypeError("RPC lost its client context");
         return Promise.resolve({
@@ -83,12 +85,12 @@ describe("counseling contact RPC queries", () => {
     await expect(getCounselingContactDetail("case-id", "couple-id")).rejects.toThrow("Counseling contact onboarding status is unavailable");
   });
 
-  it("preserves the stored name for care-team contacts", async () => {
+  it("uses current member names rather than the stale RPC team label", async () => {
     mockContactRows(coupleRows().map((row) => ({ ...row, group_id: "team-id", group_name: "Counselor Team", group_type: "counselor_team", assignment_type: "counselor" })));
 
     const detail = await getCounselingContactDetail("case-id", "team-id");
 
-    expect(detail?.name).toBe("Counselor Team");
+    expect(detail?.name).toBe("Alex Partner & Jamie Partner");
     expect(detail?.kind).toBe("team");
   });
 

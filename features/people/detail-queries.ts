@@ -14,7 +14,7 @@ import {
   type PeopleDetailMember,
   type ProfilePeopleDetail,
 } from "./detail-model";
-import { coupleDisplayName, intakeCoupleDisplayName } from "./types";
+import { coupleDisplayName, intakeCoupleDisplayName, operationalTeamDisplayName } from "./types";
 import { assignedCoupleAssignmentType } from "./team-assignment";
 import { orderCouplePartners } from "./partner-order";
 import { peopleDetailGroupSelection } from "./selections";
@@ -105,7 +105,7 @@ export async function getSupervisedTeamDetail(recordId: string, expectedType: "c
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("groups")
-    .select("id,name,group_type,updated_at,campus:campuses(id,name),group_members(ended_at,profile:profiles(id,first_name,last_name,gender,email,phone,campus_id,photo_path,status,onboarding_completed_at))")
+    .select("id,name,group_type,updated_at,campus:campuses(id,name),group_members(ended_at,profile:profiles(id,first_name,last_name,gender,email,phone,campus_id,photo_path,status,onboarding_completed_at)),invitations(first_name,last_name,email,status)")
     .eq("id", recordId)
     .eq("group_type", expectedType as never)
     .eq("active", true)
@@ -126,7 +126,7 @@ export async function getSupervisedTeamDetail(recordId: string, expectedType: "c
     kind: "group",
     id: value(group, "id")!,
     type,
-    name: value(group, "name")!,
+    name: operationalTeamDisplayName(group) ?? value(group, "name")!,
     campusId: campus ? value(campus, "id") : null,
     campus: campus ? value(campus, "name") : null,
     updatedAt: value(group, "updated_at")!,
@@ -163,15 +163,15 @@ async function getGroupDetail(supabase: Awaited<ReturnType<typeof createServerSu
   const members = [...resolvedProfileMembers, ...pendingMembers];
   const [caseResult, assignmentResult, supervisionResult] = await Promise.all([
     type === "couples"
-      ? supabase.from("counseling_cases").select("id,status,case_assignments(ended_at,assignment_type,assigned_group:groups!case_assignments_assigned_group_id_fkey(name,group_type),assigned_profile:profiles!case_assignments_assigned_profile_id_fkey(first_name,last_name,email))").eq("couple_group_id", groupId).maybeSingle()
+      ? supabase.from("counseling_cases").select("id,status,case_assignments(ended_at,assignment_type,assigned_group:groups!case_assignments_assigned_group_id_fkey(name,group_type,group_members(ended_at,profile:profiles(first_name,last_name,email)),invitations(first_name,last_name,email,status)),assigned_profile:profiles!case_assignments_assigned_profile_id_fkey(first_name,last_name,email))").eq("couple_group_id", groupId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     type === "couples"
       ? Promise.resolve({ data: [], error: null })
       : supabase.from("case_assignments").select("id,started_at,counseling_case:counseling_cases(id,status,couple_group:groups!counseling_cases_couple_group_id_fkey(id,name,campus:campuses(name),group_members(ended_at,profile:profiles(first_name,last_name,gender,email))))").eq("assigned_group_id", groupId).eq("assignment_type", assignedCoupleAssignmentType(type)!).is("ended_at", null),
     type === "coaches"
-      ? supabase.from("supervision_assignments").select("id,counselor_group:groups!supervision_assignments_counselor_group_id_fkey(name)").eq("coach_group_id", groupId).is("ended_at", null)
+      ? supabase.from("supervision_assignments").select("id,counselor_group:groups!supervision_assignments_counselor_group_id_fkey(name,group_type,group_members(ended_at,profile:profiles(first_name,last_name,email)),invitations(first_name,last_name,email,status))").eq("coach_group_id", groupId).is("ended_at", null)
       : type === "counselors"
-        ? supabase.from("supervision_assignments").select("id,coach_group:groups!supervision_assignments_coach_group_id_fkey(name)").eq("counselor_group_id", groupId).is("ended_at", null)
+        ? supabase.from("supervision_assignments").select("id,coach_group:groups!supervision_assignments_coach_group_id_fkey(name,group_type,group_members(ended_at,profile:profiles(first_name,last_name,email)),invitations(first_name,last_name,email,status))").eq("counselor_group_id", groupId).is("ended_at", null)
         : Promise.resolve({ data: [], error: null }),
   ]);
 
@@ -186,13 +186,13 @@ async function getGroupDetail(supabase: Awaited<ReturnType<typeof createServerSu
   const activeAssignmentCount = type === "couples" ? caseAssignments.length : teamAssignments.length;
   const hasCounselorAssignment = caseAssignments.some((assignment) => value(assignment, "assignment_type") === "counselor");
   const teamNames = type === "couples"
-    ? caseAssignments.map((assignment) => { const group = value(assignment.assigned_group as Row, "name"); if (group) return group; const profile = assignment.assigned_profile as Row | null; const name = [value(profile, "first_name"), value(profile, "last_name")].filter(Boolean).join(" ") || value(profile, "email"); return name ? `${name} · Campus Lead` : null; }).filter(Boolean) as string[]
+      ? caseAssignments.map((assignment) => { const assignedGroup = assignment.assigned_group as Row | null; const group = assignedGroup ? operationalTeamDisplayName(assignedGroup) ?? value(assignedGroup, "name") : null; if (group) return group; const profile = assignment.assigned_profile as Row | null; const name = [value(profile, "first_name"), value(profile, "last_name")].filter(Boolean).join(" ") || value(profile, "email"); return name ? `${name} · Campus Lead` : null; }).filter(Boolean) as string[]
     : teamAssignments.map((assignment) => value((assignment.counseling_case as Row)?.couple_group as Row, "name")).filter(Boolean) as string[];
-  const directAssignmentName = (assignmentType: "coach" | "counselor" | "campus_lead") => caseAssignments.filter((assignment) => value(assignment, "assignment_type") === assignmentType).map((assignment) => value(assignment.assigned_group as Row, "name")).find(Boolean) ?? null;
+  const directAssignmentName = (assignmentType: "coach" | "counselor" | "campus_lead") => caseAssignments.filter((assignment) => value(assignment, "assignment_type") === assignmentType).map((assignment) => { const team = assignment.assigned_group as Row | null; return team ? operationalTeamDisplayName(team) ?? value(team, "name") : null; }).find(Boolean) ?? null;
   const coachAssignment = type === "couples" ? directAssignmentName("coach") : null;
-  const counselorAssignment = type === "couples" ? caseAssignments.filter((assignment) => value(assignment, "assignment_type") === "counselor").map((assignment) => value(assignment.assigned_group as Row, "name")).find(Boolean) ?? null : null;
+  const counselorAssignment = type === "couples" ? caseAssignments.filter((assignment) => value(assignment, "assignment_type") === "counselor").map((assignment) => { const team = assignment.assigned_group as Row | null; return team ? operationalTeamDisplayName(team) ?? value(team, "name") : null; }).find(Boolean) ?? null : null;
   const campusLeadAssignment = type === "couples" ? directAssignmentName("campus_lead") : null;
-  const supervisedNames = supervision.map((assignment) => value((assignment.counselor_group ?? assignment.coach_group) as Row, "name")).filter(Boolean) as string[];
+  const supervisedNames = supervision.map((assignment) => { const team = (assignment.counselor_group ?? assignment.coach_group) as Row | null; return team ? operationalTeamDisplayName(team) ?? value(team, "name") : null; }).filter(Boolean) as string[];
   const assignedCouples = type === "coaches" || type === "counselors" || type === "campus_leads" ? teamAssignments.map((assignment) => { const counselingCase = assignment.counseling_case as Row | null; const couple = counselingCase?.couple_group as Row | null; const campus = couple?.campus as Row | null; const coupleMembers = rows(couple?.group_members).filter((member) => member.ended_at === null).map((member) => { const profile = member.profile as Row | null; return { firstName: value(profile, "first_name"), lastName: value(profile, "last_name"), email: value(profile, "email"), gender: value(profile, "gender") as "male" | "female" | null }; }); return { id: value(couple, "id")!, caseId: value(counselingCase, "id")!, name: coupleDisplayName(value(couple, "name"), coupleMembers, []), campus: value(campus, "name"), status: value(counselingCase, "status") as GroupPeopleDetail["counselingStatus"], assignedAt: value(assignment, "started_at") }; }).filter((couple) => couple.id && couple.caseId) : [];
   const campus = group.campus as Row | null;
   const intakeName = intakeCoupleDisplayName(rows(intake?.intake_request_people).map((person) => ({ firstName: value(person, "first_name"), lastName: value(person, "last_name"), position: value(person, "person_position"), gender: value(person, "gender") as "male" | "female" | null })));
@@ -203,7 +203,7 @@ async function getGroupDetail(supabase: Awaited<ReturnType<typeof createServerSu
     type,
     name: type === "couples"
       ? coupleDisplayName(value(group, "name"), resolvedProfileMembers.map((member) => ({ firstName: member.firstName, lastName: member.lastName, email: member.email, gender: member.gender })), pendingMembers.map((member) => ({ firstName: member.firstName, lastName: member.lastName, email: member.email, gender: member.gender })), intakeName)
-      : value(group, "name")!,
+      : operationalTeamDisplayName({ ...group, invitations }) ?? value(group, "name")!,
     campusId: campus ? value(campus, "id") : null,
     campus: campus ? value(campus, "name") : null,
     updatedAt: value(group, "updated_at")!,

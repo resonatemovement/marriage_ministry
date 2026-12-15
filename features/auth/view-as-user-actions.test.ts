@@ -30,7 +30,7 @@ vi.mock("server-only", () => ({}));
 import { endViewAsUser, searchViewAsUsers, startViewAsUser } from "./view-as-user-actions";
 
 type SearchProfile = { id: string; first_name: string; last_name: string; email: string; status: string };
-type SearchTeam = { id: string; name: string; group_type: string; group_members: { profile_id: string; ended_at: string | null }[] };
+type SearchTeam = { id: string; name: string; group_type: string; group_members: { profile_id: string; ended_at: string | null; profile?: { first_name: string; last_name: string; email: string } | null }[]; invitations?: { first_name: string; last_name: string; email: string; status: string }[] };
 
 function configureSearchMocks({ profileSearchRows, teamProfiles = [], roleRows, teamNameRows = [], teams = [] }: { profileSearchRows: SearchProfile[]; teamProfiles?: SearchProfile[]; roleRows: { profile_id: string; role: string }[]; teamNameRows?: SearchTeam[]; teams?: SearchTeam[] }) {
   mocks.from.mockImplementation((table: string) => {
@@ -115,7 +115,7 @@ describe("Stage 2 View as User target search", () => {
 
   it("keeps two individuals from the same team as separate targets", async () => {
     mocks.identity = { id: "actor", accountStage: "active", roles: ["super_admin"] };
-    const team = { id: "coach-team", name: "James & Gina Jacobs", group_type: "coach_team", group_members: [{ profile_id: "james", ended_at: null }, { profile_id: "gina", ended_at: null }] };
+    const team = { id: "coach-team", name: "Stale label", group_type: "coach_team", group_members: [{ profile_id: "james", ended_at: null, profile: { first_name: "James", last_name: "Jacobs", email: "res.coach@mailinator.com" } }, { profile_id: "gina", ended_at: null, profile: { first_name: "Gina", last_name: "Jacobs", email: "res.coach2@mailinator.com" } }] };
     configureSearchMocks({
       profileSearchRows: [
         { id: "james", first_name: "James", last_name: "Jacobs", email: "res.coach@mailinator.com", status: "active" },
@@ -130,8 +130,8 @@ describe("Stage 2 View as User target search", () => {
     expect(result).toMatchObject({
       status: "ok",
       users: [
-        { id: "gina", displayName: "Gina Jacobs", workspaces: [{ role: "coach", label: "Coach", teamName: "James & Gina Jacobs" }] },
-        { id: "james", displayName: "James Jacobs", workspaces: [{ role: "coach", label: "Coach", teamName: "James & Gina Jacobs" }] },
+        { id: "gina", displayName: "Gina Jacobs", workspaces: [{ role: "coach", label: "Coach", teamName: "James Jacobs & Gina Jacobs" }] },
+        { id: "james", displayName: "James Jacobs", workspaces: [{ role: "coach", label: "Coach", teamName: "James Jacobs & Gina Jacobs" }] },
       ],
     });
   });
@@ -141,17 +141,17 @@ describe("Stage 2 View as User target search", () => {
     configureSearchMocks({
       profileSearchRows: [{ id: "gina", first_name: "Gina", last_name: "Jacobs", email: "res.coach2@mailinator.com", status: "active" }],
       roleRows: [{ profile_id: "gina", role: "coach" }],
-      teams: [{ id: "coach-team", name: "James & Gina Jacobs", group_type: "coach_team", group_members: [{ profile_id: "gina", ended_at: null }] }],
+      teams: [{ id: "coach-team", name: "James & Gina Jacobs", group_type: "coach_team", group_members: [{ profile_id: "gina", ended_at: null, profile: { first_name: "Gina", last_name: "Jacobs", email: "res.coach2@mailinator.com" } }] }],
     });
 
     const result = await searchViewAsUsers("Gina");
 
-    expect(result).toMatchObject({ status: "ok", users: [{ id: "gina", displayName: "Gina Jacobs", email: "res.coach2@mailinator.com", workspaces: [{ role: "coach", teamName: "James & Gina Jacobs" }] }] });
+    expect(result).toMatchObject({ status: "ok", users: [{ id: "gina", displayName: "Gina Jacobs", email: "res.coach2@mailinator.com", workspaces: [{ role: "coach", teamName: "Gina Jacobs & Pending Member" }] }] });
   });
 
   it("matches a shared team name, deduplicates profile IDs, and keeps each member selectable", async () => {
     mocks.identity = { id: "actor", accountStage: "active", roles: ["super_admin"] };
-    const team = { id: "counselor-team", name: "John & Stacy Wu", group_type: "counselor_team", group_members: [{ profile_id: "john", ended_at: null }, { profile_id: "stacy", ended_at: null }] };
+    const team = { id: "counselor-team", name: "Stale label", group_type: "counselor_team", group_members: [{ profile_id: "john", ended_at: null, profile: { first_name: "John", last_name: "Wu", email: "res.counselor@mailinator.com" } }, { profile_id: "stacy", ended_at: null, profile: { first_name: "Stacy", last_name: "Wu", email: "res.counselor2@mailinator.com" } }] };
     configureSearchMocks({
       profileSearchRows: [],
       teamProfiles: [
@@ -168,8 +168,8 @@ describe("Stage 2 View as User target search", () => {
     expect(result).toMatchObject({
       status: "ok",
       users: [
-        { id: "john", displayName: "John Wu", workspaces: [{ role: "counselor", teamName: "John & Stacy Wu" }] },
-        { id: "stacy", displayName: "Stacy Wu", workspaces: [{ role: "counselor", teamName: "John & Stacy Wu" }] },
+        { id: "john", displayName: "John Wu", workspaces: [{ role: "counselor", teamName: "John Wu & Stacy Wu" }] },
+        { id: "stacy", displayName: "Stacy Wu", workspaces: [{ role: "counselor", teamName: "John Wu & Stacy Wu" }] },
       ],
     });
     if (result.status === "ok") expect(result.users.map(({ id }) => id)).toEqual(["john", "stacy"]);

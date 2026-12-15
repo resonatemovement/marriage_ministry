@@ -19,7 +19,12 @@ describe("My Profile save feedback", () => {
     expect(component).toContain("value={fields.lastName}");
     expect(component).toContain("value={fields.phone}");
     expect(component).toContain("useUnsavedChanges(dirty, `profile-edit:${profileId}`)");
-    expect(component).toContain('onSaved={() => setPhotoMessage("Profile photo saved.")}');
+    expect(component).toContain("deferUpload disabled={pending} selectedPhoto={selectedPhoto}");
+    expect(component).toContain("uploadOwnProfilePhoto(photoData)");
+    expect(component.indexOf("await updateOwnProfile(data)")).toBeLessThan(component.indexOf("await uploadOwnProfilePhoto(photoData)"));
+    expect(component).toContain('pending ? "Saving..." : "Save Changes"');
+    expect(component).toContain('onClick={() => { setFields(savedFields); setSelectedPhoto(null); showPhotoFile(null);');
+    expect(component).toContain("selectedPhoto !== null");
     expect(component).toContain("disabled={pending}");
     expect(component).toContain('pending ? "Saving..."');
   });

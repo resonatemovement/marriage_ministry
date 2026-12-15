@@ -76,6 +76,42 @@ export function coupleDisplayName(groupName: string | null, profiles: readonly P
   return derivedName || intakeFallback || savedGroupName || "Pending Couple invitation";
 }
 
+type TeamDisplayPerson = { first_name?: unknown; last_name?: unknown; email?: unknown };
+type TeamDisplayMember = { ended_at?: unknown; profile?: TeamDisplayPerson | null };
+type TeamDisplayInvitation = { first_name?: unknown; last_name?: unknown; email?: unknown; status?: unknown };
+type TeamDisplaySource = { group_type?: unknown; group_members?: unknown; invitations?: unknown; name?: unknown };
+
+/** Resolves operational team labels from current members and pending invitations, not the stale groups.name snapshot. */
+export function operationalTeamDisplayName(group: TeamDisplaySource): string | null {
+  const label = group.group_type === "campus_lead_team" ? "Campus Lead"
+    : group.group_type === "coach_team" ? "Coach"
+      : group.group_type === "counselor_team" ? "Counselor" : null;
+  if (!label) return null;
+
+  const memberships = Array.isArray(group.group_members) ? group.group_members as TeamDisplayMember[] : [];
+  const invitations = Array.isArray(group.invitations) ? group.invitations as TeamDisplayInvitation[] : [];
+  const people = [
+    ...memberships.filter((membership) => membership.ended_at === null && membership.profile).map((membership) => membership.profile!),
+    ...invitations.filter((invitation) => invitation.status === "pending"),
+  ];
+  const seen = new Set<string>();
+  const names = people.flatMap((person) => {
+    const firstName = typeof person.first_name === "string" ? person.first_name.trim() : "";
+    const lastName = typeof person.last_name === "string" ? person.last_name.trim() : "";
+    const name = [firstName, lastName].filter(Boolean).join(" ");
+    if (!name) return [];
+    const email = typeof person.email === "string" ? person.email.trim().toLowerCase() : "";
+    const key = email || name.toLowerCase();
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [name];
+  }).slice(0, 2);
+
+  if (names.length === 2) return names.join(" & ");
+  if (names.length === 1) return `${names[0]} & Pending Member`;
+  return `Pending ${label} Invitation`;
+}
+
 export interface PeopleRecord {
   id: string;
   name: string;

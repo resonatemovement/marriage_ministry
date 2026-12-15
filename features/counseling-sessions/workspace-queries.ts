@@ -3,6 +3,7 @@ import "server-only";
 import { getRequestIdentity } from "@/lib/auth/request-identity";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { coachCaseScope, type CoachCaseAssignment, type CoachCaseScope } from "./coach-case-scope";
+import { operationalTeamDisplayName } from "@/features/people/types";
 
 type Row = Record<string, unknown>;
 const value = (row: Row | null | undefined, key: string) => typeof row?.[key] === "string" ? row[key] as string : null;
@@ -121,7 +122,7 @@ export async function getCurrentCoachCounselors(): Promise<CoachCounselor[]> {
 
   const assignmentsResult = await supabase
     .from("supervision_assignments")
-    .select("counselor_group:groups!supervision_assignments_counselor_group_id_fkey(id,name,group_type,active,campus:campuses(name))")
+    .select("counselor_group:groups!supervision_assignments_counselor_group_id_fkey(id,name,group_type,active,campus:campuses(name),group_members(ended_at,profile:profiles(first_name,last_name,email)),invitations(first_name,last_name,email,status))")
     .in("coach_group_id", coachTeamIds)
     .is("ended_at", null);
   if (assignmentsResult.error) throw new Error("Workspace team data is unavailable");
@@ -132,7 +133,7 @@ export async function getCurrentCoachCounselors(): Promise<CoachCounselor[]> {
       const campus = team?.campus as Row | null;
       if (!team || value(team, "group_type") !== "counselor_team" || team.active !== true) return [];
       const id = value(team, "id");
-      const name = value(team, "name");
+      const name = operationalTeamDisplayName(team) ?? value(team, "name");
       return id && name ? [{ id, name, campus: value(campus, "name") }] : [];
     })
     .sort((left, right) => left.name.localeCompare(right.name));
@@ -147,7 +148,7 @@ export async function getCurrentCampusLeadCoaches(): Promise<CampusLeadCoach[]> 
 
   const coachesResult = await supabase
     .from("campus_lead_coach_assignments")
-    .select("coach_group:groups!campus_lead_coach_assignments_coach_group_id_fkey(id,name,group_type,active,campus:campuses(name))")
+    .select("coach_group:groups!campus_lead_coach_assignments_coach_group_id_fkey(id,name,group_type,active,campus:campuses(name),group_members(ended_at,profile:profiles(first_name,last_name,email)),invitations(first_name,last_name,email,status))")
     .in("campus_lead_group_id", leadTeamIds)
     .is("ended_at", null);
   if (coachesResult.error) throw new Error("Workspace team data is unavailable");
@@ -158,7 +159,7 @@ export async function getCurrentCampusLeadCoaches(): Promise<CampusLeadCoach[]> 
       const campus = coach?.campus as Row | null;
       if (!coach || value(coach, "group_type") !== "coach_team" || coach.active === false) return [];
       const id = value(coach, "id");
-      const name = value(coach, "name");
+      const name = operationalTeamDisplayName(coach) ?? value(coach, "name");
       return id && name ? [{ id, name, campus: value(campus, "name") }] : [];
     })
     .sort((left, right) => left.name.localeCompare(right.name));

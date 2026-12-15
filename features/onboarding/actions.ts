@@ -5,8 +5,9 @@ import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 
 import { normalizePhone } from "./phone";
 import { isValidPhone } from "./phone";
-import { profilePhotoPath } from "./profile-photo-contract";
-import { isProfilePhotoUpload, storeProfilePhoto } from "./profile-photo-server";
+import { profilePhotoPath, profilePhotoSourceError } from "./profile-photo-contract";
+import { isProfilePhotoUpload, removeNewProfilePhoto, storeProfilePhoto } from "./profile-photo-server";
+import { broadcastProfilePhotoInvalidation } from "@/features/people/profile-photo-invalidation";
 
 type SaveOnboardingResult = { success: true } | { success: false; error: string };
 
@@ -64,13 +65,36 @@ export async function uploadOwnProfilePhoto(formData: FormData): Promise<SaveOnb
   if (writeBlock) return { success: false, error: writeBlock };
   const file = formData.get("photo");
   if (!isProfilePhotoUpload(file)) return { success: false, error: "Choose a profile photo before uploading." };
+  const sourceError = profilePhotoSourceError(file);
+  if (sourceError) return { success: false, error: sourceError };
   const supabase = await createServerSupabaseClient();
   const { data: claims } = await supabase.auth.getClaims();
   const actor = claims?.claims?.sub;
   if (typeof actor !== "string") return { success: false, error: "Sign in through your invitation email to continue." };
-  const stored = await storeProfilePhoto(actor, file);
-  if (!stored.success) return { success: false, error: stored.error };
-  return recordOnboardingPhoto();
+
+  const { data: currentProfile, error: profileError } = await supabase.from("profiles").select("status,photo_path").eq("id", actor).maybeSingle();
+  if (profileError || !currentProfile) return { success: false, error: "We could not verify your current profile photo. Please try again." };
+
+  const canonicalPath = profilePhotoPath(actor);
+  let result: SaveOnboardingResult;
+  if (currentProfile.status === "active" && currentProfile.photo_path === canonicalPath) {
+    // Keep the currently referenced Storage object intact unless the profile save succeeds.
+    result = await recordOnboardingPhoto();
+    if (!result.success) return result;
+    const stored = await storeProfilePhoto(actor, file);
+    if (!stored.success) return { success: false, error: stored.error };
+  } else {
+    const stored = await storeProfilePhoto(actor, file);
+    if (!stored.success) return { success: false, error: stored.error };
+    result = await recordOnboardingPhoto();
+    if (!result.success) {
+      if (!stored.replacedExisting) await removeNewProfilePhoto(stored.path);
+      return result;
+    }
+  }
+
+  await broadcastProfilePhotoInvalidation(actor);
+  return result;
 }
 
 export async function completeOnboarding(): Promise<SaveOnboardingResult> {

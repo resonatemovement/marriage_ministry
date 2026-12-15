@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { peopleDetailGroupSelection, peopleGroupSelection, peopleProfileSelection } from "./selections";
 import { intakeGenderForInvitation } from "./intake-gender";
-import { coupleDisplayName, groupedRoleNames, intakeCoupleDisplayName, matchesCoupleListStatus, matchesPeopleFilter, normalizeCoupleListStatus, normalizePeopleFilter, type PeopleRecord } from "./types";
+import { coupleDisplayName, groupedRoleNames, intakeCoupleDisplayName, matchesCoupleListStatus, matchesPeopleFilter, normalizeCoupleListStatus, normalizePeopleFilter, operationalTeamDisplayName, type PeopleRecord } from "./types";
 
 describe("People query selections", () => {
   it("uses the profile-role foreign key rather than an ambiguous embedded relationship", () => {
@@ -185,5 +185,54 @@ describe("Grouped People roles", () => {
 
   it.each([["coach"], ["counselor"]] as const)("supports pending %s teams", (role) => {
     expect(groupedRoleNames([], [{ intended_role: role }, { intended_role: role }])).toEqual([role]);
+  });
+});
+
+describe("operational team display names", () => {
+  it.each([
+    ["campus_lead_team", "Pending Campus Lead Invitation"],
+    ["coach_team", "Pending Coach Invitation"],
+    ["counselor_team", "Pending Counselor Invitation"],
+  ] as const)("uses a type-specific fallback for an empty %s", (group_type, expected) => {
+    expect(operationalTeamDisplayName({ group_type, name: "Stale Pending Invitation" })).toBe(expected);
+  });
+
+  it("combines a current member name with the pending second member", () => {
+    expect(operationalTeamDisplayName({
+      group_type: "campus_lead_team",
+      group_members: [{ ended_at: null, profile: { first_name: "Berry", last_name: "Alan", email: "berry@example.test" } }],
+    })).toBe("Berry Alan & Pending Member");
+  });
+
+  it("uses known invitation names before registration and keeps source order", () => {
+    expect(operationalTeamDisplayName({
+      group_type: "campus_lead_team",
+      invitations: [
+        { status: "pending", first_name: "Berry", last_name: "Alan", email: "berry@example.test" },
+        { status: "pending", first_name: "Iris", last_name: "West", email: "iris@example.test" },
+      ],
+    })).toBe("Berry Alan & Iris West");
+  });
+
+  it("prefers registered member names, ignores ended members and non-pending invitations", () => {
+    expect(operationalTeamDisplayName({
+      group_type: "coach_team",
+      group_members: [
+        { ended_at: null, profile: { first_name: "Berry", last_name: "Alan", email: "berry@example.test" } },
+        { ended_at: "2026-01-01", profile: { first_name: "Former", last_name: "Member", email: "former@example.test" } },
+      ],
+      invitations: [
+        { status: "pending", first_name: "Iris", last_name: "West", email: "iris@example.test" },
+        { status: "revoked", first_name: "Old", last_name: "Invite", email: "old@example.test" },
+      ],
+    })).toBe("Berry Alan & Iris West");
+  });
+
+  it("uses changed profile names immediately and does not duplicate the matching invitation", () => {
+    expect(operationalTeamDisplayName({
+      group_type: "counselor_team",
+      group_members: [{ ended_at: null, profile: { first_name: "Iris", last_name: "Newname", email: "iris@example.test" } }],
+      invitations: [{ status: "pending", first_name: "Iris", last_name: "West", email: "iris@example.test" }],
+    })).toBe("Iris Newname & Pending Member");
   });
 });

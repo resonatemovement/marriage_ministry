@@ -95,12 +95,11 @@ export async function updatePeopleDetail(formData: FormData): Promise<ActionResu
   if (groupResult.data) {
     if (!(["couple", "coach_team", "counselor_team", "campus_lead_team"] as const).includes(groupResult.data.group_type as ManagedGroupType)) return invalid("This record cannot be edited here.");
     const isCouple = groupResult.data.group_type === "couple";
-    if (!name && !isCouple) return invalid("Enter a name of up to 120 characters.");
     if (campusId !== groupResult.data.campus_id && !await activeCampus(supabase, campusId)) return invalid("Choose an active campus.");
     const activeMembers = isCouple ? groupResult.data.group_members.filter((membership) => membership.ended_at === null).map((membership) => ({ firstName: membership.profile?.first_name ?? null, lastName: membership.profile?.last_name ?? null, email: membership.profile?.email ?? null, gender: membership.profile?.gender ?? null })) : [];
     const invitations = isCouple ? groupResult.data.invitations.map((invitation) => ({ firstName: invitation.first_name, lastName: invitation.last_name, email: invitation.email })) : [];
     const savedName = name || coupleDisplayName(null, activeMembers, invitations);
-    const { error } = await supabase.from("groups").update({ name: savedName, campus_id: campusId || null }).eq("id", recordId);
+    const { error } = await supabase.from("groups").update({ ...(isCouple ? { name: savedName } : {}), campus_id: campusId || null }).eq("id", recordId);
     if (error) return safeMutationError();
   } else {
     if (!name) return invalid("Enter a name of up to 120 characters.");

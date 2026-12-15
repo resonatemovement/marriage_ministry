@@ -5,14 +5,14 @@ const mocks = vi.hoisted(() => ({
   filters: [] as { table: string; method: string; args: unknown[] }[],
   coachTeams: [{ id: "coach-team" }],
   campusLeadTeams: [{ id: "lead-team" }],
-  campusLeadCoachAssignments: [{ coach_group_id: "coach-team", coach_group: { id: "coach-team", active: true, group_type: "coach_team", name: "Coach Team", campus: null } }],
+  campusLeadCoachAssignments: [{ coach_group_id: "coach-team", coach_group: { id: "coach-team", active: true, group_type: "coach_team", name: "Coach Team", campus: null, group_members: [{ ended_at: null, profile: { first_name: "Coach", last_name: "One", email: "coach@example.test" } }, { ended_at: null, profile: { first_name: "Coach", last_name: "Two", email: "coach2@example.test" } }] } }],
   counselorTeams: [{ id: "counselor-team-a" }],
   counselorAssignments: [
-    { counselor_group: { id: "counselor-b", name: "Zed & Amy", group_type: "counselor_team", active: true, campus: { name: "Fremont" } } },
-    { counselor_group: { id: "counselor-a", name: "John & Stacy Wu", group_type: "counselor_team", active: true, campus: { name: "Oakland" } } },
+    { counselor_group: { id: "counselor-b", name: "Zed & Amy", group_type: "counselor_team", active: true, campus: { name: "Fremont" }, group_members: [{ ended_at: null, profile: { first_name: "Zed", last_name: "Zeller", email: "zed@example.test" } }, { ended_at: null, profile: { first_name: "Amy", last_name: "Adams", email: "amy@example.test" } }] } },
+    { counselor_group: { id: "counselor-a", name: "John & Stacy Wu", group_type: "counselor_team", active: true, campus: { name: "Oakland" }, group_members: [{ ended_at: null, profile: { first_name: "John", last_name: "Wu", email: "john@example.test" } }, { ended_at: null, profile: { first_name: "Stacy", last_name: "Wu", email: "stacy@example.test" } }] } },
     { counselor_group: { id: "coach-other", name: "Other Coaches", group_type: "coach_team", active: true, campus: null } },
     { counselor_group: { id: "inactive-counselor", name: "Inactive", group_type: "counselor_team", active: false, campus: null } },
-  ] as { counselor_group_id?: string; counselor_group: { id: string; name?: string; group_type: string; active: boolean; campus?: { name: string } | null } }[],
+  ] as { counselor_group_id?: string; counselor_group: { id: string; name?: string; group_type: string; active: boolean; campus?: { name: string } | null; group_members?: { ended_at: string | null; profile: { first_name: string; last_name: string; email: string } | null }[] } }[],
 }));
 
 vi.mock("server-only", () => ({}));
@@ -78,8 +78,8 @@ describe("current Coach counseling scope query", () => {
     mocks.filters.length = 0;
     mocks.identity.mockReset().mockResolvedValue({ effectiveIdentity: { id: "coach-member", accountStage: "active", roles: ["coach"] } });
     mocks.counselorAssignments = [
-      { counselor_group: { id: "counselor-b", name: "Zed & Amy", group_type: "counselor_team", active: true, campus: { name: "Fremont" } } },
-      { counselor_group: { id: "counselor-a", name: "John & Stacy Wu", group_type: "counselor_team", active: true, campus: { name: "Oakland" } } },
+    { counselor_group: { id: "counselor-b", name: "Zed & Amy", group_type: "counselor_team", active: true, campus: { name: "Fremont" }, group_members: [{ ended_at: null, profile: { first_name: "Zed", last_name: "Zeller", email: "zed@example.test" } }, { ended_at: null, profile: { first_name: "Amy", last_name: "Adams", email: "amy@example.test" } }] } },
+    { counselor_group: { id: "counselor-a", name: "John & Stacy Wu", group_type: "counselor_team", active: true, campus: { name: "Oakland" }, group_members: [{ ended_at: null, profile: { first_name: "John", last_name: "Wu", email: "john@example.test" } }, { ended_at: null, profile: { first_name: "Stacy", last_name: "Wu", email: "stacy@example.test" } }] } },
       { counselor_group: { id: "coach-other", name: "Other Coaches", group_type: "coach_team", active: true, campus: null } },
       { counselor_group: { id: "inactive-counselor", name: "Inactive", group_type: "counselor_team", active: false, campus: null } },
     ];
@@ -103,8 +103,8 @@ describe("current Coach counseling scope query", () => {
 
   it("lists only active Counselor teams supervised by the signed-in active Coach team", async () => {
     await expect(getCurrentCoachCounselors()).resolves.toEqual([
-      { id: "counselor-a", name: "John & Stacy Wu", campus: "Oakland" },
-      { id: "counselor-b", name: "Zed & Amy", campus: "Fremont" },
+      { id: "counselor-a", name: "John Wu & Stacy Wu", campus: "Oakland" },
+      { id: "counselor-b", name: "Zed Zeller & Amy Adams", campus: "Fremont" },
     ]);
     expect(mocks.filters).toContainEqual({ table: "supervision_assignments", method: "in", args: ["coach_group_id", ["coach-team"]] });
     expect(mocks.filters).toContainEqual({ table: "supervision_assignments", method: "is", args: ["ended_at", null] });
@@ -138,7 +138,7 @@ describe("current Coach counseling scope query", () => {
     mocks.counselorAssignments = [
       { counselor_group_id: "counselor-a", counselor_group: { id: "counselor-a", active: true, group_type: "counselor_team" } },
     ];
-    expect(await getCurrentCampusLeadCoaches()).toEqual([{ id: "coach-team", name: "Coach Team", campus: null }]);
+    expect(await getCurrentCampusLeadCoaches()).toEqual([{ id: "coach-team", name: "Coach One & Coach Two", campus: null }]);
     expect(await getCurrentCampusLeadTeamScope()).toEqual({ ownTeamIds: ["lead-team"], coachTeamIds: ["coach-team"], counselorTeamIds: ["counselor-a"] });
     expect(mocks.filters).toContainEqual({ table: "groups", method: "eq", args: ["group_members.profile_id", "selected-lead"] });
     expect(mocks.filters).toContainEqual({ table: "campus_lead_coach_assignments", method: "is", args: ["ended_at", null] });
