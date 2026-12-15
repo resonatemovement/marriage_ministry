@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/request-identity", () => ({ getRequestIdentity: async () => state.request }));
 vi.mock("@/features/intake-requests/alert-queries", () => ({ getIntakeRequestAlerts: vi.fn(async () => ({ alerts: [], error: null })) }));
+vi.mock("@/features/people/queries", () => ({ getPeopleRecords: vi.fn(async () => ({ records: [] })) }));
+vi.mock("@/features/notifications/homework-completion-admin", () => ({ getHomeworkCompletionNotificationAlerts: vi.fn(async () => ({ alerts: [], error: false })), homeworkNotificationStatusMessage: () => "" }));
 vi.mock("@/features/counseling-sessions/workspace-queries", () => ({ getCurrentCampusLeadTeamScope: async () => ({ ownTeamIds: ["lead-team"], coachTeamIds: ["coach-team"], counselorTeamIds: [] }) }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({
   rpc: state.rpc,
@@ -74,9 +76,25 @@ describe("impersonated Campus Lead Dashboard reads", () => {
     state.rpc.mockResolvedValue({ data: [], error: null });
     const result = await getDashboardAttentionItems({ id: "selected-lead", roles: ["campus_lead"], workspaces: ["campus_lead"] });
     expect(result.error).toBeNull();
+    expect(result.items).toEqual([]);
     expect(getIntakeRequestAlerts).toHaveBeenCalledWith("allowed-campus");
     expect(getIntakeRequestAlerts).toHaveBeenCalledTimes(1);
     expect(state.filters).toContainEqual({ table: "campus_lead_assignments", method: "eq", args: ["profile_id", "selected-lead"] });
+    expect(state.filters).toContainEqual({ table: "groups", method: "select", args: ["id,campus_id,group_members!inner(profile_id,ended_at)"] });
+  });
+
+  it("returns successful empty Admin and Super Admin attention results without marking them unavailable", async () => {
+    state.request = null;
+    for (const role of ["admin", "super_admin"]) {
+      const result = await getDashboardAttentionItems({ id: "staff", roles: [role], workspaces: ["admin"] });
+      expect(result).toEqual({ items: [], error: null });
+    }
+  });
+
+  it("preserves genuine Campus Lead query failures as unavailable", async () => {
+    state.rpc.mockResolvedValue({ data: null, error: { message: "query failed" } });
+    const result = await getDashboardAttentionItems({ id: "selected-lead", roles: ["campus_lead"], workspaces: ["campus_lead"] });
+    expect(result).toEqual({ items: null, error: "unavailable" });
   });
 
   it("filters actor-visible team availability to active effective-team relationships", async () => {

@@ -215,7 +215,7 @@ async function getCampusLeadUnassignedCandidates(profileId: string) {
   const supabase = await createServerSupabaseClient();
   const [{ data: campuses, error: campusesError }, { data: teams, error: teamsError }] = await Promise.all([
     supabase.from("campus_lead_assignments").select("campus_id,campuses!inner(active)").eq("profile_id", profileId).is("ended_at", null),
-    supabase.from("groups").select("id,campus_id").eq("group_type", "campus_lead_team" as "couple").eq("active", true).eq("group_members.profile_id", profileId).is("group_members.ended_at", null),
+    supabase.from("groups").select("id,campus_id,group_members!inner(profile_id,ended_at)").eq("group_type", "campus_lead_team" as "couple").eq("active", true).eq("group_members.profile_id", profileId).is("group_members.ended_at", null),
   ]);
   if (campusesError || teamsError) return { candidates: [], error: "unavailable" as const };
   const activeCampusIds = (campuses ?? []).filter((row) => row.campuses?.active === true).map(({ campus_id }) => campus_id);

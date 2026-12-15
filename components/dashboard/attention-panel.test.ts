@@ -10,7 +10,9 @@ const item = (id: string): DashboardAttentionItem => ({ id, category: "Intake Re
 describe("Needs Attention carousel", () => {
   it("shows a clear empty state and View All when there are no items", () => {
     const markup = renderToStaticMarkup(createElement(AttentionPanel, { items: [] }));
-    expect(markup).toContain("Nothing needs attention right now.");
+    expect(markup).toContain("You&#x27;re all caught up!");
+    expect(markup).toContain("There are no items requiring your attention at this time.");
+    expect(markup).toContain("text-success-strong");
     expect(markup).toContain('href="/dashboard/attention"');
     expect(markup).not.toContain("Next attention item");
   });

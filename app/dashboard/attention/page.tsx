@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { AttentionEmptyState } from "@/components/dashboard/attention-empty-state";
 import { WorkspaceShell } from "@/components/navigation/workspace-shell";
 import { getDashboardAttentionItems } from "@/features/dashboard/queries";
 import { requireOneOfWorkspaces } from "@/lib/auth/session";
@@ -35,7 +36,7 @@ export default async function DashboardAttentionRoute() {
           </Card>)}</div>
           : <Card className="mt-4 p-5"><p className="text-sm text-text-muted">No unresolved Homework email issues.</p></Card>}
       </section> : null}
-      {error ? <Card className="mt-7 p-8 text-center" role="status"><p className="font-heading font-bold text-text-primary">Needs Attention is temporarily unavailable.</p><p className="mt-2 text-sm text-text-muted">Please try again shortly.</p></Card> : items?.length ? <div className="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{items.map((item) => <Card key={item.id} className="p-5"><Badge className="bg-warning-soft text-warning-strong">{item.category}</Badge><h2 className="font-heading mt-3 font-bold text-text-primary">{item.title}</h2><p className="mt-1 text-sm text-text-muted">{item.detail}</p><Link href={item.href} className="mt-4 inline-flex min-h-10 items-center font-semibold text-brand-primary hover:underline">{item.category === "Intake Request" ? "Review Intake Request" : item.category === "Homework Email" ? "Review delivery issue" : item.href.startsWith("/people/") ? "View Couple" : "Open assignment workspace"}</Link></Card>)}</div> : <Card className="mt-7 p-8 text-center"><h2 className="font-heading font-bold text-text-primary">Nothing needs attention right now</h2><p className="mt-2 text-sm text-text-muted">Actionable items will appear here when follow-up is needed.</p></Card>}
+      {error ? <Card className="mt-7 p-8 text-center" role="status"><p className="font-heading font-bold text-text-primary">Needs Attention is temporarily unavailable.</p><p className="mt-2 text-sm text-text-muted">Please try again shortly.</p></Card> : items?.length ? <div className="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{items.map((item) => <Card key={item.id} className="p-5"><Badge className="bg-warning-soft text-warning-strong">{item.category}</Badge><h2 className="font-heading mt-3 font-bold text-text-primary">{item.title}</h2><p className="mt-1 text-sm text-text-muted">{item.detail}</p><Link href={item.href} className="mt-4 inline-flex min-h-10 items-center font-semibold text-brand-primary hover:underline">{item.category === "Intake Request" ? "Review Intake Request" : item.category === "Homework Email" ? "Review delivery issue" : item.href.startsWith("/people/") ? "View Couple" : "Open assignment workspace"}</Link></Card>)}</div> : <Card className="mt-7 p-8"><AttentionEmptyState /></Card>}
     </main>
   </WorkspaceShell>;
 }

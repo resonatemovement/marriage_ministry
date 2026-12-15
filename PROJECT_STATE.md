@@ -1,6 +1,18 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 15, 2026
 
+## Needs Attention Empty-State Fix — December 15, 2026
+
+**Status: root cause fixed and reproduced against DEV on `fix/application-testing`.** The Campus Lead group-membership query filtered on `group_members.profile_id` and `group_members.ended_at` without embedding `group_members` in its PostgREST `select`. DEV returned **PGRST108: `'group_members' is not an embedded resource in this request`**. Because that query error was correctly propagated by the shared dashboard loader, the Dashboard panel and Needs Attention route showed their genuine unavailable state; an empty result was not being misclassified.
+
+The select now explicitly embeds `group_members!inner(profile_id,ended_at)` while retaining the active `campus_lead_team`, current profile, and `ended_at IS NULL` filters. Against DEV, the original query reproduced PGRST108; the corrected query returned one active team row. The authenticated Campus Lead had an active profile, only the `campus_lead` role, and one active campus assignment. `get_intake_request_alerts` returned two rows and both were verified inside that active campus scope. `get_campus_lead_assignment_candidates` succeeded with zero rows. No actionable-candidate eligibility rules or campus scope were weakened.
+
+Both the Dashboard panel and Needs Attention route retain the shared green check-circle empty state (“You're all caught up!” / “There are no items requiring your attention at this time.”), populated items, and genuine-error UI. The route tests exercise empty, populated, and error states for Super Admin, Admin, and Campus Lead; query tests preserve successful-empty versus failed-query behavior. No migrations, application-table writes, Storage changes, deployment, or Production access occurred. An authenticated DEV test Campus Lead session was used for the read-only RPC/PostgREST checks.
+
+The Dashboard and Needs Attention server routes do not subscribe to the People & Teams private Broadcast channel; this bug fix does not change Realtime behavior. No dedicated `app/dashboard/loading.tsx` exists; route loading behavior is unchanged.
+
+Validation: **17/17 tests** across four targeted files, TypeScript, targeted ESLint, and `git diff --check` passed. Branch `fix/application-testing` was created from `main` and remains open for testing fixes. All eight stashes and unrelated `.gitignore`/`.codex/config.toml` changes are preserved. Manual UI verification of empty, populated, and error presentations remains the next step.
+
 ## Team Display Names, Realtime, and Profile Photos Closeout — December 15, 2026
 
 **Status: complete for DEV application testing.** Owner manual testing confirmed team naming, cross-browser People & Teams Realtime updates, immediate local photo previews, and Admin photo updates after successful saves. Unsaved photo selections remain visible only to the editing user. Automated coverage is reported separately in the feature sections below.
