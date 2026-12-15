@@ -1,13 +1,25 @@
 Project State Document — Resonate Marriage Ministry
 Last updated: December 15, 2026
 
+## Team Display Names, Realtime, and Profile Photos Closeout — December 15, 2026
+
+**Status: complete for DEV application testing.** Owner manual testing confirmed team naming, cross-browser People & Teams Realtime updates, immediate local photo previews, and Admin photo updates after successful saves. Unsaved photo selections remain visible only to the editing user. Automated coverage is reported separately in the feature sections below.
+
+Feature commit `bf57646` (`feat: improve team display names and realtime updates`) was merged into `main` as `ca36941` and pushed to `origin/main`. The merge deployment for commit `ca369413c56ce16f444a9f9690de9ae5c6589218` reached **READY** in the dedicated `marriage-ministry-dev` Vercel project (`prj_J5QbuVHBVRyQeq78Qd6G9HmJFbVt`), deployment `dpl_B71SBPp4WenF4ujA81mZTETDjQ17`, on the project’s DEV aliases. Vercel labels this DEV-only project target `production`; this is not a separate Production project. No Production service was touched.
+
+After deployment verification, the merged local feature branch was safely deleted; no remote feature branch existed and no separate feature worktree needed removal. `main` is the only local branch. The root worktree retains unrelated `.gitignore` and `.codex/config.toml` changes outside the feature commit. All eight stashes are preserved. The private People & Teams Realtime migration `20261214232317_people_teams_private_realtime_invalidation.sql` was already applied to authorized DEV in the preceding task; this closeout made no database changes.
+
+Post-merge regression validation passed **97/97 tests across 14 targeted suites**, `npm run typecheck`, targeted ESLint, `git diff --check`, and the single-file migration check. The earlier feature checks of 96/96 team naming tests and 17/17 photo/Realtime tests are documented below. This closeout record is a documentation-only follow-up; it does not change the migration or application code.
+
+**Outstanding Production release gates remain:** Uniqueness U08 end-to-end application authorization/audit/invitation verification; genuine concurrent-session testing for cross-team Counselor uniqueness; and separate review of the 18 dependency advisories. These items remain deferred and are not reported as passed. They do not block DEV application testing. Preserve all of these gates before any Production release.
+
 ## Team Display Name Correction — December 14, 2026
 
 **Status: implementation complete; owner manual testing confirmed the team naming behavior.** Operational team labels are derived at read time from active member profiles and pending invitation names through the shared `operationalTeamDisplayName` helper. This fixes existing and newly created Campus Lead, Coach, and Counselor team displays without changing stored group names or requiring a migration/backfill. Known invitations display before registration; profile names replace invitation snapshots after registration and later profile-name changes appear on subsequent reads. Existing membership/invitation result order is preserved. Fallbacks are `Name & Pending Member` or the relevant `Pending … Invitation` label.
 
 The shared naming logic is applied to People & Teams rows, team detail headings and breadcrumbs, assignment selectors and summaries, team hierarchy/oversight, current workspace labels, dashboard availability, view-as workspace context, and counseling contact/session references. Team names are read-only in the team edit form because they follow current identities; Couple naming remains editable. Account readiness, invitation state, assignment eligibility, authorization, and historical memberships retain their existing independent logic. No database records, migrations, Auth, Storage, or external services were changed; existing stale stored labels are corrected in these application views dynamically rather than by bulk data update.
 
-Focused automated validation passed: **96/96 tests** across nine targeted suites (People and detail, view-as, counseling contacts, oversight, workspace team lists, and dashboard availability), `npm run typecheck`, targeted ESLint, and `git diff --check`. Owner manual application testing confirmed team names across the relevant UI; this is distinct from the automated results above. Closeout is being recorded in the following commit/merge and deployment entries. Preserve the unrelated `.gitignore` and `.codex/config.toml` changes and all eight stashes.
+Focused automated validation passed: **96/96 tests** across nine targeted suites (People and detail, view-as, counseling contacts, oversight, workspace team lists, and dashboard availability), `npm run typecheck`, targeted ESLint, and `git diff --check`. Owner manual application testing confirmed team names across the relevant UI; this is distinct from the automated results above. Final merge, deployment, and preservation results are recorded in the closeout section above. Preserve the unrelated `.gitignore` and `.codex/config.toml` changes and all eight stashes.
 
 ## Profile Photo Preview and Realtime Regression — December 15, 2026
 
