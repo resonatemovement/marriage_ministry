@@ -4,10 +4,11 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 import type { PeopleDetail } from "./detail-model";
 import { eligibleCampusLeadCoachTeams, eligibleCoupleAssignmentTeams, eligibleCoupleOptions, eligibleUnassignedCounselorCoupleOptions, isAssignmentReadyCouple, isOperationalTeamReady, type PeopleDetailActionContext, type TeamOption } from "./detail-actions-model";
-import { coupleDisplayName } from "./types";
+import { coupleDisplayName, operationalTeamDisplayName } from "./types";
 
 type Row = Record<string, unknown>;
 const readinessProfileSelection = "status,onboarding_completed_at,first_name,last_name,gender,email,campus_id,phone,photo_path";
+const teamDisplaySelection = "group_members(ended_at,profile:profiles(first_name,last_name,email)),invitations(first_name,last_name,email,status)";
 type CampusLeadAssignmentCandidate = {
   couple_group_id: string;
   group_name: string;
@@ -25,7 +26,7 @@ function rows(value: unknown) {
 
 function asTeamOption(row: Row): TeamOption {
   const campus = row.campus as Row | null;
-  return { id: value(row, "id")!, name: value(row, "name")!, campus: value(campus, "name"), campusId: value(campus, "id"), type: row.group_type === "coach_team" ? "coach" : row.group_type === "counselor_team" ? "counselor" : "campus_lead", active: row.active !== false };
+  return { id: value(row, "id")!, name: operationalTeamDisplayName(row) ?? value(row, "name")!, campus: value(campus, "name"), campusId: value(campus, "id"), type: row.group_type === "coach_team" ? "coach" : row.group_type === "counselor_team" ? "counselor" : "campus_lead", active: row.active !== false };
 }
 
 function counselorTeamsFromSupervisionRows(rows: Row[]) {
@@ -53,23 +54,23 @@ export async function getPeopleDetailActionContext(detail: PeopleDetail, mode: "
   const currentProfileId = typeof claims?.claims?.sub === "string" ? claims.claims.sub : null;
   const [campusesResult, counselorResult, coachResult, currentResult, selfTeamResult, couplesResult, coupleInvitationsResult, campusLeadsResult, coupleReadinessResult, coupleReadinessInvitationsResult, coachAssignmentResult, campusLeadCandidatesResult] = await Promise.all([
     supabase.from("campuses").select("id,name,active").order("name"),
-    supabase.from("groups").select(`id,name,group_type,active,campus:campuses(id,name),group_members(ended_at,profile:profiles(${readinessProfileSelection})),invitations(status)`).eq("group_type", "counselor_team").eq("active", true).order("name"),
-    supabase.from("groups").select(`id,name,group_type,active,campus:campuses(id,name),group_members(ended_at,profile:profiles(${readinessProfileSelection})),invitations(status)`).eq("group_type", "coach_team").eq("active", true).order("name"),
+    supabase.from("groups").select(`id,name,group_type,active,campus:campuses(id,name),group_members(ended_at,profile:profiles(${readinessProfileSelection})),invitations(first_name,last_name,email,status)`).eq("group_type", "counselor_team").eq("active", true).order("name"),
+    supabase.from("groups").select(`id,name,group_type,active,campus:campuses(id,name),group_members(ended_at,profile:profiles(${readinessProfileSelection})),invitations(first_name,last_name,email,status)`).eq("group_type", "coach_team").eq("active", true).order("name"),
     detail.kind !== "group"
       ? Promise.resolve({ data: null, error: null })
       : detail.type === "couples"
-        ? supabase.from("counseling_cases").select("case_assignments(ended_at,assignment_type,assigned_group:groups!case_assignments_assigned_group_id_fkey(id,name,group_type,active,campus:campuses(name)),assigned_profile:profiles!case_assignments_assigned_profile_id_fkey(id,first_name,last_name,email,campus:campuses(name)))").eq("couple_group_id", detail.id).maybeSingle()
+        ? supabase.from("counseling_cases").select(`case_assignments(ended_at,assignment_type,assigned_group:groups!case_assignments_assigned_group_id_fkey(id,name,group_type,active,campus:campuses(name),${teamDisplaySelection}),assigned_profile:profiles!case_assignments_assigned_profile_id_fkey(id,first_name,last_name,email,campus:campuses(name)))`).eq("couple_group_id", detail.id).maybeSingle()
         : detail.type === "counselors"
-          ? supabase.from("supervision_assignments").select("ended_at,coach_group:groups!supervision_assignments_coach_group_id_fkey(id,name,group_type,active,campus:campuses(name))").eq("counselor_group_id", detail.id).is("ended_at", null).maybeSingle()
+          ? supabase.from("supervision_assignments").select(`ended_at,coach_group:groups!supervision_assignments_coach_group_id_fkey(id,name,group_type,active,campus:campuses(name),${teamDisplaySelection})`).eq("counselor_group_id", detail.id).is("ended_at", null).maybeSingle()
           : detail.type === "coaches"
-          ? supabase.from("supervision_assignments").select("ended_at,counselor_group:groups!supervision_assignments_counselor_group_id_fkey(id,name,group_type,active,campus:campuses(name),case_assignments!case_assignments_assigned_group_id_fkey(assignment_type,ended_at))").eq("coach_group_id", detail.id).is("ended_at", null)
+          ? supabase.from("supervision_assignments").select(`ended_at,counselor_group:groups!supervision_assignments_counselor_group_id_fkey(id,name,group_type,active,campus:campuses(name),${teamDisplaySelection},case_assignments!case_assignments_assigned_group_id_fkey(assignment_type,ended_at))`).eq("coach_group_id", detail.id).is("ended_at", null)
             : detail.type === "campus_leads"
-              ? (supabase as unknown as { from: (table: "campus_lead_coach_assignments") => { select: (columns: string) => { eq: (column: string, value: string) => { is: (column: string, value: null) => Promise<{ data: Row[] | null; error: { message: string } | null }> } } } }).from("campus_lead_coach_assignments").select("ended_at,coach_group:groups!campus_lead_coach_assignments_coach_group_id_fkey(id,name,group_type,active,campus:campuses(id,name))").eq("campus_lead_group_id", detail.id).is("ended_at", null)
+              ? (supabase as unknown as { from: (table: "campus_lead_coach_assignments") => { select: (columns: string) => { eq: (column: string, value: string) => { is: (column: string, value: null) => Promise<{ data: Row[] | null; error: { message: string } | null }> } } } }).from("campus_lead_coach_assignments").select(`ended_at,coach_group:groups!campus_lead_coach_assignments_coach_group_id_fkey(id,name,group_type,active,campus:campuses(id,name),${teamDisplaySelection})`).eq("campus_lead_group_id", detail.id).is("ended_at", null)
             : Promise.resolve({ data: null, error: null }),
-    mode === "campus_lead" && currentProfileId ? supabase.from("groups").select(`id,name,group_type,active,campus:campuses(id,name),group_members!inner(profile_id,ended_at,profile:profiles(${readinessProfileSelection})),invitations(status)`).eq("group_type", "campus_lead_team" as "couple").eq("active", true).eq("group_members.profile_id", currentProfileId).is("group_members.ended_at", null).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    mode === "campus_lead" && currentProfileId ? supabase.from("groups").select(`id,name,group_type,active,campus:campuses(id,name),group_members!inner(profile_id,ended_at,profile:profiles(${readinessProfileSelection})),invitations(first_name,last_name,email,status)`).eq("group_type", "campus_lead_team" as "couple").eq("active", true).eq("group_members.profile_id", currentProfileId).is("group_members.ended_at", null).maybeSingle() : Promise.resolve({ data: null, error: null }),
     mode === "admin" && detail.kind === "group" && ["coaches", "counselors", "campus_leads"].includes(detail.type) ? supabase.from("groups").select(`id,name,group_members(ended_at,profile:profiles(${readinessProfileSelection})),counseling_cases(case_assignments(assignment_type,assigned_group_id,ended_at))`).eq("group_type", "couple").eq("active", true).order("name") : Promise.resolve({ data: [], error: null }),
     mode === "admin" && detail.kind === "group" && ["coaches", "counselors", "campus_leads"].includes(detail.type) ? (supabase as unknown as { from: (table: "invitations") => { select: (columns: string) => Promise<{ data: Array<{ group_id: string; status: string }> | null; error: { message: string } | null }> } }).from("invitations").select("group_id,status") : Promise.resolve({ data: [], error: null }),
-    detail.kind === "group" && ["couples", "counselors"].includes(detail.type) ? supabase.from("groups").select(`id,name,group_type,active,campus:campuses(id,name),group_members(ended_at,profile:profiles(id,${readinessProfileSelection},profile_roles!profile_roles_profile_id_fkey(role),campus_lead_assignments!campus_lead_assignments_profile_id_fkey(campus_id,ended_at))),invitations(status)`).eq("group_type", "campus_lead_team" as "couple").eq("active", true).order("name") : Promise.resolve({ data: [], error: null }),
+    detail.kind === "group" && ["couples", "counselors"].includes(detail.type) ? supabase.from("groups").select(`id,name,group_type,active,campus:campuses(id,name),group_members(ended_at,profile:profiles(id,${readinessProfileSelection},profile_roles!profile_roles_profile_id_fkey(role),campus_lead_assignments!campus_lead_assignments_profile_id_fkey(campus_id,ended_at))),invitations(first_name,last_name,email,status)`).eq("group_type", "campus_lead_team" as "couple").eq("active", true).order("name") : Promise.resolve({ data: [], error: null }),
     detail.kind === "group" && detail.type === "couples" ? supabase.from("groups").select(`group_members(ended_at,profile:profiles(${readinessProfileSelection}))`).eq("id", detail.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     detail.kind === "group" && detail.type === "couples" ? (supabase as unknown as { from: (table: "invitations") => { select: (columns: string) => { eq: (column: string, value: string) => Promise<{ data: Array<{ status: string }> | null; error: { message: string } | null }> } } }).from("invitations").select("status").eq("group_id", detail.id) : Promise.resolve({ data: [], error: null }),
     detail.kind === "group" && detail.type === "campus_leads"

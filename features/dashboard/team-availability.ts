@@ -24,13 +24,13 @@ const roleLabels: Readonly<Record<string, DashboardAvailabilityTeam["role"]>> = 
   counselor_team: "Counselor",
 };
 
-export function mapDashboardAvailabilityTeams(rows: readonly AvailabilityRpcRow[]): DashboardAvailabilityTeam[] {
+export function mapDashboardAvailabilityTeams(rows: readonly AvailabilityRpcRow[], currentNames?: ReadonlyMap<string, string>): DashboardAvailabilityTeam[] {
   return rows.flatMap((row) => {
     const role = typeof row.team_type === "string" ? roleLabels[row.team_type] : undefined;
     if (typeof row.team_id !== "string" || typeof row.team_name !== "string" || !role || typeof row.accepting_new_couples !== "boolean" || typeof row.couple_count !== "number" || !Number.isInteger(row.couple_count) || row.couple_count < 0) return [];
     return [{
       id: row.team_id,
-      name: row.team_name,
+      name: currentNames?.get(row.team_id) ?? row.team_name,
       role,
       campus: typeof row.campus_name === "string" ? row.campus_name : null,
       acceptingNewCouples: row.accepting_new_couples,

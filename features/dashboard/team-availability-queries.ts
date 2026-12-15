@@ -5,6 +5,7 @@ import { canReadSharedDashboard } from "./data";
 import { getRequestIdentity } from "@/lib/auth/request-identity";
 import { getCurrentCampusLeadTeamScope } from "@/features/counseling-sessions/workspace-queries";
 import { mapDashboardAvailabilityTeams, type DashboardAvailabilityTeam } from "./team-availability";
+import { getOperationalTeamDisplayNames } from "@/features/people/team-display-name-queries";
 
 export type DashboardTeamAvailabilityResult = {
   teams: DashboardAvailabilityTeam[] | null;
@@ -19,7 +20,10 @@ export async function getDashboardTeamAvailability(): Promise<DashboardTeamAvail
     const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase.rpc("get_dashboard_team_availability");
     if (error || !Array.isArray(data)) return { teams: null, error: "unavailable" };
-    return { teams: mapDashboardAvailabilityTeams(data).filter((team) => allowed.has(team.id)), error: null };
+    const scopedTeams = mapDashboardAvailabilityTeams(data).filter((team) => allowed.has(team.id));
+    const names = await getOperationalTeamDisplayNames(supabase, scopedTeams.map((team) => team.id));
+    if (!names) return { teams: null, error: "unavailable" };
+    return { teams: mapDashboardAvailabilityTeams(data, names).filter((team) => allowed.has(team.id)), error: null };
   }
   const supabase = await createServerSupabaseClient();
   const { data: claims, error: claimsError } = await supabase.auth.getClaims();
@@ -37,6 +41,9 @@ export async function getDashboardTeamAvailability(): Promise<DashboardTeamAvail
   const { data, error } = await supabase.rpc("get_dashboard_team_availability");
   if (error || !Array.isArray(data)) return { teams: null, error: "unavailable" };
 
-  const teams = mapDashboardAvailabilityTeams(data);
+  const rpcTeams = mapDashboardAvailabilityTeams(data);
+  const names = await getOperationalTeamDisplayNames(supabase, rpcTeams.map((team) => team.id));
+  if (!names) return { teams: null, error: "unavailable" };
+  const teams = mapDashboardAvailabilityTeams(data, names);
   return { teams, error: null };
 }

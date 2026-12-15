@@ -9,6 +9,7 @@ import { ClearableSearchInput } from "@/components/ui/clearable-search-input";
 import { SegmentedNavigation, segmentedNavigationItemClassName } from "@/components/ui/segmented-navigation";
 import { CASE_STATUSES } from "@/lib/counseling/domain";
 
+import { PeopleTeamsRealtime } from "./people-teams-realtime";
 import type { CoupleListStatus, DashboardCoupleFilter, PeopleFilter, PeopleRecord } from "./types";
 import { peopleListDetailHref, peopleListHref } from "./breadcrumbs";
 
@@ -35,7 +36,7 @@ function RecordCard({ record, returnTo, showCouplePhotos }: { record: PeopleReco
   </Card>;
 }
 
-export function PeoplePage({ records, filter, search, returnTo, caseListStatus = null, dashboardFilter, error, inviteAction }: { records: PeopleRecord[]; filter: PeopleFilter; search: string; returnTo: string; caseListStatus?: CoupleListStatus | null; dashboardFilter?: DashboardCoupleFilter; error?: "unauthorized" | "unavailable"; inviteAction?: ReactNode }) {
+export function PeoplePage({ records, filter, search, returnTo, caseListStatus = null, dashboardFilter, error, inviteAction, isAdmin = false }: { records: PeopleRecord[]; filter: PeopleFilter; search: string; returnTo: string; caseListStatus?: CoupleListStatus | null; dashboardFilter?: DashboardCoupleFilter; error?: "unauthorized" | "unavailable"; inviteAction?: ReactNode; isAdmin?: boolean }) {
   const isDashboardList = Boolean(dashboardFilter?.stage || dashboardFilter?.session);
   const isFilteredCoupleList = caseListStatus !== null || isDashboardList;
   const filterTitle = dashboardFilter?.stage ? dashboardStageLabels[dashboardFilter.stage] ?? "Workflow" : dashboardFilter?.session === "initial" ? "Initial Meeting" : dashboardFilter?.session ? "Counseling Session" : null;
@@ -43,6 +44,7 @@ export function PeoplePage({ records, filter, search, returnTo, caseListStatus =
   const href = (status?: string | null) => peopleListHref("couples", search, status);
 
   return <main id="people" className="mx-auto max-w-[1500px] p-5 sm:p-8 lg:p-10">
+    <PeopleTeamsRealtime adminList={isAdmin} teamIds={records.filter((record) => record.type === "coaches" || record.type === "counselors" || record.type === "campus_leads").map(({ id }) => id)} />
     <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="font-heading text-xs font-extrabold uppercase tracking-widest text-brand-secondary">Admin workspace</p><h1 className="font-heading mt-1 text-2xl font-bold text-text-primary">{isFilteredCoupleList ? "Couples" : "People & Teams"}</h1><p className="mt-2 text-sm text-text-muted">{filterTitle ? `Current Couple records in ${filterTitle}.` : caseListStatus ? "Current Couple records by assignment and Case status." : "People, operational teams, roles, and active counseling context."}</p></div>{isFilteredCoupleList ? <Link href="/dashboard" className="text-sm font-semibold text-brand-primary hover:underline">Back to Dashboard</Link> : inviteAction}</div>
     <Card className="mt-7 p-5">
       <form action="/people" className="flex flex-col gap-4 sm:flex-row"><input type="hidden" name="filter" value={filter} />{caseListStatus ? <input type="hidden" name="caseStatus" value={caseListStatus} /> : null}{dashboardFilter?.stage ? <input type="hidden" name="workflowStage" value={dashboardFilter.stage} /> : null}{dashboardFilter?.session ? <input type="hidden" name="workflowSession" value={dashboardFilter.session} /> : null}<ClearableSearchInput label={isFilteredCoupleList ? "Search Couples" : "Search people and teams"} initialValue={search} placeholder={isFilteredCoupleList ? "Search Couple names" : "Search names, teams, email, or campus"} showIcon /><button className="h-11 rounded-md bg-brand-primary px-4 text-sm font-bold text-white">Search</button></form>

@@ -3,6 +3,7 @@ import "server-only";
 import { getProfilePhotoUrl } from "@/lib/storage/profile-photo";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { counselingWorkspaceCoupleIdentity, type CounselingWorkspaceCoupleIdentityRow } from "./workspace-identity";
+import { getOperationalTeamDisplayNames } from "@/features/people/team-display-name-queries";
 
 export type CounselingOversightProgress = {
   teamId: string;
@@ -51,10 +52,10 @@ function client() {
   return createServerSupabaseClient().then((supabase) => supabase as unknown as OversightRpcClient);
 }
 
-function present(row: OversightRow): CounselingOversightProgress {
+function present(row: OversightRow, currentTeamName?: string): CounselingOversightProgress {
   return {
     teamId: row.team_id,
-    teamName: row.team_name,
+    teamName: currentTeamName ?? row.team_name,
     caseId: row.counseling_case_id,
     coupleId: row.couple_group_id,
     coupleName: row.couple_name,
@@ -70,7 +71,8 @@ export async function getCounselingOversightProgress(teamId: string): Promise<Co
   const supabase = await client();
   const { data, error } = await supabase.rpc("get_counseling_oversight_progress", { target_team_id: teamId });
   if (error) throw new Error("Counseling progress is unavailable");
-  return (data ?? []).map(present);
+  const names = await getOperationalTeamDisplayNames(supabase, data?.length ? [teamId] : []);
+  return (data ?? []).map((row) => present(row, names?.get(teamId)));
 }
 
 /** Prefers direct Case identity access, then uses the narrowly Case/team-scoped oversight identity contract. */
@@ -112,5 +114,6 @@ export async function getOversightCounselorTeams(coachTeamId: string) {
   const supabase = await client();
   const { data, error } = await supabase.rpc("get_oversight_counselor_teams", { target_coach_team_id: coachTeamId });
   if (error) throw new Error("Counseling team hierarchy is unavailable");
-  return (data ?? []).map((team) => ({ id: team.id, name: team.name, campus: team.campus_name }));
+  const names = await getOperationalTeamDisplayNames(supabase, (data ?? []).map((team) => team.id));
+  return (data ?? []).map((team) => ({ id: team.id, name: names?.get(team.id) ?? team.name, campus: team.campus_name }));
 }

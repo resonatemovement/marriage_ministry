@@ -13,6 +13,7 @@ import {
 import { getAuthenticatedIdentity } from "@/lib/auth/session";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { operationalTeamDisplayName } from "@/features/people/types";
 
 import { eligibleViewAsRoles, escapeViewAsSearchTerm, viewAsWorkspaceLabel, type ViewAsWorkspaceRole } from "./view-as-user";
 
@@ -36,7 +37,8 @@ type TeamSearchRow = {
   id: string;
   name: string;
   group_type: string;
-  group_members?: { profile_id: string; ended_at: string | null }[];
+  group_members?: { profile_id: string; ended_at: string | null; profile?: { first_name?: string | null; last_name?: string | null; email?: string | null } | null }[];
+  invitations?: { first_name?: string | null; last_name?: string | null; email?: string | null; status?: string }[];
 };
 
 function workspaceRoleForTeamType(groupType: string): ViewAsWorkspaceRole | null {
@@ -131,7 +133,7 @@ export async function searchViewAsUsers(searchText: string): Promise<ViewAsUserS
     }
 
     const teamsResult = await supabase.from("groups")
-      .select("id,name,group_type,group_members!inner(profile_id,ended_at)")
+      .select("id,name,group_type,group_members!inner(profile_id,ended_at,profile:profiles(first_name,last_name,email)),invitations(first_name,last_name,email,status)")
       .eq("active", true)
       .in("group_type", [...SEARCHABLE_TEAM_TYPES] as never[])
       .in("group_members.profile_id", profileIds)
@@ -145,7 +147,7 @@ export async function searchViewAsUsers(searchText: string): Promise<ViewAsUserS
         if (member.ended_at !== null || !profiles.has(member.profile_id)) continue;
         const key = teamMapKey(member.profile_id, role);
         const existing = teamsByProfileRole.get(key) ?? [];
-        if (!existing.some(({ id }) => id === team.id)) teamsByProfileRole.set(key, [...existing, { id: team.id, name: team.name }]);
+        if (!existing.some(({ id }) => id === team.id)) teamsByProfileRole.set(key, [...existing, { id: team.id, name: operationalTeamDisplayName(team) ?? team.name }]);
       }
     }
 

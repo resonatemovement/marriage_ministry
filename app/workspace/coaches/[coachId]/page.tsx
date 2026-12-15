@@ -6,6 +6,7 @@ import { PeopleDetailPage } from "@/features/people/people-detail-page";
 import { getSupervisedTeamDetail } from "@/features/people/detail-queries";
 import { getCounselingOversightProgress } from "@/features/counseling-sessions/oversight-queries";
 import { getOversightCounselorNodes } from "@/features/counseling-sessions/oversight-rail-queries";
+import { PeopleTeamsRealtime } from "@/features/people/people-teams-realtime";
 import { requireActiveWorkspace } from "@/lib/auth/session";
 
 export default async function CounselingCoachDetailRoute({ params }: { params: Promise<{ coachId: string }> }) {
@@ -19,5 +20,5 @@ export default async function CounselingCoachDetailRoute({ params }: { params: P
   if (!detail || detail.kind !== "group" || detail.type !== "coaches") notFound();
   const [progress, counselorNodes] = await Promise.all([getCounselingOversightProgress(coachId), getOversightCounselorNodes(coachId, "people")]);
 
-  return <WorkspaceShell workspace={workspace} activeHref="/workspace" identity={identity}><PeopleDetailPage detail={detail} context={null} isSuperAdmin={false} readOnlySupervisoryView oversightProgress={progress} oversightChildren={counselorNodes} breadcrumbs={[{ label: "Workspace", href: "/workspace" }, { label: "Coaches" }, { label: detail.name, current: true }]} trail={[]} /></WorkspaceShell>;
+  return <WorkspaceShell workspace={workspace} activeHref="/workspace" identity={identity}><PeopleTeamsRealtime teamIds={[detail.id]} /><PeopleDetailPage detail={detail} context={null} isSuperAdmin={false} readOnlySupervisoryView oversightProgress={progress} oversightChildren={counselorNodes} breadcrumbs={[{ label: "Workspace", href: "/workspace" }, { label: "Coaches" }, { label: detail.name, current: true }]} trail={[]} /></WorkspaceShell>;
 }

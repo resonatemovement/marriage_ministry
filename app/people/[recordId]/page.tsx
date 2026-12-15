@@ -19,6 +19,7 @@ import { orderCouplePartners } from "@/features/people/partner-order";
 import { getCounselingSessionCard } from "@/features/counseling-sessions/queries";
 import { getMeetingNotificationRows } from "@/features/notifications/meeting-notifications";
 import { getCurrentCampusLeadTeamScope } from "@/features/counseling-sessions/workspace-queries";
+import { PeopleTeamsRealtime } from "@/features/people/people-teams-realtime";
 import type { CounselingProgressDetail } from "@/features/counseling-sessions/oversight-progress";
 
 async function withAdminOnboardingReadiness(member: PeopleDetailMember): Promise<PeopleDetailMember> {
@@ -99,5 +100,5 @@ export default async function PeopleDetailRoute({ params, searchParams }: { para
     ]
     : null;
 
-  return <WorkspaceShell workspace={workspace} activeHref="/people" identity={identity}><PeopleDetailPage detail={detail} context={context} hierarchy={hierarchy} breadcrumbs={availabilityTrail ?? buildPeopleBreadcrumbs(detail, parents, trail, validatePeopleReturnTo(returnTo))} trail={[...trail, recordId]} isSuperAdmin={identity.roles.includes("super_admin")} readOnlySupervisoryView={identity.isImpersonating} prepareEnrich={prepareEnrich} assessmentManagement={assessmentManagement} sessionSummary={sessionSummary} oversightProgress={oversightProgress} oversightChildren={oversightChildren} oversightProgressDetails={oversightProgressDetails} /></WorkspaceShell>;
+  return <WorkspaceShell workspace={workspace} activeHref="/people" identity={identity}>{detail.kind === "group" && ["campus_leads", "coaches", "counselors"].includes(detail.type) && !identity.isImpersonating ? <PeopleTeamsRealtime teamIds={[detail.id]} campusIds={context ? [detail.campusId ?? ""] : []} /> : null}<PeopleDetailPage detail={detail} context={context} hierarchy={hierarchy} breadcrumbs={availabilityTrail ?? buildPeopleBreadcrumbs(detail, parents, trail, validatePeopleReturnTo(returnTo))} trail={[...trail, recordId]} isSuperAdmin={identity.roles.includes("super_admin")} readOnlySupervisoryView={identity.isImpersonating} prepareEnrich={prepareEnrich} assessmentManagement={assessmentManagement} sessionSummary={sessionSummary} oversightProgress={oversightProgress} oversightChildren={oversightChildren} oversightProgressDetails={oversightProgressDetails} /></WorkspaceShell>;
 }

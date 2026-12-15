@@ -4,7 +4,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getProfilePhotoUrl } from "@/lib/storage/profile-photo";
 import { createDetailMember, type PeopleDetailMember } from "@/features/people/detail-model";
 import { orderCouplePartners } from "@/features/people/partner-order";
-import { coupleDisplayName } from "@/features/people/types";
+import { coupleDisplayName, operationalTeamDisplayName } from "@/features/people/types";
+import { getOperationalTeamDisplayNames } from "@/features/people/team-display-name-queries";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.generated";
 import { getRequestIdentity } from "@/lib/auth/request-identity";
@@ -88,10 +89,15 @@ export async function getCounselingContactDetail(caseId: string, groupId: string
   })));
   const kind = first.group_type === "couple" ? "couple" : "team";
   const orderedMembers = kind === "couple" ? orderCouplePartners(members) : members;
+  const currentTeamNames = kind === "team" ? await getOperationalTeamDisplayNames(supabase, [first.group_id]) : null;
+  const memberDerivedName = operationalTeamDisplayName({
+    group_type: first.group_type,
+    group_members: rows.map((row) => ({ ended_at: null, profile: { first_name: row.first_name, last_name: row.last_name, email: row.email } })),
+  });
   const rowsByMemberId = new Map(rows.map((row) => [row.member_id, row]));
   const name = kind === "couple"
     ? coupleDisplayName(first.group_name, orderedMembers.map(({ firstName, lastName, email, gender }) => ({ firstName, lastName, email, gender })), [])
-    : first.group_name ?? "Counseling contact";
+    : currentTeamNames?.get(first.group_id) ?? memberDerivedName ?? first.group_name ?? "Counseling contact";
   return {
     id: first.group_id,
     name: kind === "couple" && name === "Pending Couple invitation" ? "Couple" : name,
@@ -115,15 +121,18 @@ export async function getCurrentCoupleCounselor(caseId?: string, suppliedClient?
     const { data, error } = await supabase.rpc("get_current_couple_case_counselor");
     if (error) throw new Error("Couple Workspace is unavailable");
     const counselor = data?.[0];
-    return counselor ? { caseId: counselor.counseling_case_id, id: counselor.counselor_group_id, name: counselor.counselor_name ?? "Counselor" } : null;
+    if (!counselor) return null;
+    const names = await getOperationalTeamDisplayNames(supabase, [counselor.counselor_group_id]);
+    return { caseId: counselor.counseling_case_id, id: counselor.counselor_group_id, name: names?.get(counselor.counselor_group_id) ?? counselor.counselor_name ?? "Counselor" };
   }
 
   const { data, error } = await suppliedClient.from("case_assignments")
-    .select("assigned_group_id,assigned_group:groups!case_assignments_assigned_group_id_fkey(name)")
+    .select("assigned_group_id,assigned_group:groups!case_assignments_assigned_group_id_fkey(name,group_type,group_members(ended_at,profile:profiles(first_name,last_name,email)),invitations(first_name,last_name,email,status))")
     .eq("counseling_case_id", caseId).eq("assignment_type", "counselor").is("ended_at", null)
     .order("started_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error("Couple Workspace is unavailable");
-  const group = data?.assigned_group as { name: string | null } | { name: string | null }[] | null | undefined;
-  const name = Array.isArray(group) ? group[0]?.name : group?.name;
+  const group = data?.assigned_group as { name: string | null; group_type?: string; group_members?: unknown; invitations?: unknown } | { name: string | null; group_type?: string; group_members?: unknown; invitations?: unknown }[] | null | undefined;
+  const team = Array.isArray(group) ? group[0] : group;
+  const name = team ? operationalTeamDisplayName(team) ?? team.name : null;
   return data?.assigned_group_id ? { caseId, id: data.assigned_group_id, name: name ?? "Counselor" } : null;
 }

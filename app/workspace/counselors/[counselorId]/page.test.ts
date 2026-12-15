@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ workspace: "coach" as "coach" | "admin", counselors: [{ id: "counselor-1", name: "John & Stacy Wu", campus: "Oakland" }], detail: { id: "counselor-1", kind: "group", type: "counselors", name: "John & Stacy Wu", campus: "Oakland", members: [{ id: "member-1", name: "John Wu", email: "john@example.test", phone: "5105550101" }, { id: "member-2", name: "Stacy Wu", email: "stacy@example.test", phone: "5105550102" }] } }));
 
 vi.mock("next/navigation", () => ({ notFound: vi.fn(() => { throw new Error("not found"); }), redirect: vi.fn((href: string) => { throw new Error(`redirect:${href}`); }) }));
+vi.mock("@/features/people/people-teams-realtime", () => ({ PeopleTeamsRealtime: () => null }));
 vi.mock("@/lib/auth/session", () => ({ requireActiveWorkspace: vi.fn(async () => ({ identity: { id: "coach-member", displayName: "Coach", roles: [mocks.workspace], workspaces: [mocks.workspace] }, workspace: mocks.workspace })) }));
 vi.mock("@/features/counseling-sessions/workspace-queries", () => ({ getCurrentCoachCounselors: vi.fn(async () => mocks.counselors) }));
 vi.mock("@/features/counseling-sessions/oversight-queries", () => ({ getCounselingOversightProgress: vi.fn(async () => []) }));

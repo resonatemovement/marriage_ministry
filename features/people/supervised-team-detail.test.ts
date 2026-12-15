@@ -30,11 +30,11 @@ import { getSupervisedTeamDetail } from "./detail-queries";
 describe("supervised team detail query", () => {
   beforeEach(() => { mocks.selected = ""; mocks.filters = []; });
 
-  it("loads shared People member-card fields without querying invitations or Couple/Case records", async () => {
+  it("loads current member and invitation names without querying Couple/Case records", async () => {
     const detail = await getSupervisedTeamDetail("team-1", "counselor_team");
 
     expect(detail).toMatchObject({
-      id: "team-1", type: "counselors", name: "John & Stacy Wu", campus: "Oakland",
+      id: "team-1", type: "counselors", name: "John Wu & Test Counselor Two", campus: "Oakland",
       members: [
         { id: "member-1", name: "John Wu", email: "john@example.test", phone: "5105550101", photoUrl: "https://photos.example.test/john.jpg", accountStatus: "Active", onboardingComplete: true },
         { id: "member-2", name: "Test Counselor Two" },
@@ -42,7 +42,8 @@ describe("supervised team detail query", () => {
       assignedCouples: [],
     });
     expect(mocks.selected).toContain("email,phone,campus_id,photo_path,status,onboarding_completed_at");
-    expect(mocks.selected).not.toMatch(/invitations|case_assignments|counseling_cases|intake_requests|supervision_assignments/);
+    expect(mocks.selected).toContain("invitations(first_name,last_name,email,status)");
+    expect(mocks.selected).not.toMatch(/case_assignments|counseling_cases|intake_requests|supervision_assignments/);
     expect(mocks.filters).toEqual([["id", "team-1"], ["group_type", "counselor_team"], ["active", true]]);
   });
 

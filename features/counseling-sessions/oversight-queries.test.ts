@@ -1,18 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ rpc: vi.fn(), photo: vi.fn(async (path: string | null) => path ? `signed:${path}` : null) }));
+const state = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), groups: [] as Record<string, unknown>[], photo: vi.fn(async (path: string | null) => path ? `signed:${path}` : null) }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ rpc: state.rpc }) }));
+vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ rpc: state.rpc, from: state.from }) }));
 vi.mock("@/lib/storage/profile-photo", () => ({ getProfilePhotoUrl: (path: string | null) => state.photo(path) }));
 
 import { getCounselingOversightIdentity, getCounselingOversightProgress, getOversightCounselorTeams } from "./oversight-queries";
 
 describe("counseling oversight read contracts", () => {
-  beforeEach(() => { state.rpc.mockReset(); state.photo.mockClear(); });
+  beforeEach(() => {
+    state.rpc.mockReset(); state.from.mockReset(); state.photo.mockClear();
+    state.groups = [{ id: "team", name: "Old label", group_type: "counselor_team", group_members: [
+      { ended_at: null, profile: { first_name: "Counselor", last_name: "One", email: "one@example.test" } },
+      { ended_at: null, profile: { first_name: "Counselor", last_name: "Two", email: "two@example.test" } },
+    ] }];
+    state.from.mockImplementation(() => ({ select: () => ({ in: async (_column: string, ids: string[]) => ({ data: state.groups.filter(({ id }) => ids.includes(String(id))), error: null }) }) }));
+  });
 
   it("requests only a team-scoped progress projection and maps its safe fields", async () => {
     state.rpc.mockResolvedValue({ data: [{ team_id: "team", team_name: "Counselor Team", counseling_case_id: "case", couple_group_id: "couple", couple_name: "A & B", case_status: "active", session_progress: "Session 2 of 8", next_meeting_at: null, homework_status: "Complete" }], error: null });
-    await expect(getCounselingOversightProgress("team")).resolves.toEqual([{ teamId: "team", teamName: "Counselor Team", caseId: "case", coupleId: "couple", coupleName: "A & B", caseStatus: "active", sessionProgress: "Session 2 of 8", nextMeetingAt: null, homeworkStatus: "Complete" }]);
+    await expect(getCounselingOversightProgress("team")).resolves.toEqual([{ teamId: "team", teamName: "Counselor One & Counselor Two", caseId: "case", coupleId: "couple", coupleName: "A & B", caseStatus: "active", sessionProgress: "Session 2 of 8", nextMeetingAt: null, homeworkStatus: "Complete" }]);
     expect(state.rpc).toHaveBeenCalledWith("get_counseling_oversight_progress", { target_team_id: "team" });
   });
 
