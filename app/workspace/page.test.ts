@@ -15,6 +15,8 @@ vi.mock("@/features/counseling-sessions/workspace-queries", () => ({ getCurrentC
 vi.mock("@/features/counseling-sessions/oversight-rail-queries", () => ({ getCampusLeadCoachNodes: vi.fn(async () => [{ id: "coach" }]), getCoachCounselorNodes: vi.fn(async () => [{ id: "counselor" }]) }));
 vi.mock("@/features/counseling-sessions/sessions-workspace", () => ({ SessionsWorkspace: ({ className, workspaceRail, isCoachWorkspace = false }: { className?: string; workspaceRail?: ReactNode; isCoachWorkspace?: boolean }) => createElement("div", { "data-sessions": "primary", "data-coach-empty-state": isCoachWorkspace, className }, "Sessions", workspaceRail) }));
 vi.mock("@/features/counseling-sessions/workspace-rail", () => ({ CampusLeadCoachesRail: ({ coaches }: { coaches: unknown[] }) => createElement("aside", { "data-coaches": coaches.length }, "Coaches"), CoachCounselorsRail: ({ counselors }: { counselors: unknown[] }) => createElement("aside", { "data-counselors": counselors.length }, "Counselors") }));
+vi.mock("@/features/campus-lead/oversight-queries", () => ({ getCurrentCampusLeadOversight: vi.fn(async () => ({ campusIds: ["campus"], teams: [], rows: [] })) }));
+vi.mock("@/features/campus-lead/campus-team-count-tiles", () => ({ CampusTeamCountTiles: () => createElement("aside", { "data-campus-teams": "true" }, "Campus Teams") }));
 vi.mock("@/features/workspace/workspace-placeholder", () => ({ WorkspacePlaceholder: () => createElement("div", null, "Placeholder") }));
 vi.mock("@/features/couple-workspace/queries", () => ({ getCoupleWorkspaceData }));
 const getOptionalCouplePrepareEnrichDocument = vi.hoisted(() => vi.fn(async () => ({ document: null, unavailable: false })));
@@ -38,11 +40,12 @@ import { counselingSessionsGridClassName, counselingSessionsOversightCardsGridCl
 describe("Counseling Workspace route", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("uses Sessions as the primary Campus Lead Workspace view and adds only that lead's Coaches rail", async () => {
+  it("uses Sessions as the primary Campus Lead Workspace view and adds campus-wide team tiles", async () => {
     state.workspace = "campus_lead";
     const markup = renderToStaticMarkup(await WorkspaceRoute({}));
     expect(markup).toContain('data-sessions="primary"');
-    expect(markup).toContain('data-coaches="1"');
+    expect(markup).toContain('data-campus-teams="true"');
+    expect(markup).not.toContain('data-coaches=');
     expect(markup).not.toContain("Search couples");
     expect(counselingSessionsGridClassName).toContain("grid-cols-1");
     expect(counselingSessionsGridClassName).toContain("sm:grid-cols-2");

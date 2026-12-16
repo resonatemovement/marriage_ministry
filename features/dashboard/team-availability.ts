@@ -66,6 +66,11 @@ export function teamAvailabilityDetailHref(teamId: string, view: TeamAvailabilit
   return `/people/${encodeURIComponent(teamId)}?from=team-availability&returnTo=${encodeURIComponent(returnTo)}`;
 }
 
+export function teamAvailabilityDirectoryHref(role: DashboardAvailabilityTeam["role"]) {
+  const filter = role === "Counselor" ? "counselors" : "coaches";
+  return `/people?filter=${filter}&availability=available`;
+}
+
 export function validateTeamAvailabilityReturnTo(value: string | undefined) {
   if (!value || value.includes("#")) return "/dashboard/team-availability";
   try {

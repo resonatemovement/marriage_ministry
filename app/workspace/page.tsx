@@ -2,9 +2,11 @@ import { WorkspaceShell } from "@/components/navigation/workspace-shell";
 import { WorkspacePlaceholder } from "@/features/workspace/workspace-placeholder";
 import { SessionsWorkspace } from "@/features/counseling-sessions/sessions-workspace";
 import { getCounselingSessionCards } from "@/features/counseling-sessions/queries";
-import { getCurrentCampusLeadCoaches, getCurrentCoachCounselors } from "@/features/counseling-sessions/workspace-queries";
-import { getCampusLeadCoachNodes, getCoachCounselorNodes } from "@/features/counseling-sessions/oversight-rail-queries";
-import { CampusLeadCoachesRail, CoachCounselorsRail } from "@/features/counseling-sessions/workspace-rail";
+import { getCurrentCoachCounselors } from "@/features/counseling-sessions/workspace-queries";
+import { getCoachCounselorNodes } from "@/features/counseling-sessions/oversight-rail-queries";
+import { CoachCounselorsRail } from "@/features/counseling-sessions/workspace-rail";
+import { CampusTeamCountTiles } from "@/features/campus-lead/campus-team-count-tiles";
+import { getCurrentCampusLeadOversight } from "@/features/campus-lead/oversight-queries";
 import { CoupleWorkspace } from "@/features/couple-workspace/workspace";
 import { getCoupleWorkspaceData } from "@/features/couple-workspace/queries";
 import { getOptionalCouplePrepareEnrichDocument } from "@/features/prepare-enrich/server";
@@ -17,9 +19,8 @@ export default async function WorkspaceRoute({ searchParams }: { searchParams?: 
 
   if (workspace === "campus_lead" || workspace === "coach" || workspace === "counselor") {
     if (workspace === "campus_lead") {
-      const [cards, coaches, availability] = await Promise.all([getCounselingSessionCards(workspace), getCurrentCampusLeadCoaches(), getMyCounselingTeamAvailability(workspace)]);
-      const coachNodes = await getCampusLeadCoachNodes(coaches);
-      return <WorkspaceShell workspace="campus_lead" activeHref="/workspace" identity={identity}><SessionsWorkspace cards={cards} workspaceRail={<CampusLeadCoachesRail coaches={coachNodes} />} availability={availability} /></WorkspaceShell>;
+      const [cards, campusOversight, availability] = await Promise.all([getCounselingSessionCards(workspace), getCurrentCampusLeadOversight(), getMyCounselingTeamAvailability(workspace)]);
+      return <WorkspaceShell workspace="campus_lead" activeHref="/workspace" identity={identity}><SessionsWorkspace cards={cards} workspaceRail={<CampusTeamCountTiles teams={campusOversight.teams} campusIds={campusOversight.campusIds} />} availability={availability} /></WorkspaceShell>;
     }
     if (workspace === "coach") {
       const [cards, counselors, availability] = await Promise.all([getCounselingSessionCards(workspace), getCurrentCoachCounselors(), identity.isImpersonating ? null : getMyCounselingTeamAvailability(workspace)]);

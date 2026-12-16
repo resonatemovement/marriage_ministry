@@ -129,4 +129,6 @@ export interface PeopleRecord {
   couplePartners?: { id: string; name: string; photoUrl: string | null }[];
   dashboardStage?: DashboardCoupleStage | null;
   currentSessionId?: string | null;
+  campusStaffMembers?: { id: string; name: string; email: string | null; phone: string | null; photoUrl: string | null; accountStatus: string }[];
+  campusOversight?: { ministryStage: string; sessionProgress: string; outcome: string | null; meetingStatus: string | null; meetingStartsAt: string | null; homework: { assigned: boolean; submitted: number; participants: number }; assessment: { assigned: number; submitted: number } };
 }

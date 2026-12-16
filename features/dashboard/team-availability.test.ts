@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterDashboardAvailabilityTeams, mapDashboardAvailabilityTeams, normalizeTeamAvailabilityView, teamAvailabilityDetailHref, teamAvailabilityListHref, teamCoupleCountLabel, validateTeamAvailabilityReturnTo, wrapTeamAvailabilityIndex } from "./team-availability";
+import { filterDashboardAvailabilityTeams, mapDashboardAvailabilityTeams, normalizeTeamAvailabilityView, teamAvailabilityDetailHref, teamAvailabilityDirectoryHref, teamAvailabilityListHref, teamCoupleCountLabel, validateTeamAvailabilityReturnTo, wrapTeamAvailabilityIndex } from "./team-availability";
 
 const teams = mapDashboardAvailabilityTeams([
   { team_id: "coach-2", team_name: "B Coach", team_type: "coach_team", campus_name: "Oakland", accepting_new_couples: true, couple_count: 2 },
@@ -22,6 +22,11 @@ describe("Dashboard Team Availability", () => {
   it("searches team, role, and campus without changing the current view", () => {
     expect(filterDashboardAvailabilityTeams(teams, "all", "oakland").map(({ id }) => id)).toEqual(["coach-2"]);
     expect(filterDashboardAvailabilityTeams(teams, "all", "counselor").map(({ id }) => id)).toEqual(["counselor-1"]);
+  });
+
+  it("routes eligible Coach and Counselor teams to their matching shared directory filters", () => {
+    expect(teamAvailabilityDirectoryHref("Coach")).toBe("/people?filter=coaches&availability=available");
+    expect(teamAvailabilityDirectoryHref("Counselor")).toBe("/people?filter=counselors&availability=available");
   });
 
   it.each([[0, "0 Couples"], [1, "1 Couple"], [2, "2 Couples"]] as const)("pluralizes %i Couple(s)", (count, label) => {
