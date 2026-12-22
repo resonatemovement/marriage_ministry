@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const state = vi.hoisted(() => ({ failed: null as "caseResult" | "meetingsResult" | "caseSessionResult" | "homeworkStatusResult" | null, impersonating: false }));
 const createServerSupabaseClient = vi.hoisted(() => vi.fn());
 const getCurrentCoupleCounselor = vi.hoisted(() => vi.fn());
+const getCounselingContactDetail = vi.hoisted(() => vi.fn());
 const selection = vi.hoisted(() => ({ homework: "", ownProgressFilter: "", activeCaseSession: true, assessmentError: false, meetings: [] as Array<Record<string, string | null>> }));
 
 vi.mock("server-only", () => ({}));
@@ -11,7 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient }));
 vi.mock("./read-context", () => ({ getCoupleReadContext: async (profileId: string) => ({ caseId: "case-id", client: await createServerSupabaseClient(), isImpersonating: state.impersonating, profileId }) }));
 vi.mock("@/lib/storage/profile-photo", () => ({ getProfilePhotoUrl: vi.fn() }));
 vi.mock("@/features/resource-library/server", () => ({ getResourceDetail: vi.fn(), signedResourceAccess: vi.fn() }));
-vi.mock("@/features/counseling-contacts/queries", () => ({ getCurrentCoupleCounselor }));
+vi.mock("@/features/counseling-contacts/queries", () => ({ getCurrentCoupleCounselor, getCounselingContactDetail }));
 
 import { getCoupleWorkspaceData } from "./queries";
 
@@ -33,6 +34,7 @@ beforeEach(() => {
   selection.assessmentError = false;
   selection.meetings = [{ case_session_id: "case-session-id", session_id: "session-id", starts_at: "2026-10-10T18:00:00.000Z", location: "Fremont", completed_at: null, created_at: "2026-10-09T10:00:00.000Z" }];
   getCurrentCoupleCounselor.mockResolvedValue({ caseId: "case-id", id: "counselor-team", name: "Counselor Team" });
+  getCounselingContactDetail.mockResolvedValue(null);
   createServerSupabaseClient.mockResolvedValue({
     rpc: vi.fn(() => Promise.resolve({ data: [{ counseling_case_id: "case-id", campus_lead_name: null, coach_name: null, counselor_name: null, published_session_count: 3 }], error: null })),
     from: vi.fn((table: string) => {
@@ -130,6 +132,16 @@ describe("Couple Workspace query diagnostics", () => {
     expect(data?.caseId).toBe("case-id");
     expect(data?.currentSession).toEqual({ id: "session-id", caseSessionId: "case-session-id", number: 2, actualSequence: 1, title: "Connection" });
     expect(JSON.stringify(data)).not.toContain("case_session_material_blocks");
+  });
+
+  it("keeps the assigned team card compact and links its name to the existing authorized contact detail", async () => {
+    getCounselingContactDetail.mockResolvedValue({ members: [
+      { id: "adam", name: "Adam West", email: "adam@example.test", phone: "5105550101", photoUrl: "signed:adam.avif", pending: false },
+      { id: "lynda", name: "Lynda Carter", email: "lynda@example.test", phone: null, photoUrl: null, pending: true },
+    ] });
+    const data = await getCoupleWorkspaceData("partner-one");
+    expect(getCounselingContactDetail).not.toHaveBeenCalled();
+    expect(data?.team.counselor).toEqual({ caseId: "case-id", id: "counselor-team", name: "Counselor Team" });
   });
 
   it("keeps the impersonated dashboard available when assessment reads lack a privileged table grant", async () => {

@@ -10,3 +10,4 @@ coverage/
 *.code-workspace
 supabase/.branches/
 supabase/.temp/
+.backups/

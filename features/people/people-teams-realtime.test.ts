@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PEOPLE_TEAMS_INVALIDATION_EVENT, peopleTeamsTopics, subscribeToPeopleTeams } from "./people-teams-realtime";
+import { DASHBOARD_INVALIDATION_EVENT, PEOPLE_TEAMS_INVALIDATION_EVENT, peopleTeamsTopics, subscribeToPeopleTeams } from "./people-teams-realtime";
 
 type TestChannel = {
   callback: (() => void) | null;
@@ -41,6 +41,13 @@ describe("People & Teams private Realtime invalidation", () => {
     ]);
   });
 
+  it("keeps Campus Lead subscriptions limited to the explicitly authorized campuses", () => {
+    expect(peopleTeamsTopics({ campusIds: ["hayward-campus", "hayward-campus"] })).toEqual([
+      "people:campus:hayward-campus",
+    ]);
+    expect(peopleTeamsTopics({ campusIds: ["oakland-campus"] })).not.toContain("people:campus:hayward-campus");
+  });
+
   it("joins private channels and coalesces bursts into one refresh", () => {
     vi.useFakeTimers();
     const { client, channels } = makeClient();
@@ -53,6 +60,18 @@ describe("People & Teams private Realtime invalidation", () => {
     channels[0].instance.callback?.();
     channels[0].instance.callback?.();
     vi.advanceTimersByTime(100);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("subscribes to the payload-minimal Dashboard event only when requested", () => {
+    vi.useFakeTimers();
+    const { client, channels } = makeClient();
+    const refresh = vi.fn();
+    subscribeToPeopleTeams({ topics: ["people:campus:campus-a"], client: client as never, refresh, dashboardInvalidation: true, refreshDelayMs: 80 });
+    expect(channels).toHaveLength(1);
+    expect(channels[0].instance.on).toHaveBeenCalledWith("broadcast", { event: DASHBOARD_INVALIDATION_EVENT }, expect.any(Function));
+    channels[0].instance.callback?.();
+    vi.advanceTimersByTime(80);
     expect(refresh).toHaveBeenCalledOnce();
   });
 
@@ -99,6 +118,54 @@ describe("People & Teams private Realtime invalidation", () => {
     expect(realtimeClient).toContain("createRealtimeStatusHandler");
     expect(realtimeClient).toContain("router.refresh()");
   });
+
+  it("mounts the Dashboard event listener in both existing Admin and Campus Lead topics", () => {
+    const dashboard = readFileSync(join(process.cwd(), "features/dashboard/dashboard-page.tsx"), "utf8");
+    expect(dashboard).toContain("<PeopleTeamsRealtime adminList dashboardInvalidation />");
+    expect(dashboard).toContain("<PeopleTeamsRealtime campusIds={campusOversightResult?.campusIds ?? []} dashboardInvalidation />");
+  });
+
+  it("mounts one campus subscription at the Workspace route and refreshes assignment context when opened", () => {
+    const workspace = readFileSync(join(process.cwd(), "app/workspace/page.tsx"), "utf8");
+    const countTiles = readFileSync(join(process.cwd(), "features/campus-lead/campus-team-count-tiles.tsx"), "utf8");
+    const assignmentDialog = readFileSync(join(process.cwd(), "features/people/people-detail-actions.tsx"), "utf8");
+    expect(workspace).toContain("<PeopleTeamsRealtime campusIds={campusOversight.campusIds} />");
+    expect(workspace).toContain("<PeopleTeamsRealtime teamIds={teamIds} />");
+    expect(workspace.match(/<PeopleTeamsRealtime teamIds=\{teamIds\}/g)).toHaveLength(2);
+    expect(workspace).toContain("!identity.isImpersonating");
+    expect(countTiles).not.toContain("PeopleTeamsRealtime");
+    expect(assignmentDialog).toContain("if (action === \"assign-team\" || action === \"reassign-team\") router.refresh()");
+  });
+});
+
+describe("Dashboard Intake Realtime migration and rollback contract", () => {
+  const migration = readFileSync(join(process.cwd(), "supabase/migrations/20261221194434_dashboard_intake_realtime_invalidation.sql"), "utf8");
+  const verifier = readFileSync(join(process.cwd(), "supabase/tests/dashboard_intake_realtime.runtime.sql"), "utf8");
+
+  it("uses existing private organization and campus topics with no Intake payload", () => {
+    expect(migration).toContain("private.send_people_realtime_signal('people:admin', 'dashboard_invalidated')");
+    expect(migration).toContain("'people:campus:' || old.campus_id::text");
+    expect(migration).toContain("'people:campus:' || new.campus_id::text");
+    expect(migration).toContain("after insert or update of status, campus_id on public.intake_requests");
+    expect(migration).toContain("set search_path = ''");
+    expect(migration).toContain("revoke all on function private.notify_dashboard_intake_change() from public, anon, authenticated");
+    expect(migration).not.toContain("alter publication");
+    expect(migration).not.toContain("jsonb_build_object('request'");
+  });
+
+  it("prepares rollback-only assertions for insert/status/campus routing and role isolation", () => {
+    expect(verifier).toContain("-- APPROVED_MIGRATION_SQL");
+    expect(verifier).toContain("public.create_intake_request");
+    expect(verifier).toContain("set local role service_role");
+    expect(verifier).toContain("set local role authenticated");
+    expect(verifier).toContain("outside_topic_as_lead <> 0");
+    expect(verifier).toContain("admin_topic_as_other_lead <> 0");
+    expect(verifier).toContain("Unrelated actor read a Dashboard invalidation topic");
+    expect(verifier).toContain("Split-campus Couple was not deduplicated");
+    expect(verifier.trimEnd().endsWith("rollback;")).toBe(true);
+    expect(verifier).not.toMatch(/\bcommit\s*;/i);
+    expect(verifier).not.toContain("send_email");
+  });
 });
 
 describe("People & Teams Realtime migration security contract", () => {
@@ -134,7 +201,18 @@ describe("People & Teams Realtime migration security contract", () => {
     expect(migration).toContain("new_row -> 'phone'");
     expect(migration).toContain("old_row -> 'ended_at'");
     expect(migration).toContain("old_row -> 'active'");
+    expect(migration).toContain("new_row -> 'active'");
+    expect(migration).toContain("old_row -> 'campus_id'");
+    expect(migration).toContain("new_row -> 'campus_id'");
+    expect(migration).toMatch(/when 'groups' then\s+changed := row\(old_row -> 'group_type', old_row -> 'campus_id', old_row -> 'active', old_row -> 'name'\)\s+is distinct from row\(new_row -> 'group_type', new_row -> 'campus_id', new_row -> 'active', new_row -> 'name'\)/);
+    expect(migration).toMatch(/when 'profiles' then[\s\S]*?old_row -> 'onboarding_completed_at'[\s\S]*?new_row -> 'onboarding_completed_at'/);
+    expect(migration).toMatch(/if tg_table_name = 'groups' then[\s\S]*?broadcast_people_eligibility_invalidation\(\(old_row ->> 'campus_id'\)::uuid\)[\s\S]*?broadcast_people_eligibility_invalidation\(\(new_row ->> 'campus_id'\)::uuid\)/);
     expect(migration).toContain("begin;");
     expect(migration.trimEnd().endsWith("commit;")).toBe(true);
+  });
+
+  it("broadcasts supervision assignment, reassignment, and unassignment to old and new team scopes", () => {
+    expect(migration).toMatch(/if tg_table_name = 'supervision_assignments' then[\s\S]*?array\[\(old_row ->> 'coach_group_id'\)::uuid, \(old_row ->> 'counselor_group_id'\)::uuid, \(new_row ->> 'coach_group_id'\)::uuid, \(new_row ->> 'counselor_group_id'\)::uuid\][\s\S]*?broadcast_people_team_invalidation\(target_group_id, target_group_type, target_campus_id\)/);
+    expect(migration).toMatch(/create trigger notify_people_scope_change_supervision_assignments[\s\S]*?before insert or update or delete on public\.supervision_assignments/i);
   });
 });

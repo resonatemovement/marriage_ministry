@@ -13,6 +13,8 @@ import { getCounselorMaterialDraft } from "@/features/session-builder/counselor-
 import { emptyCounselorMaterialState } from "@/features/session-builder/counselor-material-model";
 import { userCanManageCounselorMaterial } from "@/features/counseling-sessions/counselor-material-policy";
 
+import { PageContainer } from "@/components/layout/page-container";
+
 export default async function SessionDetailPage({
   params,
   searchParams,
@@ -46,5 +48,5 @@ export default async function SessionDetailPage({
     navigableSessions.sort((left, right) => left.curriculumNumber - right.curriculumNumber);
   }
 
-  return <WorkspaceShell workspace={access.workspace} activeHref="/session-builder" identity={access.identity}><main className="mx-auto max-w-[1500px] p-5 sm:p-8 lg:p-10"><Breadcrumb className="mb-5"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/session-builder">Session Builder</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Session {session.curriculumNumber}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb><SessionEditor session={session} sessions={navigableSessions} blocks={blocks} activeWorkspace={activeWorkspace} canManageRecommendations={hasAdministrativeAccess(access.identity.roles)} canManageCounselorMaterial={canManageCounselorMaterial} counselorMaterial={counselorMaterial} homeworkDraft={homeworkDraft} homework={activeWorkspace === "homework" ? <HomeworkBuilderContent key={`homework-${session.id}`} result={homeworkDraft} /> : undefined} /></main></WorkspaceShell>;
+  return <WorkspaceShell workspace={access.workspace} activeHref="/session-builder" identity={access.identity}><PageContainer width="wide"><Breadcrumb className="mb-5"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/session-builder">Session Builder</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Session {session.curriculumNumber}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb><SessionEditor session={session} sessions={navigableSessions} blocks={blocks} activeWorkspace={activeWorkspace} canManageRecommendations={hasAdministrativeAccess(access.identity.roles)} canManageCounselorMaterial={canManageCounselorMaterial} counselorMaterial={counselorMaterial} homeworkDraft={homeworkDraft} homework={activeWorkspace === "homework" ? <HomeworkBuilderContent key={`homework-${session.id}`} result={homeworkDraft} /> : undefined} /></PageContainer></WorkspaceShell>;
 }

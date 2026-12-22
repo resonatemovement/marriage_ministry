@@ -7,8 +7,9 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isValidPhone, normalizePhone } from "@/features/onboarding/phone";
 import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 
-import { isAssignmentReadyCouple } from "./detail-actions-model";
+import { isAssignmentReadyCouple, teamsShareCampus } from "./detail-actions-model";
 import { coupleDisplayName } from "./types";
+import { getAuthorizedCoupleCampuses } from "./couple-campuses";
 
 type ActionResult = { error: string } | { success: true };
 type AssignmentType = "counselor" | "coach";
@@ -47,9 +48,7 @@ interface SupervisionRpcClient {
     args: { target_counselor_group_id: string; target_coach_group_id: string },
   ): Promise<{ data: string | null; error: { message: string } | null }>;
 }
-interface CampusLeadCoachRpcClient { rpc(functionName: "assign_campus_lead_coach", args: { target_campus_lead_group_id: string; target_coach_group_id: string }): Promise<{ data: string | null; error: { message: string } | null }>; }
 interface OperationalUnassignRpcClient {
-  rpc(functionName: "unassign_campus_lead_coach", args: { target_campus_lead_group_id: string; target_coach_group_id: string }): Promise<{ data: boolean | null; error: { message: string } | null }>;
   rpc(functionName: "unassign_counselor_coach_supervision", args: { target_counselor_group_id: string }): Promise<{ data: boolean | null; error: { message: string } | null }>;
 }
 
@@ -75,6 +74,11 @@ async function activeTeam(supabase: Awaited<ReturnType<typeof createServerSupaba
   const { data, error } = await supabase.from("groups").select("id").eq("id", groupId).eq("group_type", groupType as "couple").eq("active", true).maybeSingle();
   if (error || !data) return null;
   return data;
+}
+
+async function activeTeamCampus(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, groupId: string, groupType: ManagedGroupType) {
+  const { data, error } = await supabase.from("groups").select("id,campus_id").eq("id", groupId).eq("group_type", groupType as "couple").eq("active", true).maybeSingle();
+  return error || !data ? null : data;
 }
 
 async function activeCampus(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, campusId: string) {
@@ -290,6 +294,8 @@ export async function assignCoupleToCounselorOfRecord(formData: FormData): Promi
   const { data: target } = await supabase.from("groups").select("id,group_type,campus_id").eq("id", teamGroupId).eq("active", true).in("group_type", ["counselor_team", "coach_team", "campus_lead_team" as "counselor_team"]).maybeSingle();
   if (!target) return invalid("Choose an eligible counseling team.");
   const isAdmin = identity.workspaces.includes("admin");
+  const affiliations = (await getAuthorizedCoupleCampuses([coupleGroupId])).get(coupleGroupId) ?? [];
+  if (!affiliations.some((campus) => campus.campusId === target.campus_id)) return invalid("Choose an eligible same-campus Couple.");
   if (!isAdmin) {
     if (!await isCampusLeadAssignmentCandidate(supabase, coupleGroupId, target.campus_id)) return invalid("Choose an eligible same-campus Couple.");
   } else {
@@ -314,6 +320,8 @@ export async function assignCoupleToCoachTeam(formData: FormData): Promise<Actio
   const { data: target } = await supabase.from("groups").select("id,group_type,campus_id").eq("id", coachGroupId).eq("group_type", "coach_team").eq("active", true).maybeSingle();
   if (!target) return invalid("Choose a Coach team.");
   const isAdmin = identity.workspaces.includes("admin");
+  const affiliations = (await getAuthorizedCoupleCampuses([coupleGroupId])).get(coupleGroupId) ?? [];
+  if (!affiliations.some((campus) => campus.campusId === target.campus_id)) return invalid("Choose an eligible same-campus Couple.");
   if (!isAdmin) {
     if (!await isCampusLeadAssignmentCandidate(supabase, coupleGroupId, target.campus_id)) return invalid("Choose an eligible same-campus Couple.");
   } else {
@@ -338,6 +346,8 @@ export async function assignCoupleToCounselorTeam(formData: FormData): Promise<A
   const { data: target } = await supabase.from("groups").select("id,group_type,campus_id").eq("id", counselorGroupId).eq("group_type", "counselor_team").eq("active", true).maybeSingle();
   if (!target) return invalid("Choose a Counselor team.");
   const isAdmin = identity.workspaces.includes("admin");
+  const affiliations = (await getAuthorizedCoupleCampuses([coupleGroupId])).get(coupleGroupId) ?? [];
+  if (!affiliations.some((campus) => campus.campusId === target.campus_id)) return invalid("Choose an eligible same-campus Couple.");
   if (!isAdmin) {
     if (!await isCampusLeadAssignmentCandidate(supabase, coupleGroupId, target.campus_id)) return invalid("Choose an eligible same-campus Couple.");
   } else {
@@ -365,7 +375,7 @@ export async function assignCoupleToCampusLeadTeam(formData: FormData): Promise<
   const invitationClient = supabase as unknown as { from: (table: "invitations") => { select: (columns: string) => { eq: (column: string, value: string) => Promise<{ data: Array<{ status: string }> | null; error: { message: string } | null }> } } };
   const { data: invitations } = await invitationClient.from("invitations").select("status").eq("group_id", coupleGroupId);
   const invitationStatuses = (invitations ?? []).map((invitation) => invitation.status);
-  if (!couple || !isAssignmentReadyCouple(couple.group_members as Array<{ ended_at?: string | null; profile?: { status?: string | null; onboarding_completed_at?: string | null } | null }>, invitationStatuses) || (identity.workspaces.includes("campus_lead") && !identity.workspaces.includes("admin") && couple.campus_id !== target.campus_id)) return invalid("Choose an eligible same-campus Couple.");
+  if (!couple || !isAssignmentReadyCouple(couple.group_members as Array<{ ended_at?: string | null; profile?: { status?: string | null; onboarding_completed_at?: string | null } | null }>, invitationStatuses) || (identity.workspaces.includes("campus_lead") && !identity.workspaces.includes("admin") && !await isCampusLeadAssignmentCandidate(supabase, coupleGroupId, target.campus_id))) return invalid("Choose an eligible same-campus Couple.");
   const { error } = await ensureAndAssign(supabase, coupleGroupId, campusLeadGroupId, null, "campus_lead");
   if (error) return safeMutationError();
   revalidatePath(`/people/${campusLeadGroupId}`); revalidatePath(`/people/${coupleGroupId}`); revalidatePath("/people"); return { success: true };
@@ -380,17 +390,18 @@ export async function assignCoupleAsCampusLead(formData: FormData): Promise<Acti
   if (writeBlock) return invalid(writeBlock);
   await requireOneOfWorkspaces(["campus_lead"], `/people/${recordId}`);
   const supabase = await createServerSupabaseClient();
-  if (targetGroupId) {
-    const { data: target } = await supabase.from("groups").select("group_type").eq("id", targetGroupId).maybeSingle();
-    const targetGroupType = target?.group_type as string | undefined;
-    if (!target || (targetGroupType !== "campus_lead_team" && targetGroupType !== "coach_team" && targetGroupType !== "counselor_team")) return invalid("Choose an available assignment target.");
-    const assignmentType = targetGroupType === "campus_lead_team" ? "campus_lead" : targetGroupType === "coach_team" ? "coach" : "counselor";
-    const { error } = await ensureAndAssign(supabase, recordId, targetGroupId, null, assignmentType);
-    if (error) return safeMutationError();
-  } else {
-    const { error } = await ensureAndAssign(supabase, recordId, null, null, "campus_lead");
-    if (error) return safeMutationError();
-  }
+  if (!targetGroupId) return invalid("Choose an available assignment target.");
+  const [{ data: detailRows, error: detailError }, { data: targetTeam }] = await Promise.all([
+    (supabase as unknown as { rpc(name: "get_campus_lead_couple_detail", args: { target_couple_group_id: string }): Promise<{ data: Array<{ campus_id: string; counselor: unknown | null }> | null; error: { message: string } | null }> }).rpc("get_campus_lead_couple_detail", { target_couple_group_id: recordId }),
+    supabase.from("groups").select("campus_id").eq("id", targetGroupId).eq("active", true).maybeSingle(),
+  ]);
+  const detail = detailRows?.[0];
+  if (detailError || !detail || !targetTeam?.campus_id) return invalid("Choose an eligible same-campus Couple.");
+  const { data: candidates, error: candidateError } = await supabase.rpc("get_campus_lead_assignment_candidates", { target_campus_id: targetTeam.campus_id });
+  const affiliatedCampuses = (await getAuthorizedCoupleCampuses([recordId])).get(recordId) ?? [];
+  if (candidateError || !affiliatedCampuses.some((campus) => campus.campusId === targetTeam.campus_id) || (!candidates?.some((candidate) => candidate.couple_group_id === recordId && candidate.assignment_eligible) && !detail.counselor)) return invalid("Choose an eligible same-campus Couple.");
+  const { error } = await ensureAndAssign(supabase, recordId, targetGroupId, null, "counselor");
+  if (error) return safeMutationError();
   revalidatePath(`/people/${recordId}`); revalidatePath("/people"); return { success: true };
 }
 
@@ -408,7 +419,7 @@ export async function assignCoach(formData: FormData): Promise<ActionResult> {
   const target = targetResult.data;
   const recordValid = !recordResult.error && record?.group_type === "counselor_team" && record.active;
   const targetValid = !targetResult.error && target?.group_type === "coach_team" && target.active;
-  if (!recordValid || !targetValid) {
+  if (!recordValid || !targetValid || !teamsShareCampus([record?.campus_id], [target?.campus_id])) {
     return invalid("Choose a Coach team.");
   }
 
@@ -425,38 +436,17 @@ export async function assignCoach(formData: FormData): Promise<ActionResult> {
   return { success: true };
 }
 
-export async function assignCoachToCampusLead(formData: FormData): Promise<ActionResult> {
-  const campusLeadGroupId = formValue(formData, "recordId");
-  const coachGroupId = formValue(formData, "targetGroupId");
-  if (!campusLeadGroupId || !coachGroupId) return invalid("Choose a Coach team.");
-  const writeBlock = await viewAsWriteBlockMessage();
-  if (writeBlock) return invalid(writeBlock);
-  await requireOneOfWorkspaces(["admin", "campus_lead"], `/people/${campusLeadGroupId}`);
-  const supabase = await createServerSupabaseClient();
-  if (!await activeTeam(supabase, campusLeadGroupId, "campus_lead_team") || !await activeTeam(supabase, coachGroupId, "coach_team")) return invalid("Choose a Coach team.");
-  const { error } = await (supabase as unknown as CampusLeadCoachRpcClient).rpc("assign_campus_lead_coach", { target_campus_lead_group_id: campusLeadGroupId, target_coach_group_id: coachGroupId });
-  if (error) return safeMutationError();
-  revalidatePath(`/people/${campusLeadGroupId}`); revalidatePath(`/people/${coachGroupId}`); revalidatePath("/people"); return { success: true };
-}
-
-export async function unassignCoachFromCampusLead(formData: FormData): Promise<ActionResult> {
-  const campusLeadGroupId = formValue(formData, "campusLeadGroupId");
-  const coachGroupId = formValue(formData, "coachGroupId");
-  if (!campusLeadGroupId || !coachGroupId) return invalid("Choose an assigned Coach team.");
-  const supabase = await authorize(campusLeadGroupId);
-  const { error } = await (supabase as unknown as OperationalUnassignRpcClient).rpc("unassign_campus_lead_coach", { target_campus_lead_group_id: campusLeadGroupId, target_coach_group_id: coachGroupId });
-  if (error) return safeMutationError();
-  revalidatePath(`/people/${campusLeadGroupId}`); revalidatePath(`/people/${coachGroupId}`); revalidatePath("/people");
-  return { success: true };
-}
-
 export async function assignCounselorToCoach(formData: FormData): Promise<ActionResult> {
   const coachGroupId = formValue(formData, "recordId");
   const counselorGroupId = formValue(formData, "targetGroupId");
   if (!coachGroupId || !counselorGroupId) return invalid("Choose a Counselor team.");
 
   const supabase = await authorize(coachGroupId);
-  if (!await activeTeam(supabase, coachGroupId, "coach_team") || !await activeTeam(supabase, counselorGroupId, "counselor_team")) {
+  const [coach, counselor] = await Promise.all([
+    activeTeamCampus(supabase, coachGroupId, "coach_team"),
+    activeTeamCampus(supabase, counselorGroupId, "counselor_team"),
+  ]);
+  if (!coach || !counselor || !teamsShareCampus([coach.campus_id], [counselor.campus_id])) {
     return invalid("Choose a Counselor team.");
   }
 

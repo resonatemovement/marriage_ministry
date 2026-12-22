@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Input } from "@/components/ui/input";
 import { showErrorToast, showSuccessToast } from "@/lib/toast";
 import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
+import { SettingsContentPanel } from "./settings-content-panel";
 
 import { saveIntakeAlertSettings } from "./intake-alert-settings-actions";
 import { INTAKE_ALERT_HOURS_MAX, INTAKE_ALERT_HOURS_MIN, type IntakeAlertSettings, type IntakeAlertSettingsErrors } from "./intake-alert-settings-model";
@@ -64,12 +65,7 @@ export function IntakeAlertSettingsForm({ initialSettings }: { initialSettings: 
     });
   }
 
-  return <section className="mt-7 rounded-lg border border-border bg-surface p-5">
-    <div>
-      <p className="font-heading text-xs font-extrabold uppercase tracking-widest text-brand-secondary">Intake Requests</p>
-      <h2 className="font-heading mt-1 text-2xl font-bold text-text-primary">Intake Request Alerts</h2>
-      <p className="mt-2 text-sm text-text-muted">Set elapsed-time thresholds for Intake Request follow-up. Values are whole hours, up to 720 hours (30 days).</p>
-    </div>
+  return <SettingsContentPanel sectionId="settings-intake-alerts" eyebrow="Intake Requests" title="Intake Request Alerts" description="Set elapsed-time thresholds for Intake Request follow-up. Values are whole hours, up to 720 hours (30 days).">
     <form onSubmit={submit} noValidate className="mt-5 grid gap-4 sm:grid-cols-2">
       {fields.map(([key, label, description]) => {
         const id = `intake-alert-${key}`;
@@ -92,5 +88,5 @@ export function IntakeAlertSettingsForm({ initialSettings }: { initialSettings: 
         <button type="submit" disabled={!dirty || !valid || pending} className="min-h-10 rounded-md bg-brand-primary px-5 text-sm font-semibold text-white transition hover:bg-brand-primary/90 disabled:cursor-not-allowed disabled:opacity-60">{pending ? "Saving..." : "Save Changes"}</button>
       </div>
     </form>
-  </section>;
+  </SettingsContentPanel>;
 }

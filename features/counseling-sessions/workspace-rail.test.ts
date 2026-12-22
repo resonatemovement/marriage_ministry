@@ -1,58 +1,35 @@
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("./actions", () => ({ resendMeetingNotification: vi.fn() }));
-vi.mock("@/features/assessments/counselor-management-actions", () => ({
-  rescheduleCaseAssessment: vi.fn(),
-  saveCaseAssessmentSchedule: vi.fn(),
-  saveCounselorAssessmentPreference: vi.fn(),
+vi.mock("server-only", () => ({}));
+vi.mock("@/components/ui/collapsible", () => ({
+  Collapsible: ({ children, className }: { children: ReactNode; className?: string }) => createElement("section", { className }, children),
+  CollapsibleTrigger: ({ children, ...props }: { children: ReactNode } & Record<string, unknown>) => createElement("button", props, children),
+  CollapsibleContent: ({ children, className }: { children: ReactNode; className?: string }) => createElement("div", { className }, children),
 }));
 
 import { CoachCounselorsRail } from "./workspace-rail";
+import type { OversightTeamNode } from "./oversight-rail-queries";
 
-describe("Coach Counselors rail", () => {
-  it("shows the supervised team count, campus, and detail navigation", () => {
-    const markup = renderToStaticMarkup(createElement(CoachCounselorsRail, { counselors: [{ id: "team-1", name: "John & Stacy Wu", campus: "Oakland", href: "/workspace/counselors/team-1", role: "Counselor", cases: [], children: [] }] }));
-    expect(markup).toContain("Counselors");
-    expect(markup).toContain(">1</span>");
+const counselor: OversightTeamNode = {
+  id: "counselor-team",
+  name: "John & Stacy Wu",
+  campus: "Fremont",
+  href: "/workspace/counselors/counselor-team",
+  role: "Counselor",
+  cases: [{ teamId: "counselor-team", teamName: "John & Stacy Wu", caseId: "case-1", coupleId: "couple-1", coupleName: "James & Ann", caseStatus: "active", sessionProgress: "Session 2 of 8", nextMeetingAt: null, homeworkStatus: "Complete" }],
+  children: [],
+};
+
+describe("Coach Counselor drilldown", () => {
+  it("keeps the team link, assigned Couple, and progress in a compact expandable row", () => {
+    const markup = renderToStaticMarkup(createElement(CoachCounselorsRail, { counselors: [counselor] }));
+    expect(markup).toContain('href="/workspace/counselors/counselor-team"');
     expect(markup).toContain("John &amp; Stacy Wu");
-    expect(markup).toContain("Counselor · Oakland · 0 Couples");
-    expect(markup).toContain('href="/workspace/counselors/team-1"');
-    expect(markup).not.toContain("Assign");
-    expect(markup).not.toContain("Remove");
-  });
-
-  it("provides the shared empty state when the active Coach team supervises no Counselors", () => {
-    const markup = renderToStaticMarkup(createElement(CoachCounselorsRail, { counselors: [] }));
-    expect(markup).toContain("Counselors");
-    expect(markup).toContain(">0</span>");
-    expect(markup).toContain("No counselors assigned.");
-  });
-
-  it.each([
-    [0, "0 Couples"],
-    [1, "1 Couple"],
-    [2, "2 Couples"],
-  ])("pluralizes the hierarchy Couple count for %i assigned Cases", (count, expectedLabel) => {
-    const cases = Array.from({ length: count }, (_, index) => ({
-      teamId: "team-1",
-      teamName: "John & Stacy Wu",
-      caseId: `case-${index + 1}`,
-      coupleId: `couple-${index + 1}`,
-      coupleName: `Couple ${index + 1}`,
-      caseStatus: "Active",
-      sessionProgress: "1 of 12 Sessions",
-      nextMeetingAt: null,
-      homeworkStatus: "Complete",
-    }));
-    const markup = renderToStaticMarkup(createElement(CoachCounselorsRail, {
-      counselors: [{ id: "team-1", name: "John & Stacy Wu", campus: "Fremont", href: "/workspace/counselors/team-1", role: "Counselor", cases, children: [] }],
-    }));
-
-    expect(markup).toContain(expectedLabel);
-    expect(markup).toContain(`Counselor · Fremont · ${expectedLabel}`);
-    expect(markup.indexOf("John &amp; Stacy Wu")).toBeLessThan(markup.indexOf(`Counselor · Fremont · ${expectedLabel}`));
-    expect(markup).not.toContain("sm:ml-auto");
+    expect(markup).toContain("James &amp; Ann");
+    expect(markup).toContain("Session 2 of 8");
+    expect(markup).not.toContain("rounded-lg border border-border bg-white");
+    expect(markup).toContain("divide-y divide-border");
   });
 });

@@ -12,13 +12,18 @@ function caseRow(couple_group_id: string, status: DashboardCase["status"], case_
 describe("Admin dashboard metrics", () => {
   it("returns real zero counts for an empty dataset", () => {
     const counts = calculateDashboardCounts([], []);
-    expect(counts).toMatchObject({ unassignedCouples: 0, activeCouples: 0, underReviewIntakes: 0, completedCouples: 0, currentCases: 0 });
+    expect(counts).toMatchObject({ unassignedCouples: 0, activeCouples: 0, newIntakeRequests: 0, underReviewIntakes: 0, openIntakeRequests: 0, completedCouples: 0, currentCases: 0 });
     expect(counts.workflow.every(({ count }) => count === 0)).toBe(true);
   });
 
   it("counts one Couple once and uses only its current assignment and status", () => {
     const counts = calculateDashboardCounts(["couple-1"], [caseRow("couple-1", "active", [activeAssignment])]);
     expect(counts).toMatchObject({ unassignedCouples: 0, activeCouples: 1, completedCouples: 0, currentCases: 1 });
+  });
+
+  it("does not count a matched Couple awaiting its Initial Meeting as Active or Completed", () => {
+    const counts = calculateDashboardCounts(["matched"], [caseRow("matched", "matched", [activeAssignment])]);
+    expect(counts).toMatchObject({ unassignedCouples: 0, activeCouples: 0, completedCouples: 0, currentCases: 1 });
   });
 
   it("counts multiple unique Couples by their current Case status and Counselor-of-record state", () => {
@@ -62,13 +67,17 @@ describe("Admin dashboard metrics", () => {
     expect(dashboardWorkflow(null).every(({ count }) => count === null)).toBe(true);
   });
 
-  it("routes the four metric cards to the matching Couple filters", () => {
+  it("routes all five metrics to matching status and Couple filters", () => {
     const counts = calculateDashboardCounts([], []);
     expect(dashboardMetrics(counts).map(({ href }) => href)).toEqual([
+      "/intake-requests?status=ready_for_review",
+      "/intake-requests?status=under_review",
       "/people?filter=couples&caseStatus=unassigned",
       "/people?filter=couples&caseStatus=active",
-      "/intake-requests?status=under_review",
       "/people?filter=couples&caseStatus=finished",
+    ]);
+    expect(dashboardMetrics(counts).map(({ label }) => label)).toEqual([
+      "New Intake Requests", "Under Review Intakes", "Unassigned Couples", "Active Couples", "Completed Couples",
     ]);
   });
 
@@ -81,9 +90,13 @@ describe("Admin dashboard metrics", () => {
   it("lets Campus Leads read the shared dashboard without granting Admin access", () => {
     expect(canReadSharedDashboard(["campus_lead"])).toBe(true);
     expect(canReadAdminDashboard(["campus_lead"])).toBe(false);
-    expect(dashboardMetrics(calculateDashboardCounts([], []), false).map(({ href }) => href)).toEqual([null, null, "/intake-requests?status=under_review", null]);
-    const metrics = dashboardMetrics(calculateDashboardCounts([], [], 3));
-    expect(metrics[2]).toMatchObject({ label: "Under Review Intakes", value: 3, valueLabel: "Intake Requests" });
+    expect(dashboardMetrics(calculateDashboardCounts([], []), false).map(({ href }) => href)).toEqual([
+      "/intake-requests?status=ready_for_review", "/intake-requests?status=under_review", null, null, null,
+    ]);
+    const metrics = dashboardMetrics(calculateDashboardCounts([], [], 3, 2, 4));
+    expect(metrics[0]).toMatchObject({ label: "New Intake Requests", value: 2, valueLabel: "Intake Requests" });
+    expect(metrics[1]).toMatchObject({ label: "Under Review Intakes", value: 3, valueLabel: "Intake Requests" });
+    expect(calculateDashboardCounts([], [], 3, 2, 4).openIntakeRequests).toBe(9);
   });
 
   it("deduplicates the same actionable request/couple item without collapsing distinct actions", () => {
@@ -110,6 +123,14 @@ describe("Admin dashboard metrics", () => {
     ]);
     expect(result.find(({ title }) => title === "Invitation · Onboarding incomplete")?.detail).toContain("Alex Lee");
     expect(intakeAttentionItems([])).toEqual([]);
+  });
+
+  it("puts new Intake requests before other Attention items so they are immediately visible", () => {
+    const base = { campusName: "Hayward", elapsedHours: 1, incompletePartners: [] };
+    expect(intakeAttentionItems([
+      { ...base, requestId: "stalled", alertType: "stalled_under_review" },
+      { ...base, requestId: "new", alertType: "new_ready_for_review" },
+    ]).map(({ title }) => title)).toEqual(["New Intake Request", "Under Review · Stalled"]);
   });
 
   it("documents the Campus Lead aggregate RPC as identity-free and scope-checked", () => {

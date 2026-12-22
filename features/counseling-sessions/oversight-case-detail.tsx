@@ -6,6 +6,8 @@ import { counselingProgressPercent } from "./presentation";
 import type { CounselingOversightProgress } from "./oversight-queries";
 import type { CounselingOversightIdentity } from "./oversight-queries";
 
+import { PageContainer } from "@/components/layout/page-container";
+
 export function OversightCaseDetail({ item, identity }: { item: CounselingOversightProgress; identity: CounselingOversightIdentity | null }) {
   const nextMeeting = item.nextMeetingAt
     ? new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeStyle: "short", timeZone: "America/Los_Angeles" }).format(new Date(item.nextMeetingAt))
@@ -13,7 +15,7 @@ export function OversightCaseDetail({ item, identity }: { item: CounselingOversi
   const progress = counselingProgressPercent(item.sessionProgress, item.caseStatus === "finished");
   const status = counselingStatusLabel(item.caseStatus, true, false) ?? item.caseStatus;
   const coupleName = identity?.coupleName ?? item.coupleName;
-  return <main className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10">
+  return <PageContainer width="standard">
     <Breadcrumb className="mb-5"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/workspace">Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{coupleName}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
     <CounselingCaseOverview
       coupleName={coupleName}
@@ -33,5 +35,5 @@ export function OversightCaseDetail({ item, identity }: { item: CounselingOversi
       <aside className="space-y-4"><Card className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Homework completion</p><p className="font-heading mt-2 text-base font-bold text-text-primary">{item.homeworkStatus}</p></Card><Card className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counselor of record</p><p className="font-heading mt-2 text-base font-bold text-text-primary">{item.teamName}</p></Card></aside>
     </section>
     <p className="mt-4 text-xs text-text-muted">This oversight view contains progress summaries only. Counseling notes, Homework answers, and participant responses are not available here.</p>
-  </main>;
+  </PageContainer>;
 }

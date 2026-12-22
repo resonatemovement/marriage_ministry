@@ -7,6 +7,8 @@ import { getProfilePhotoUrl } from "@/lib/storage/profile-photo";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+import { PageContainer } from "@/components/layout/page-container";
+
 export default async function ProfileRoute() {
   const { identity, workspace } = await requireDefaultWorkspace("/profile");
   const supabase = identity.isImpersonating ? createServiceRoleSupabaseClient() : await createServerSupabaseClient();
@@ -22,7 +24,7 @@ export default async function ProfileRoute() {
   const photoUrl = await getProfilePhotoUrl(profile.photo_path);
 
   return <WorkspaceShell workspace={workspace} activeHref="/profile" identity={identity}>
-    <main className="mx-auto max-w-6xl p-5 sm:p-8">
+    <PageContainer className="max-w-6xl">
       <h1 className="font-heading text-3xl font-bold text-text-primary">My profile</h1>
       <p className="mt-2 text-sm text-text-muted">
         {identity.isImpersonating ? "Profile details are shown in read-only impersonation mode." : "Update your name, phone, and required photo. Email and campus are managed by Resonate."}
@@ -39,7 +41,7 @@ export default async function ProfileRoute() {
         </section>
         : <ProfileEdit profileId={profile.id} firstName={profile.first_name} lastName={profile.last_name} phone={profile.phone ?? ""} email={profile.email ?? "Not provided"} campus={profile.campus?.name ?? "Campus not assigned"} hasPhoto={Boolean(profile.photo_path)} photoUrl={photoUrl} />}
       </div>
-    </main>
+    </PageContainer>
   </WorkspaceShell>;
 }
 

@@ -4,7 +4,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ClearableSearchInput } from "@/components/ui/clearable-search-input";
 import { SegmentedNavigation, segmentedNavigationItemClassName } from "@/components/ui/segmented-navigation";
+import { layoutSpacing } from "@/components/layout/spacing";
 import { filterDashboardAvailabilityTeams, teamAvailabilityDetailHref, teamAvailabilityListHref, teamCoupleCountLabel, type DashboardAvailabilityTeam, type TeamAvailabilityView } from "./team-availability";
+
+import { PageContainer } from "@/components/layout/page-container";
 
 const views: readonly { id: TeamAvailabilityView; label: string }[] = [
   { id: "available", label: "Accepting · 0 Couples" },
@@ -13,7 +16,7 @@ const views: readonly { id: TeamAvailabilityView; label: string }[] = [
 
 function TeamRow({ team, view, search }: { team: DashboardAvailabilityTeam; view: TeamAvailabilityView; search: string }) {
   return <Link href={teamAvailabilityDetailHref(team.id, view, search)} aria-label={`Open ${team.name} team details`} className="group block rounded-lg focus-visible:outline-none focus-visible:bg-sidebar-accent">
-    <Card className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 p-4 transition-colors group-hover:border-brand-primary/40 group-hover:bg-surface-muted group-focus-visible:bg-sidebar-accent sm:gap-6 sm:px-5">
+    <Card className={`grid grid-cols-[minmax(0,1fr)_auto] items-center ${layoutSpacing.comparableCardGap} ${layoutSpacing.compactCardPadding} transition-colors group-hover:border-brand-primary/40 group-hover:bg-surface-muted group-focus-visible:bg-sidebar-accent sm:gap-6 sm:px-5`}>
       <div className="min-w-0">
         <p className="truncate font-heading font-bold text-text-primary">{team.name}</p>
         <p className="mt-1 text-sm text-text-muted">{team.role} <span aria-hidden="true">·</span> {team.campus ?? "Campus not assigned"}</p>
@@ -30,11 +33,11 @@ function TeamRow({ team, view, search }: { team: DashboardAvailabilityTeam; view
 
 export function TeamAvailabilityList({ teams, view, search, error = false }: { teams: readonly DashboardAvailabilityTeam[] | null; view: TeamAvailabilityView; search: string; error?: boolean }) {
   const filtered = teams ? filterDashboardAvailabilityTeams(teams, view, search) : [];
-  return <main className="mx-auto max-w-[1500px] p-5 sm:p-8 lg:p-10">
+  return <PageContainer width="wide">
     <nav aria-label="Breadcrumb" className="mb-4 text-sm text-text-muted"><ol className="flex items-center gap-2"><li><Link href="/dashboard" className="text-brand-primary hover:underline">Dashboard</Link></li><li aria-hidden="true">/</li><li aria-current="page" className="font-medium text-text-primary">Team Availability</li></ol></nav>
     <header><p className="font-heading text-xs font-extrabold uppercase tracking-widest text-brand-secondary">Dashboard</p><h1 className="font-heading mt-1 text-2xl font-bold text-text-primary">Team Availability</h1><p className="mt-2 text-sm text-text-muted">Active Campus Lead, Coach, and Counselor teams, ordered by directly assigned Couples.</p></header>
 
-    <Card className="mt-7 p-5">
+    <Card className={`${layoutSpacing.majorSection} ${layoutSpacing.summaryCardPadding}`}>
       <SegmentedNavigation label="Team availability filters">{views.map((item) => <Link key={item.id} aria-current={view === item.id ? "page" : undefined} href={teamAvailabilityListHref(item.id, search)} className={segmentedNavigationItemClassName(view === item.id)}>{item.label}</Link>)}</SegmentedNavigation>
       <form action="/dashboard/team-availability" method="get" className="mt-4 flex flex-col gap-3 sm:flex-row">
         {view === "all" ? <input type="hidden" name="view" value="all" /> : null}
@@ -45,5 +48,5 @@ export function TeamAvailabilityList({ teams, view, search, error = false }: { t
 
     <div className="mt-6 hidden grid-cols-[minmax(0,1fr)_auto] gap-4 px-5 text-xs font-semibold uppercase tracking-wide text-text-muted sm:grid sm:gap-6"><p>Team</p><p className="min-w-36 text-right">Dedicated Couples</p></div>
     {error ? <Card className="mt-3 p-8 text-center" role="status"><h2 className="font-heading font-bold text-text-primary">Team Availability is temporarily unavailable</h2><p className="mt-2 text-sm text-text-muted">Please try again shortly.</p></Card> : filtered.length ? <div className="mt-3 space-y-3">{filtered.map((team) => <TeamRow key={team.id} team={team} view={view} search={search} />)}</div> : <Card className="mt-3 p-8 text-center"><h2 className="font-heading font-bold text-text-primary">{teams?.length ? "No teams match these filters" : "No teams are available"}</h2><p className="mt-2 text-sm text-text-muted">{view === "available" ? "Teams accepting new Couples with no direct assignments will appear here." : "Active counseling teams in your authorized scope will appear here."}</p></Card>}
-  </main>;
+  </PageContainer>;
 }

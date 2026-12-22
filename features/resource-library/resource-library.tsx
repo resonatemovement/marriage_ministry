@@ -1,5 +1,8 @@
 "use client";
 
+import { PageContainer } from "@/components/layout/page-container";
+import { layoutSpacing } from "@/components/layout/spacing";
+
 import { useEffect, useMemo, useState } from "react";
 import { FolderOpen, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -111,7 +114,7 @@ export function ResourceLibrary({ initialResources, initialCount, initialError, 
   }
 
   return (
-    <main className="mx-auto max-w-[1500px] p-5 sm:p-8 lg:p-10">
+    <PageContainer width="wide">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="font-heading text-xs font-extrabold uppercase tracking-widest text-brand-secondary">Marriage Ministry</p>
@@ -121,7 +124,7 @@ export function ResourceLibrary({ initialResources, initialCount, initialError, 
         <button type="button" onClick={() => { setReplacement(null); setUploadOpen(true); }} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primary/90 focus-visible:bg-brand-secondary"><Plus className="size-4" aria-hidden="true" />Upload Resource</button>
       </div>
 
-      <Card className="mt-7 p-4 sm:p-5">
+      <Card className={`${layoutSpacing.majorSection} ${layoutSpacing.compactCardPadding} sm:p-5`}>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
           <ClearableSearchInput label="Search resources" value={search} onValueChange={setSearch} placeholder="Search resources..." />
           {isAdmin ? <div role="group" aria-label="Resource status" className={segmentedNavigationTrackClassName}>
@@ -142,6 +145,6 @@ export function ResourceLibrary({ initialResources, initialCount, initialError, 
 
       <ResourceUploadSheet open={uploadOpen} onOpenChange={(open) => { if (!open) { setUploadOpen(false); setReplacement(null); } }} replacement={replacement} onFinished={uploadFinished} />
       <ResourceDetailSheet key={selected?.id ?? "closed"} item={selected} isAdmin={isAdmin} onClose={() => setSelected(null)} onChanged={refreshLibrary} onReplace={beginReplacement} onDeleted={() => { setSelected(null); void refreshLibrary(); }} />
-    </main>
+    </PageContainer>
   );
 }

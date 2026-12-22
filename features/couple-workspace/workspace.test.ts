@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/image", () => ({ default: ({ unoptimized, ...props }: Record<string, unknown>) => { void unoptimized; return createElement("img", props); } }));
 vi.mock("next/image", () => ({ default: (props: Record<string, unknown>) => createElement("img", props) }));
 vi.mock("@/features/counseling-sessions/meeting-realtime", () => ({ MeetingRealtime: ({ caseId }: { caseId: string }) => createElement("i", { "data-meeting-case": caseId }) }));
 vi.mock("@/features/counseling-sessions/case-lifecycle-realtime", () => ({ CaseLifecycleRealtime: ({ caseId }: { caseId: string }) => createElement("i", { "data-lifecycle-case": caseId }) }));
@@ -29,6 +30,18 @@ const data = {
 const formattedMeeting = (startsAt: string) => new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(startsAt));
 
 describe("CoupleWorkspace", () => {
+  it("keeps the assigned team compact and links to the authorized case contact detail", () => {
+    const html = renderToStaticMarkup(createElement(CoupleWorkspace, {
+      data,
+      prepareEnrich: null,
+    }));
+    expect(html).toContain("Counselor Team");
+    expect(html).toContain('href="/workspace/contacts/case-1/counselor-team"');
+    expect(html).not.toContain("adam@example.test");
+    expect(html).not.toContain("Lynda Carter");
+    expect(html).toContain('href="/workspace/contacts/case-1/counselor-team"');
+  });
+
   it("replaces the four overview cards with one completed-program review card", () => {
     const html = renderToStaticMarkup(createElement(CoupleWorkspace, {
       data: { ...data, status: "finished", completed: true, currentSession: null, homework: null, nextMeeting: null },
@@ -40,6 +53,8 @@ describe("CoupleWorkspace", () => {
     expect(html).toContain('href="/workspace/sessions"');
     expect(html).toContain("Review Session Material");
     expect(html).toContain(">Current Session</p>");
+    expect(html).toContain("Counseling Team");
+    expect(html).toContain('href="/workspace/contacts/case-1/counselor-team"');
     expect(html).not.toContain(">Homework</p>");
     expect(html).not.toContain(">Next Meeting</p>");
     expect(html).not.toContain(">Counseling Progress</p>");
@@ -57,7 +72,7 @@ describe("CoupleWorkspace", () => {
     }));
     expect(html).not.toContain("Congratulations!");
     expect(html).toContain(">Current Session</p>");
-    expect(html).toContain("Session access will appear when your first Session is scheduled.");
+    expect(html).toContain("Your counseling team will add Session access when your first Session is scheduled.");
     expect(html).not.toContain("Homework status unavailable");
     expect(html).not.toContain(">Open Session</a>");
     expect(html).toContain(">Upcoming Meeting</p>");
@@ -147,7 +162,7 @@ describe("CoupleWorkspace", () => {
     expect(html).toContain("Initial Meeting");
     expect(html).toContain("In Progress");
     expect(html).toContain(formattedMeeting(data.nextMeeting.startsAt));
-    expect(html).toContain("Session access will appear when your first Session is scheduled.");
+    expect(html).toContain("Your counseling team will add Session access when your first Session is scheduled.");
     expect(html).not.toContain("Homework will appear when your first Session begins.");
     expect(html).not.toContain("Homework status unavailable");
     expect(html).not.toContain("Your response");

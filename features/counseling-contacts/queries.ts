@@ -127,7 +127,7 @@ export async function getCurrentCoupleCounselor(caseId?: string, suppliedClient?
   }
 
   const { data, error } = await suppliedClient.from("case_assignments")
-    .select("assigned_group_id,assigned_group:groups!case_assignments_assigned_group_id_fkey(name,group_type,group_members(ended_at,profile:profiles(first_name,last_name,email)),invitations(first_name,last_name,email,status))")
+    .select("assigned_group_id,assigned_group:groups!case_assignments_assigned_group_id_fkey(name,group_type,group_members(ended_at,member_position,profile:profiles(first_name,last_name)),invitations(id,member_position,first_name,last_name,email,status))")
     .eq("counseling_case_id", caseId).eq("assignment_type", "counselor").is("ended_at", null)
     .order("started_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error("Couple Workspace is unavailable");

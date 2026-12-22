@@ -7,6 +7,11 @@ import { buildPeopleBreadcrumbs, parsePeopleTrail, PeopleBreadcrumbs, peopleDeta
 const detail = (id: string, name: string) => ({ id, name } as never);
 
 describe("People navigation breadcrumbs", () => {
+  it("renders separators only between breadcrumb items", () => {
+    const markup = renderToStaticMarkup(createElement(PeopleBreadcrumbs, { items: [{ label: "People & Teams", href: "/people" }, { label: "Jordan & Casey", current: true }] }));
+    expect(markup).not.toMatch(/<span[^>]*aria-hidden="true"[^>]*>\/<\/span><a/);
+    expect(markup.match(/aria-hidden="true"/g)).toHaveLength(1);
+  });
   it("uses a canonical direct-entry fallback", () => {
     expect(buildPeopleBreadcrumbs(detail("11111111-1111-1111-1111-111111111111", "Couple"), [], [])).toEqual([{ label: "People & Teams", href: "/people" }, { label: "Couple", current: true }]);
   });

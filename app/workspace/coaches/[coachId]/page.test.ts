@@ -4,14 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   workspace: "campus_lead" as "campus_lead" | "coach",
-  coaches: [{ id: "coach-1", name: "Fremont Coaches", campus: "Fremont" }],
+  teams: [{ team_id: "coach-1", team_type: "coach_team", team_name: "Fremont Coaches" }],
   detail: { id: "coach-1", kind: "group", type: "coaches", name: "Fremont Coaches" },
 }));
 
 vi.mock("next/navigation", () => ({ notFound: vi.fn(() => { throw new Error("not found"); }), redirect: vi.fn((href: string) => { throw new Error(`redirect:${href}`); }) }));
 vi.mock("@/features/people/people-teams-realtime", () => ({ PeopleTeamsRealtime: () => null }));
 vi.mock("@/lib/auth/session", () => ({ requireActiveWorkspace: vi.fn(async () => ({ identity: { id: "lead", displayName: "Campus Lead", roles: [mocks.workspace], workspaces: [mocks.workspace] }, workspace: mocks.workspace })) }));
-vi.mock("@/features/counseling-sessions/workspace-queries", () => ({ getCurrentCampusLeadCoaches: vi.fn(async () => mocks.coaches) }));
+vi.mock("@/features/campus-lead/oversight-queries", () => ({ getCurrentCampusLeadTeamDirectory: vi.fn(async () => ({ campusIds: ["campus-a"], teams: mocks.teams })) }));
 vi.mock("@/features/counseling-sessions/oversight-queries", () => ({ getCounselingOversightProgress: vi.fn(async () => []) }));
 vi.mock("@/features/counseling-sessions/oversight-rail-queries", () => ({ getOversightCounselorNodes: vi.fn(async () => []) }));
 vi.mock("@/features/people/detail-queries", () => ({ getSupervisedTeamDetail: vi.fn(async () => mocks.detail) }));
@@ -23,7 +23,7 @@ import CounselingCoachDetailRoute from "./page";
 describe("Counseling Coach detail route", () => {
   it("keeps an assigned Coach detail in the Counseling Workspace breadcrumb context", async () => {
     mocks.workspace = "campus_lead";
-    mocks.coaches = [{ id: "coach-1", name: "Fremont Coaches", campus: "Fremont" }];
+    mocks.teams = [{ team_id: "coach-1", team_type: "coach_team", team_name: "Fremont Coaches" }];
     const markup = renderToStaticMarkup(await CounselingCoachDetailRoute({ params: Promise.resolve({ coachId: "coach-1" }) }));
     expect(markup).toContain("Coach detail");
     expect(markup).toContain("Workspace");
@@ -38,7 +38,7 @@ describe("Counseling Coach detail route", () => {
 
   it("rejects a Coach outside the signed-in Campus Lead's assignments and non-Campus-Lead workspaces", async () => {
     mocks.workspace = "campus_lead";
-    mocks.coaches = [];
+    mocks.teams = [];
     await expect(CounselingCoachDetailRoute({ params: Promise.resolve({ coachId: "coach-1" }) })).rejects.toThrow("not found");
     mocks.workspace = "coach";
     await expect(CounselingCoachDetailRoute({ params: Promise.resolve({ coachId: "coach-1" }) })).rejects.toThrow("redirect:/workspace");

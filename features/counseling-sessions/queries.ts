@@ -40,7 +40,7 @@ export async function getCounselingSessionCards(workspace?: WorkspaceId, targetC
   if (campusLeadScope && campusLeadScope.caseIds.length === 0) return [];
   if (coachScope && coachScope.caseIds.length === 0) return [];
   if (counselorImpersonation && counselorImpersonation.caseIds.length === 0) return [];
-  const caseQuery = supabase.from("counseling_cases").select("id,status,case_assignments(ended_at,assignment_type,assigned_group:groups!case_assignments_assigned_group_id_fkey(id,name,group_type,group_members(ended_at,profile:profiles(first_name,last_name,email)),invitations(first_name,last_name,email,status)))");
+  const caseQuery = supabase.from("counseling_cases").select("id,status,case_assignments(ended_at,assignment_type,assigned_group:groups!case_assignments_assigned_group_id_fkey(id,name,group_type,group_members(ended_at,member_position,profile:profiles(id,first_name,last_name,email)),invitations(id,member_position,first_name,last_name,email,status)))");
   const meetingsQuery = supabase.from("case_session_meetings").select("id,counseling_case_id,session_id,case_session_id,starts_at,ends_at,location,completed_at,created_at");
   const caseSessionsQuery = supabase.from("case_sessions").select("id,counseling_case_id,session_id,actual_sequence,template_sequence_number,title,status,is_final,homework_assignment_revision_id,material_released_at,homework_released_at");
   const homeworkAssignmentsQuery = supabase.from("homework_assignments").select("counseling_case_id,homework_assignment_revisions(id,ended_at,homework_participant_progress(id,profile_id,status))").is("unassigned_at", null);

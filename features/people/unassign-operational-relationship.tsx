@@ -8,17 +8,15 @@ import { UserMinus } from "lucide-react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-import { unassignCoachFromCampusLead, unassignCounselorFromCoach } from "./detail-actions";
+import { unassignCounselorFromCoach } from "./detail-actions";
 
-type Relationship = "campus-lead-coach" | "coach-counselor";
-
-export function UnassignOperationalRelationship({ relationship, sourceId, sourceName, targetId, targetName, open = false, onOpenChange, menuOnly = false }: { relationship: Relationship; sourceId: string; sourceName: string; targetId: string; targetName: string; open?: boolean; onOpenChange?: (open: boolean) => void; menuOnly?: boolean }) {
+export function UnassignOperationalRelationship({ sourceId, sourceName, targetId, targetName, open = false, onOpenChange, menuOnly = false }: { sourceId: string; sourceName: string; targetId: string; targetName: string; open?: boolean; onOpenChange?: (open: boolean) => void; menuOnly?: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const submit = relationship === "campus-lead-coach" ? unassignCoachFromCampusLead : unassignCounselorFromCoach;
-  const sourceField = relationship === "coach-counselor" ? "coachGroupId" : "campusLeadGroupId";
-  const targetField = relationship === "campus-lead-coach" ? "coachGroupId" : "counselorGroupId";
-  const title = relationship === "campus-lead-coach" ? "Unassign Coach" : "Unassign Counselor";
+  const sourceField = "coachGroupId";
+  const targetField = "counselorGroupId";
+  const title = "Unassign Counselor";
+  const submit = unassignCounselorFromCoach;
 
   if (menuOnly) return <DropdownMenuItem variant="destructive" onSelect={() => onOpenChange?.(true)}>
       <UserMinus className="size-4" aria-hidden="true" />
@@ -37,7 +35,7 @@ export function UnassignOperationalRelationship({ relationship, sourceId, source
           startTransition(async () => {
             const result = await submit(new FormData(event.currentTarget));
             if ("error" in result) { showErrorToast(result.error); return; }
-            showSuccessToast(relationship === "campus-lead-coach" ? "Coach unassigned successfully." : "Counselor unassigned successfully.");
+            showSuccessToast("Counselor unassigned successfully.");
             onOpenChange?.(false);
             router.refresh();
           });

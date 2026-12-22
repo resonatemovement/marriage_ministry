@@ -7,9 +7,9 @@ const meeting = { id: "meeting", sessionId: "two", caseSessionId: "couple-sessio
 const active = { id: "couple-session", sessionId: "two", actualSequence: 1, templateSequence: 2, title: "Communication", status: "active" as const, isFinal: false, homeworkAssignmentRevisionId: "homework-revision", materialReleasedAt: "2026-10-10T00:00:00Z", homeworkReleasedAt: "2026-10-10T00:00:00Z" };
 
 describe("Counseling Sessions card presentation", () => {
-  it("uses a responsive grid with no more than two columns", () => {
+  it("stacks session cards in one column at every breakpoint", () => {
     expect(counselingSessionsGridClassName).toContain("grid-cols-1");
-    expect(counselingSessionsGridClassName).toContain("sm:grid-cols-2");
+    expect(counselingSessionsGridClassName).not.toMatch(/(?:sm|md|lg):grid-cols-[2-9]/);
     expect(counselingSessionsGridClassName).not.toContain("grid-cols-3");
   });
 

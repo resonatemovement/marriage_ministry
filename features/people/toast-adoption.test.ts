@@ -46,7 +46,7 @@ describe("People & Teams toast feedback", () => {
     }
     expect(assignedCouples).toContain('"Couple assigned successfully."');
     expect(unassignCase).toContain('"Counselor unassigned successfully."');
-    expect(unassignRelationship).toContain('"Coach unassigned successfully."');
+    expect(unassignRelationship).toContain('"Counselor unassigned successfully."');
   });
 
   it("keeps lifecycle confirmations and redirects while sending operation feedback through toasts", () => {

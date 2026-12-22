@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/image", () => ({ default: ({ unoptimized, ...props }: Record<string, unknown>) => { void unoptimized; return createElement("img", props); } }));
 vi.mock("@/components/ui/tabs", async (importOriginal) => {
   const tabs = await importOriginal<typeof import("@/components/ui/tabs")>();
   return {
@@ -65,6 +66,10 @@ describe("team counseling progress cards", () => {
     expect(markup).toContain("Counselor · Fremont · 0 Couples");
     expect(markup).toContain("break-words text-xs text-text-muted");
     expect(markup).toContain('aria-label="Expand Counselor team Counselor Team Name"');
+    expect(markup).toContain('href="/people/counselor-team"');
+    expect(markup).not.toContain("Counselor Member");
+    expect(markup).not.toContain("member@example.test");
+    expect(markup).not.toContain("https://photos.example.test/member.avif");
     expect(markup).toContain('href="/people/counselor-team"');
     expect(markup).toContain("No active Couples assigned to this team.");
   });

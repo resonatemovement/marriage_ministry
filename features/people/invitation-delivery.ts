@@ -87,3 +87,21 @@ export async function authIdentityMatchesInvitation(authUserId: string, email: s
   const result = await admin.auth.admin.getUserById(authUserId);
   return !result.error && result.data.user?.email?.toLowerCase() === email.toLowerCase();
 }
+
+/** Keep the pending identity ID; rotate its password and recovery token before the new address is published. */
+export async function correctPendingInvitationAuthIdentity(authUserId: string, oldEmail: string, newEmail: string) {
+  await assertViewAsWritesAllowed();
+  const { url } = getSupabaseEnvironment();
+  const admin = createClient(url, requiredSecretKey(), { auth: { autoRefreshToken: false, persistSession: false } });
+  const current = await admin.auth.admin.getUserById(authUserId);
+  if (current.error || current.data.user?.email?.toLowerCase() !== oldEmail) return { success: false as const, changed: false };
+  const updated = await admin.auth.admin.updateUserById(authUserId, { email: newEmail, password: internalPassword(), email_confirm: true });
+  if (updated.error || updated.data.user?.email?.toLowerCase() !== newEmail) {
+    const verified = await admin.auth.admin.getUserById(authUserId);
+    return { success: false as const, changed: Boolean(verified.error || verified.data.user?.email?.toLowerCase() !== oldEmail) };
+  }
+  // Generating a replacement recovery token invalidates the previously delivered link without sending mail.
+  const rotated = await admin.auth.admin.generateLink({ type: "recovery", email: newEmail });
+  if (rotated.error) return { success: false as const, changed: true };
+  return { success: true as const, changed: true };
+}

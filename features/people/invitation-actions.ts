@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireWorkspace } from "@/lib/auth/session";
+import { requireOneOfWorkspaces, requireWorkspace } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 
@@ -22,6 +22,9 @@ type DeliveryRpcClient = {
   rpc(name: "record_invitation_delivery", args: { target_invitation_id: string; target_auth_user_id: string | null; succeeded: boolean; failure_category: string | null }): Promise<{ error: { message: string } | null }>;
   rpc(name: "record_invitation_resend", args: { target_invitation_id: string }): Promise<{ error: { message: string } | null }>;
   rpc(name: "record_invitation_setup_resend", args: { target_invitation_id: string }): Promise<{ error: { message: string } | null }>;
+  rpc(name: "record_campus_lead_invitation_auth_identity", args: { target_invitation_id: string; target_auth_user_id: string }): Promise<{ error: { message: string } | null }>;
+  rpc(name: "record_campus_lead_invitation_delivery", args: { target_invitation_id: string; target_auth_user_id: string | null; succeeded: boolean; failure_category: string | null }): Promise<{ error: { message: string } | null }>;
+  rpc(name: "record_campus_lead_invitation_resend", args: { target_invitation_id: string }): Promise<{ error: { message: string } | null }>;
 };
 type InvitationRpcClient = DeliveryRpcClient & {
   rpc(name: "create_invitations", args: { payload: Record<string, unknown> }): Promise<{ data: { invitation_ids: string[]; group_id: string | null } | null; error: { message: string } | null }>;
@@ -73,12 +76,41 @@ function safelyRestartable(
 }
 
 export async function resendPeopleInvitation(invitationId: string): Promise<{ success: true; name: string } | { error: string; recoveryRequired?: boolean }> {
-  await requireWorkspace("admin", "/people");
+  const identity = await requireOneOfWorkspaces(["admin", "campus_lead"], "/people");
   const writeBlock = await viewAsWriteBlockMessage();
   if (writeBlock) return { error: writeBlock };
   const client = (await createServerSupabaseClient()) as unknown as ResendClient;
-  const { data: invitation, error } = await client.from("invitations").select("id,email,first_name,last_name,status,group_id,campus_id,intended_role,auth_user_id").eq("id", invitationId).maybeSingle();
+  const campusLeadOnly = identity.roles.includes("campus_lead") && !identity.roles.includes("admin") && !identity.roles.includes("super_admin");
+  const invitationRead = campusLeadOnly
+    ? await (client as unknown as { rpc(name: "get_campus_lead_invitation_for_resend", args: { target_invitation_id: string }): Promise<{ data: InvitationRow[] | null; error: { message: string } | null }> }).rpc("get_campus_lead_invitation_for_resend", { target_invitation_id: invitationId })
+    : await client.from("invitations").select("id,email,first_name,last_name,status,group_id,campus_id,intended_role,auth_user_id").eq("id", invitationId).maybeSingle();
+  const invitation = Array.isArray(invitationRead.data) ? invitationRead.data[0] ?? null : invitationRead.data;
+  const error = invitationRead.error;
   if (error || !invitation || invitation.status !== "pending") return { error: "This invitation is no longer available to resend." };
+  if (campusLeadOnly) {
+    if (!invitation.group_id || !["couple", "coach", "counselor"].includes(invitation.intended_role)) return { error: "This invitation is not eligible for Campus Lead resend." };
+    if (invitation.auth_user_id && !await authIdentityMatchesInvitation(invitation.auth_user_id, invitation.email)) return { error: "This invitation requires account recovery or resume assistance." , recoveryRequired: true };
+    const result = invitation.auth_user_id
+      ? await sendActivationForExistingAuthIdentity(invitation.email).then((delivery) => delivery.success
+        ? { success: true as const, authUserId: invitation.auth_user_id! }
+        : { success: false as const, category: delivery.category, authUserId: invitation.auth_user_id })
+      : await createAuthIdentityAndSendActivation(invitation.email);
+    if (result.authUserId) {
+      const recordedIdentity = await client.rpc("record_campus_lead_invitation_auth_identity", { target_invitation_id: invitation.id, target_auth_user_id: result.authUserId });
+      if (recordedIdentity.error) return { error: "The invitation remains pending, but its account setup could not be recorded." };
+    }
+    const delivery = await client.rpc("record_campus_lead_invitation_delivery", {
+      target_invitation_id: invitation.id,
+      target_auth_user_id: result.authUserId,
+      succeeded: result.success,
+      failure_category: result.success ? null : result.category,
+    });
+    if (delivery.error || !result.success) return { error: deliveryError(result.success ? "provider_unavailable" : result.category) };
+    const resend = await client.rpc("record_campus_lead_invitation_resend", { target_invitation_id: invitation.id });
+    if (resend.error) return { error: "The activation email was sent, but its delivery record could not be updated." };
+    revalidatePath("/people");
+    return { success: true, name: `${invitation.first_name} ${invitation.last_name}`.trim() || invitation.email };
+  }
   const profileState: [
     { data: RestartableProfile | null; error: { message: string } | null },
     { data: { role: string }[] | null; error: { message: string } | null },

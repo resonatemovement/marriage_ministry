@@ -6,13 +6,15 @@ import { getIntakeRequestDetail } from "@/features/intake-requests/queries";
 import { getIntakeEmailNotificationRecipients } from "@/features/intake-requests/email-notification-data";
 import { getIntakeCoupleInvitationStatuses } from "@/features/intake-requests/couple-invitation-data";
 import { requireOneOfWorkspaces } from "@/lib/auth/session";
+import { intakeDetailBreadcrumbs } from "@/features/intake-requests/breadcrumbs";
+import { coupleDisplayName } from "@/features/intake-requests/model";
 
-export default async function IntakeRequestDetailRoute({ params }: { params: Promise<{ requestId: string }> }) {
-  const [identity, { requestId }] = await Promise.all([requireOneOfWorkspaces(["admin", "campus_lead"], "/intake-requests"), params]);
+export default async function IntakeRequestDetailRoute({ params, searchParams }: { params: Promise<{ requestId: string }>; searchParams: Promise<{ returnTo?: string }> }) {
+  const [identity, { requestId }, { returnTo }] = await Promise.all([requireOneOfWorkspaces(["admin", "campus_lead"], "/intake-requests"), params, searchParams]);
   const request = await getIntakeRequestDetail(requestId); if (!request) notFound();
   const emailRecipients = await getIntakeEmailNotificationRecipients(requestId); if (!emailRecipients) notFound();
   const isAdmin = identity.workspaces.includes("admin");
   const coupleInvitations = isAdmin && request.invitedGroupId ? await getIntakeCoupleInvitationStatuses(requestId, request.people) : null;
   const canCorrectStatus = identity.roles.includes("admin") || identity.roles.includes("super_admin");
-  return <WorkspaceShell workspace={isAdmin ? "admin" : "campus_lead"} activeHref="/intake-requests" identity={identity}><IntakeRequestReview request={request} emailRecipients={emailRecipients} coupleInvitations={coupleInvitations} canManageIntake canInvite={isAdmin} canDeleteIntake={identity.roles.includes("super_admin")} canCorrectStatus={canCorrectStatus} /></WorkspaceShell>;
+  return <WorkspaceShell workspace={isAdmin ? "admin" : "campus_lead"} activeHref="/intake-requests" identity={identity}><IntakeRequestReview request={request} breadcrumbs={intakeDetailBreadcrumbs(coupleDisplayName(request.people), returnTo)} emailRecipients={emailRecipients} coupleInvitations={coupleInvitations} canManageIntake canInvite={isAdmin} canDeleteIntake={identity.roles.includes("super_admin")} canCorrectStatus={canCorrectStatus} /></WorkspaceShell>;
 }

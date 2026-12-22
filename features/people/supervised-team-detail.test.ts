@@ -42,7 +42,7 @@ describe("supervised team detail query", () => {
       assignedCouples: [],
     });
     expect(mocks.selected).toContain("email,phone,campus_id,photo_path,status,onboarding_completed_at");
-    expect(mocks.selected).toContain("invitations(first_name,last_name,email,status)");
+    expect(mocks.selected).toContain("invitations(id,member_position,first_name,last_name,email,status)");
     expect(mocks.selected).not.toMatch(/case_assignments|counseling_cases|intake_requests|supervision_assignments/);
     expect(mocks.filters).toEqual([["id", "team-1"], ["group_type", "counselor_team"], ["active", true]]);
   });

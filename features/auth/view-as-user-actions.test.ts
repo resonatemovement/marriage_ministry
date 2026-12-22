@@ -130,8 +130,8 @@ describe("Stage 2 View as User target search", () => {
     expect(result).toMatchObject({
       status: "ok",
       users: [
-        { id: "gina", displayName: "Gina Jacobs", workspaces: [{ role: "coach", label: "Coach", teamName: "James Jacobs & Gina Jacobs" }] },
-        { id: "james", displayName: "James Jacobs", workspaces: [{ role: "coach", label: "Coach", teamName: "James Jacobs & Gina Jacobs" }] },
+        { id: "gina", displayName: "Gina Jacobs", workspaces: [{ role: "coach", label: "Coach", teamName: "James & Gina Jacobs" }] },
+        { id: "james", displayName: "James Jacobs", workspaces: [{ role: "coach", label: "Coach", teamName: "James & Gina Jacobs" }] },
       ],
     });
   });
@@ -168,8 +168,8 @@ describe("Stage 2 View as User target search", () => {
     expect(result).toMatchObject({
       status: "ok",
       users: [
-        { id: "john", displayName: "John Wu", workspaces: [{ role: "counselor", teamName: "John Wu & Stacy Wu" }] },
-        { id: "stacy", displayName: "Stacy Wu", workspaces: [{ role: "counselor", teamName: "John Wu & Stacy Wu" }] },
+        { id: "john", displayName: "John Wu", workspaces: [{ role: "counselor", teamName: "John & Stacy Wu" }] },
+        { id: "stacy", displayName: "Stacy Wu", workspaces: [{ role: "counselor", teamName: "John & Stacy Wu" }] },
       ],
     });
     if (result.status === "ok") expect(result.users.map(({ id }) => id)).toEqual(["john", "stacy"]);

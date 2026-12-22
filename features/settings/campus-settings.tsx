@@ -7,6 +7,7 @@ import { Pencil, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { showErrorToast, showSuccessToast } from "@/lib/toast";
+import { SettingsContentPanel } from "./settings-content-panel";
 import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 
 import { addCampus, renameCampus, setCampusActive } from "./campus-actions";
@@ -95,19 +96,12 @@ export function CampusSettings({ initialCampuses }: { initialCampuses: CampusLis
     });
   }
 
-  return <section className="mt-7">
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <p className="font-heading text-xs font-extrabold uppercase tracking-widest text-brand-secondary">Lookup Lists</p>
-        <h2 className="font-heading mt-1 text-2xl font-bold text-text-primary">Campuses</h2>
-        <p className="mt-2 text-sm text-text-muted">Manage the campuses available to active records and future onboarding.</p>
-      </div>
+  return <SettingsContentPanel sectionId="settings-campuses" eyebrow="Lookup Lists" title="Campuses" description="Manage the campuses available to active records and future onboarding." actions={
       <button type="button" onClick={() => open("add")} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
         <Plus className="size-4" aria-hidden="true" />Add campus
       </button>
-    </div>
-
-    <div className="mt-5 overflow-hidden rounded-lg border border-border bg-surface">
+    }>
+    <div className="mt-5 overflow-hidden">
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-4 border-b border-border bg-surface-muted px-4 py-3 text-xs font-semibold uppercase tracking-wide text-text-muted sm:px-5">
         <span>Campus</span><span>Status</span><span className="sr-only">Actions</span>
       </div>
@@ -145,5 +139,5 @@ export function CampusSettings({ initialCampuses }: { initialCampuses: CampusLis
         </form>
       </SheetContent>
     </Sheet>
-  </section>;
+  </SettingsContentPanel>;
 }

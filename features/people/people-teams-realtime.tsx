@@ -19,6 +19,7 @@ type PeopleTeamsRealtimeClient = {
 
 export const PEOPLE_TEAMS_REFRESH_DELAY_MS = 160;
 export { PEOPLE_TEAMS_INVALIDATION_EVENT } from "./realtime-contract";
+export const DASHBOARD_INVALIDATION_EVENT = "dashboard_invalidated";
 
 export function peopleTeamsTopics({ adminList, teamIds, campusIds = [] }: {
   adminList?: boolean;
@@ -32,11 +33,12 @@ export function peopleTeamsTopics({ adminList, teamIds, campusIds = [] }: {
   ])];
 }
 
-export function subscribeToPeopleTeams({ topics, client, refresh, refreshDelayMs = PEOPLE_TEAMS_REFRESH_DELAY_MS }: {
+export function subscribeToPeopleTeams({ topics, client, refresh, refreshDelayMs = PEOPLE_TEAMS_REFRESH_DELAY_MS, dashboardInvalidation = false }: {
   topics: readonly string[];
   client: PeopleTeamsRealtimeClient;
   refresh: () => void;
   refreshDelayMs?: number;
+  dashboardInvalidation?: boolean;
 }) {
   let disposed = false;
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -52,8 +54,9 @@ export function subscribeToPeopleTeams({ topics, client, refresh, refreshDelayMs
   for (const topic of new Set(topics)) {
     const handleStatus = createRealtimeStatusHandler({ feature: "people_teams", scheduleRefresh });
     const channel = client.channel(topic, { config: { private: true } })
-      .on("broadcast", { event: PEOPLE_TEAMS_INVALIDATION_EVENT }, scheduleRefresh)
-      .subscribe((status, error) => {
+      .on("broadcast", { event: PEOPLE_TEAMS_INVALIDATION_EVENT }, scheduleRefresh);
+    if (dashboardInvalidation) channel.on("broadcast", { event: DASHBOARD_INVALIDATION_EVENT }, scheduleRefresh);
+    channel.subscribe((status, error) => {
         if (!disposed) handleStatus(status, error);
       });
     channels.push(channel);
@@ -67,10 +70,11 @@ export function subscribeToPeopleTeams({ topics, client, refresh, refreshDelayMs
   };
 }
 
-export function PeopleTeamsRealtime({ adminList = false, teamIds = [], campusIds = [] }: {
+export function PeopleTeamsRealtime({ adminList = false, teamIds = [], campusIds = [], dashboardInvalidation = false }: {
   adminList?: boolean;
   teamIds?: readonly string[];
   campusIds?: readonly string[];
+  dashboardInvalidation?: boolean;
 }) {
   const router = useRouter();
   const topics = peopleTeamsTopics({ adminList, teamIds, campusIds });
@@ -88,6 +92,7 @@ export function PeopleTeamsRealtime({ adminList = false, teamIds = [], campusIds
             topics,
             client,
             refresh: () => router.refresh(),
+            dashboardInvalidation,
           });
         },
       });
@@ -95,7 +100,7 @@ export function PeopleTeamsRealtime({ adminList = false, teamIds = [], campusIds
     });
     // topics are represented by the stable, deduplicated topicKey.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topicKey, router]);
+  }, [topicKey, router, dashboardInvalidation]);
 
   return null;
 }

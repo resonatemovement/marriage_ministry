@@ -7,6 +7,8 @@ import { HomeworkContentBlock, HomeworkDocumentContainer, homeworkRichTextClassN
 
 import { groupSubmittedHomeworkByPage, homeworkReviewAnswer, type SubmittedHomeworkQuestion, type SubmittedHomeworkReview } from "./submitted-homework-review";
 
+import { PageContainer } from "@/components/layout/page-container";
+
 function isRichTextContent(value: SubmittedHomeworkQuestion["content"]): value is { [key: string]: Json | undefined } {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
@@ -62,7 +64,7 @@ export function SubmittedHomeworkReviewPage({ review, partnerName }: { review: S
   }).format(new Date(review.submittedAt));
   const caseHref = `/workspace/cases/${review.caseId}`;
 
-  return <main className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10">
+  return <PageContainer width="standard">
     <Breadcrumb className="mb-3"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/workspace">Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href={caseHref}>Counseling Case</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Homework Answers</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
     <header className="mb-5">
       <p className="text-xs font-semibold uppercase tracking-wide text-brand-secondary">Submitted Homework</p>
@@ -78,5 +80,5 @@ export function SubmittedHomeworkReviewPage({ review, partnerName }: { review: S
           : <ReviewQuestion key={item.question.blockId} question={item.question} />)}
       </section>)}
     </section></HomeworkDocumentContainer> : <Card className="p-5"><p className="text-sm text-text-muted">This Homework assignment has no questions to review.</p></Card>}
-  </main>;
+  </PageContainer>;
 }

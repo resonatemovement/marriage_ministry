@@ -1,5 +1,7 @@
 "use client";
 
+import { PageContainer } from "@/components/layout/page-container";
+
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -38,7 +40,7 @@ export function CoupleSessionView({ session, initialTab = "material", readOnly =
     setCurrentMaterialPageKey(pageKey);
   }
 
-  return <main className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10">
+  return <PageContainer width="standard">
     {readOnly ? null : <><CaseLifecycleRealtime caseId={session.caseId} />{session.homeworkRevisionId ? <HomeworkProgressRealtime assignmentRevisionId={session.homeworkRevisionId} /> : null}</>}
     <CoupleBreadcrumb parent="Workspace" current={`Session ${session.number}`} sessionsHref={session.caseCompleted ? "/workspace/sessions" : undefined} />
     <header className="mb-6">
@@ -68,5 +70,5 @@ export function CoupleSessionView({ session, initialTab = "material", readOnly =
         <ParticipantHomeworkContent homework={session.homework} emptyTitle={session.homeworkRequired ? "Homework unavailable" : "No Homework for this Session"} emptyDescription={session.homeworkRequired ? "Your assigned Homework could not be loaded. Please contact your counseling team." : "There’s nothing you need to complete before your next meeting."} readOnly={completed || readOnly} showHeader={false} onDirtyChange={setHomeworkDirty} onStatusChange={setHomeworkStatus} />
       </TabsContent>
     </Tabs>
-  </main>;
+  </PageContainer>;
 }

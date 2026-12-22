@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { WorkspaceShell } from "@/components/navigation/workspace-shell";
 import { PeopleDetailPage } from "@/features/people/people-detail-page";
 import { getPeopleDetailActionContext } from "@/features/people/detail-action-queries";
-import { getPeopleDetail } from "@/features/people/detail-queries";
+import { getCampusLeadCoupleDetail, getCampusLeadTeamDetail, getPeopleDetail } from "@/features/people/detail-queries";
 import { requireOneOfWorkspaces } from "@/lib/auth/session";
 import { buildPeopleBreadcrumbs, parsePeopleTrail, validatePeopleReturnTo } from "@/features/people/breadcrumbs";
 import { getOperationalHierarchy } from "@/features/people/operational-hierarchy-queries";
@@ -20,7 +20,9 @@ import { getCounselingSessionCard } from "@/features/counseling-sessions/queries
 import { getMeetingNotificationRows } from "@/features/notifications/meeting-notifications";
 import { getCurrentCampusLeadTeamScope } from "@/features/counseling-sessions/workspace-queries";
 import { PeopleTeamsRealtime } from "@/features/people/people-teams-realtime";
+import { getCurrentCampusLeadOversight } from "@/features/campus-lead/oversight-queries";
 import type { CounselingProgressDetail } from "@/features/counseling-sessions/oversight-progress";
+import { coupleCampusLabel, getAuthorizedCoupleCampuses } from "@/features/people/couple-campuses";
 
 async function withAdminOnboardingReadiness(member: PeopleDetailMember): Promise<PeopleDetailMember> {
   if (member.pending || member.accountAccessState !== "active_account" || member.onboardingComplete) return member;
@@ -39,15 +41,29 @@ export default async function PeopleDetailRoute({ params, searchParams }: { para
   const { recordId } = await params;
   const { trail: rawTrail, returnTo, from } = await searchParams;
   const identity = await requireOneOfWorkspaces(["admin", "campus_lead"], `/people/${recordId}`);
-  if (identity.isImpersonating && identity.roles.includes("campus_lead")) {
+  const campusLeadOnly = !identity.workspaces.includes("admin") && identity.roles.includes("campus_lead");
+  let isCampusLeadTeam = false;
+  let oversightCouple: Awaited<ReturnType<typeof getCurrentCampusLeadOversight>>["rows"][number] | undefined;
+  if (campusLeadOnly) {
     const scope = await getCurrentCampusLeadTeamScope();
-    if (![...scope.ownTeamIds, ...scope.coachTeamIds, ...scope.counselorTeamIds].includes(recordId)) notFound();
+    isCampusLeadTeam = [...scope.ownTeamIds, ...scope.coachTeamIds, ...scope.counselorTeamIds].includes(recordId);
+    const oversight = isCampusLeadTeam ? null : await getCurrentCampusLeadOversight();
+    oversightCouple = oversight?.rows.find((row) => row.couple_group_id === recordId);
+    if (!isCampusLeadTeam && !oversightCouple) notFound();
   }
-  let detail = await getPeopleDetail(recordId);
+  const campusCouple = oversightCouple ? await getCampusLeadCoupleDetail(recordId) : null;
+  let detail = campusCouple?.detail ?? await getPeopleDetail(recordId);
+  if (campusLeadOnly && !identity.isImpersonating && isCampusLeadTeam && detail?.kind === "group") {
+    detail = await getCampusLeadTeamDetail(recordId, detail);
+  }
   if (!detail) notFound();
+  if (detail.kind === "group" && detail.type === "couples" && !campusCouple) {
+    const campuses = (await getAuthorizedCoupleCampuses([detail.id])).get(detail.id) ?? [];
+    detail = { ...detail, campus: coupleCampusLabel(campuses) || detail.campus, campusIds: campuses.map((campus) => campus.campusId) };
+  }
   const isAdmin = identity.workspaces.includes("admin");
   const workspace = isAdmin ? "admin" : "campus_lead";
-  if (isAdmin) {
+  if (!identity.isImpersonating) {
     detail = detail.kind === "profile"
       ? { ...detail, member: await withAdminOnboardingReadiness(detail.member) }
       : { ...detail, members: await Promise.all(detail.members.map(withAdminOnboardingReadiness)) };
@@ -56,7 +72,7 @@ export default async function PeopleDetailRoute({ params, searchParams }: { para
   const parents = (await Promise.all(trail.map((id) => getPeopleDetail(id)))).filter((parent): parent is NonNullable<typeof parent> => Boolean(parent));
   const [context, hierarchy, prepareEnrich, oversightProgress, oversightChildren] = await Promise.all([
     identity.isImpersonating ? null : isAdmin ? getPeopleDetailActionContext(detail) : identity.workspaces.includes("campus_lead") ? getPeopleDetailActionContext(detail, "campus_lead") : null,
-    isAdmin && detail.kind === "group" && ["campus_leads", "coaches", "counselors"].includes(detail.type) ? getOperationalHierarchy() : null,
+    isAdmin && detail.kind === "group" && ["campus_leads", "coaches", "counselors"].includes(detail.type) ? getOperationalHierarchy(detail.campusIds ?? (detail.campusId ? [detail.campusId] : [])) : null,
     isAdmin && detail.kind === "group" && detail.type === "couples" ? getAdminPrepareEnrichDocuments(detail.id) : null,
     detail.kind === "group" && detail.type !== "couples" ? getCounselingOversightProgress(detail.id) : null,
     detail.kind === "group" && detail.type === "coaches" ? getOversightCounselorNodes(detail.id, "people") : [],
@@ -100,5 +116,5 @@ export default async function PeopleDetailRoute({ params, searchParams }: { para
     ]
     : null;
 
-  return <WorkspaceShell workspace={workspace} activeHref="/people" identity={identity}>{detail.kind === "group" && ["campus_leads", "coaches", "counselors"].includes(detail.type) && !identity.isImpersonating ? <PeopleTeamsRealtime teamIds={[detail.id]} campusIds={context ? [detail.campusId ?? ""] : []} /> : null}<PeopleDetailPage detail={detail} context={context} hierarchy={hierarchy} breadcrumbs={availabilityTrail ?? buildPeopleBreadcrumbs(detail, parents, trail, validatePeopleReturnTo(returnTo))} trail={[...trail, recordId]} isSuperAdmin={identity.roles.includes("super_admin")} readOnlySupervisoryView={identity.isImpersonating} prepareEnrich={prepareEnrich} assessmentManagement={assessmentManagement} sessionSummary={sessionSummary} oversightProgress={oversightProgress} oversightChildren={oversightChildren} oversightProgressDetails={oversightProgressDetails} /></WorkspaceShell>;
+  return <WorkspaceShell workspace={workspace} activeHref="/people" identity={identity}>{!identity.isImpersonating && campusLeadOnly && detail.kind === "group" && detail.campusId ? <PeopleTeamsRealtime campusIds={detail.campusIds ?? [detail.campusId]} /> : detail.kind === "group" && ["campus_leads", "coaches", "counselors"].includes(detail.type) && !identity.isImpersonating ? <PeopleTeamsRealtime teamIds={[detail.id]} campusIds={context ? [detail.campusId ?? ""] : []} /> : null}<PeopleDetailPage detail={detail} context={context} hierarchy={hierarchy} breadcrumbs={availabilityTrail ?? buildPeopleBreadcrumbs(detail, parents, trail, validatePeopleReturnTo(returnTo))} trail={[...trail, recordId]} isSuperAdmin={identity.roles.includes("super_admin")} readOnlySupervisoryView={identity.isImpersonating} prepareEnrich={prepareEnrich} assessmentManagement={assessmentManagement} sessionSummary={sessionSummary} campusProgress={campusCouple?.progress ?? null} oversightProgress={oversightProgress} oversightChildren={oversightChildren} oversightProgressDetails={oversightProgressDetails} /></WorkspaceShell>;
 }

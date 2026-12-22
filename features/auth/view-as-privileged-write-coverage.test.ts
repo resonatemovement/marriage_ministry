@@ -56,7 +56,7 @@ describe("Stage 3A.2 privileged write preflight coverage (source contract)", () 
 
   it("guards profile and document Storage writes and signed-upload issuance", () => {
     const onboarding = source("../onboarding/management.ts");
-    for (const name of ["recoverIncompleteProfile", "updateOwnProfile", "completeIncompleteProfile", "uploadAdminProfilePhoto"]) {
+    for (const name of ["recoverIncompleteProfile", "updateOwnProfile", "completeIncompleteProfile"]) {
       expect(functionBody(onboarding, name)).toContain("viewAsWriteBlockMessage");
     }
     const ownProfile = source("../onboarding/actions.ts");

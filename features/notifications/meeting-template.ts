@@ -1,6 +1,7 @@
 import type { EmailMessage } from "./types";
 
 import { meetingIcsContent } from "./meeting-calendar";
+import { brandedResonateEmail, brandedResonateEmailButton } from "./templates";
 
 type MeetingEmailContext = {
   id: string;
@@ -27,7 +28,7 @@ export function renderMeetingEmail(context: MeetingEmailContext): EmailMessage {
   const target = context.type === "initial" ? context.appUrl : `${context.appUrl}#current-session`;
   const event = { id: context.id, title: context.type === "initial" ? "Resonate Marriage Ministry — Initial Meeting" : `Resonate Marriage Ministry — ${context.title}`, startsAt: context.startsAt, endsAt: context.endsAt, appUrl: context.appUrl };
   const text = `Hi ${context.firstName},\n\nYour ${meetingTitle} ${scheduleText}\n\n${materialText}${cta}: ${target}\nAdd to Google Calendar: ${context.googleUrl}\n\nResonate Marriage Ministry`;
-  const htmlBody = `<p>Hi ${html(context.firstName)},</p><p>Your <strong>${html(meetingTitle)}</strong> ${html(scheduleText)}</p>${materialText ? `<p>${html(materialText.trim())}</p>` : ""}<p><a href="${html(target)}">${cta}</a></p><p><a href="${html(context.googleUrl)}">Add to Google Calendar</a></p><p>Resonate Marriage Ministry</p>`;
+  const htmlBody = brandedResonateEmail(`<p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#57534e">Hi ${html(context.firstName)},</p><p style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#57534e">Your <strong>${html(meetingTitle)}</strong> ${html(scheduleText)}</p>${materialText ? `<p style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#57534e">${html(materialText.trim())}</p>` : ""}${brandedResonateEmailButton(cta, target)}<p style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#57534e"><a href="${html(context.googleUrl)}">Add to Google Calendar</a></p><p style="margin:26px 0 0;border-top:1px solid #e7e5e4;padding-top:18px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#78716c">Resonate Marriage Ministry</p>`);
   return {
     to: context.to,
     subject: `${context.rescheduled ? "Updated meeting" : "Meeting scheduled"}: ${meetingTitle}`,

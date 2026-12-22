@@ -4,7 +4,14 @@ const state = vi.hoisted(() => ({
   request: null as null | { isImpersonating: boolean; effectiveIdentity: { id: string; accountStage: string; roles: string[] } },
   filters: [] as { table: string; method: string; args: unknown[] }[],
   failAssignments: false,
+  adminRole: "admin",
   rpc: vi.fn(),
+  oversight: { campusIds: ["allowed-campus"], teams: [], rows: [
+    { couple_group_id: "allowed-couple", counseling_case_id: "active-case", case_status: "active", assigned_teams: [{ assignment_type: "counselor", ended_at: null }] },
+    { couple_group_id: "allowed-couple", counseling_case_id: "active-case", case_status: "active", assigned_teams: [{ assignment_type: "counselor", ended_at: null }] },
+    { couple_group_id: "matched-couple", counseling_case_id: "matched-case", case_status: "matched", assigned_teams: [] },
+    { couple_group_id: "finished-couple", counseling_case_id: "finished-case", case_status: "finished", assigned_teams: [{ assignment_type: "counselor", ended_at: null }] },
+  ] },
 }));
 
 vi.mock("server-only", () => ({}));
@@ -12,28 +19,35 @@ vi.mock("@/lib/auth/request-identity", () => ({ getRequestIdentity: async () => 
 vi.mock("@/features/intake-requests/alert-queries", () => ({ getIntakeRequestAlerts: vi.fn(async () => ({ alerts: [], error: null })) }));
 vi.mock("@/features/people/queries", () => ({ getPeopleRecords: vi.fn(async () => ({ records: [] })) }));
 vi.mock("@/features/notifications/homework-completion-admin", () => ({ getHomeworkCompletionNotificationAlerts: vi.fn(async () => ({ alerts: [], error: false })), homeworkNotificationStatusMessage: () => "" }));
+vi.mock("@/features/campus-lead/oversight-queries", () => ({
+  getCurrentCampusLeadOversight: async () => state.request?.effectiveIdentity.accountStage === "active" && state.request.effectiveIdentity.roles.includes("campus_lead") && !state.failAssignments ? state.oversight : { campusIds: [], rows: [], teams: [] },
+}));
 vi.mock("@/features/counseling-sessions/workspace-queries", () => ({ getCurrentCampusLeadTeamScope: async () => ({ ownTeamIds: ["lead-team"], coachTeamIds: ["coach-team"], counselorTeamIds: [] }) }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({
+  auth: { getClaims: async () => ({ data: { claims: { sub: "admin-id" } }, error: null }) },
   rpc: state.rpc,
   from(table: string) {
     const query: Record<string, unknown> = {};
+    let status: string | undefined;
     for (const method of ["select", "eq", "in", "is"]) query[method] = (...args: unknown[]) => {
       state.filters.push({ table, method, args });
+      if (table === "intake_requests" && method === "eq" && args[0] === "status") status = String(args[1]);
       return query;
     };
     const result = () => {
       if (table === "campus_lead_assignments") return { data: [{ campus_id: "allowed-campus", campuses: { active: true } }, { campus_id: "ended-campus", campuses: { active: false } }], error: state.failAssignments ? { message: "denied" } : null };
-      if (table === "groups") return { data: [{ id: "allowed-couple" }], error: null };
-      if (table === "counseling_cases") return { data: [{ couple_group_id: "allowed-couple", status: "active", case_assignments: [{ assignment_type: "counselor", ended_at: null }] }], error: null };
-      if (table === "intake_requests") return { data: null, count: 0, error: null };
+      if (table === "intake_requests") return { data: null, count: ({ ready_for_review: 2, under_review: 4, ready_to_invite: 1 } as Record<string, number>)[status ?? ""] ?? 0, error: null };
+      if (table === "profiles") return { data: { status: "active" }, error: null };
+      if (table === "profile_roles") return { data: [{ role: state.adminRole }], error: null };
       return { data: [], error: null };
     };
+    query.maybeSingle = async () => result();
     query.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result()).then(resolve);
     return query;
   },
 }) }));
 
-import { getCampusLeadDashboardCounts, getDashboardCounselingProgression, getImpersonatedCampusLeadCampusIds } from "./queries";
+import { getAdminDashboardCounts, getCampusLeadDashboardCounts, getDashboardCounselingProgression, getImpersonatedCampusLeadCampusIds } from "./queries";
 import { getDashboardTeamAvailability } from "./team-availability-queries";
 import { getIntakeRequestAlerts } from "@/features/intake-requests/alert-queries";
 import { getDashboardAttentionItems } from "./queries";
@@ -46,13 +60,29 @@ describe("impersonated Campus Lead Dashboard reads", () => {
     state.request = { isImpersonating: true, effectiveIdentity: { id: "selected-lead", accountStage: "active", roles: ["campus_lead"] } };
   });
 
-  it("uses selected Lead campuses for all aggregate reads and keeps unrelated data out", async () => {
+  it("counts Admin and Super Admin Intake metrics by their exact current statuses", async () => {
+    state.request = null;
+    for (const role of ["admin", "super_admin"]) {
+      state.adminRole = role;
+      state.filters.length = 0;
+      const result = await getAdminDashboardCounts();
+      expect(result.error).toBeNull();
+      expect(result.counts).toMatchObject({ newIntakeRequests: 2, underReviewIntakes: 4, openIntakeRequests: 7 });
+      expect(state.filters.filter(({ table, method }) => table === "intake_requests" && method === "eq").map(({ args }) => args)).toEqual([
+        ["status", "ready_for_review"], ["status", "under_review"], ["status", "ready_to_invite"],
+      ]);
+      expect(state.filters.some(({ table, method }) => table === "intake_requests" && method === "in")).toBe(false);
+    }
+  });
+
+  it("counts verified affiliation projection rows once and campus-scopes each Intake status", async () => {
     const result = await getCampusLeadDashboardCounts();
     expect(result.error).toBeNull();
-    expect(result.counts?.currentCases).toBe(1);
-    expect(state.filters).toContainEqual({ table: "campus_lead_assignments", method: "eq", args: ["profile_id", "selected-lead"] });
-    for (const table of ["groups", "intake_requests"]) expect(state.filters).toContainEqual({ table, method: "in", args: ["campus_id", ["allowed-campus"]] });
-    expect(state.filters).toContainEqual({ table: "counseling_cases", method: "in", args: ["couple_group_id", ["allowed-couple"]] });
+    expect(result.counts).toMatchObject({ currentCases: 3, activeCouples: 1, completedCouples: 1, unassignedCouples: 1, newIntakeRequests: 2, underReviewIntakes: 4, openIntakeRequests: 7 });
+    const intakeFilters = state.filters.filter(({ table, method }) => table === "intake_requests" && method === "in");
+    expect(intakeFilters).toHaveLength(3);
+    for (const filter of intakeFilters) expect(filter).toMatchObject({ method: "in", args: ["campus_id", ["allowed-campus"]] });
+    expect(state.filters.some(({ table }) => table === "groups" || table === "counseling_cases")).toBe(false);
     expect(state.rpc).not.toHaveBeenCalled();
   });
 

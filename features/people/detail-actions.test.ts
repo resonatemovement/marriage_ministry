@@ -8,12 +8,14 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   writeBlock: vi.fn(),
   filters: [] as { table: string; method: string; column: string; value: unknown }[],
+  affiliatedCampusIds: ["campus-1"],
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/auth/session", () => ({ requireOneOfWorkspaces: mocks.requireOneOfWorkspaces, requireWorkspace: mocks.requireWorkspace }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ from: mocks.from, rpc: mocks.rpc }) }));
 vi.mock("@/features/auth/view-as-context", () => ({ viewAsWriteBlockMessage: mocks.writeBlock }));
+vi.mock("./couple-campuses", () => ({ getAuthorizedCoupleCampuses: async () => new Map([[coupleId, mocks.affiliatedCampusIds.map((campusId) => ({ campusId, name: campusId }))]]) }));
 
 const coupleId = "11111111-1111-1111-1111-111111111111";
 const providerId = "22222222-2222-2222-2222-222222222222";
@@ -85,6 +87,48 @@ describe("unassignCounselorOfRecord", () => {
   });
 });
 
+describe("Coach/Counselor supervision assignment campus guard", () => {
+  const coachId = "33333333-3333-3333-3333-333333333333";
+  const counselorId = "44444444-4444-4444-4444-444444444444";
+
+  beforeEach(() => {
+    mocks.from.mockReset();
+    mocks.rpc.mockReset();
+    mocks.requireWorkspace.mockReset().mockResolvedValue(undefined);
+    mocks.revalidatePath.mockReset();
+  });
+
+  it("allows a same-campus Coach-to-Counselor supervision request", async () => {
+    mocks.from
+      .mockReturnValueOnce(query({ id: coachId, campus_id: "hayward" }, "groups"))
+      .mockReturnValueOnce(query({ id: counselorId, campus_id: "hayward" }, "groups"));
+    mocks.rpc.mockResolvedValue({ data: "assignment-id", error: null });
+    const form = new FormData();
+    form.set("recordId", coachId);
+    form.set("targetGroupId", counselorId);
+    const { assignCounselorToCoach } = await import("./detail-actions");
+
+    await expect(assignCounselorToCoach(form)).resolves.toEqual({ success: true });
+    expect(mocks.rpc).toHaveBeenCalledWith("assign_counselor_coach_supervision", {
+      target_counselor_group_id: counselorId, target_coach_group_id: coachId,
+    });
+  });
+
+  it.each(["assignCounselorToCoach", "assignCoach"] as const)("rejects a forged Fremont/Hayward request through %s before the RPC", async (action) => {
+    mocks.from
+      .mockReturnValueOnce(query(action === "assignCoach" ? { id: counselorId, group_type: "counselor_team", active: true, campus_id: "fremont" } : { id: coachId, campus_id: "hayward" }, "groups"))
+      .mockReturnValueOnce(query(action === "assignCoach" ? { id: coachId, group_type: "coach_team", active: true, campus_id: "hayward" } : { id: counselorId, campus_id: "fremont" }, "groups"));
+    const form = new FormData();
+    form.set("recordId", action === "assignCoach" ? counselorId : coachId);
+    form.set("targetGroupId", action === "assignCoach" ? coachId : counselorId);
+    const actions = await import("./detail-actions");
+
+    await expect(actions[action](form)).resolves.toEqual({ error: action === "assignCoach" ? "Choose a Coach team." : "Choose a Counselor team." });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
 describe("Campus Lead Couple assignment candidates", () => {
   beforeEach(() => {
     mocks.from.mockReset();
@@ -92,6 +136,7 @@ describe("Campus Lead Couple assignment candidates", () => {
     mocks.requireOneOfWorkspaces.mockReset();
     mocks.rpc.mockReset();
     mocks.filters.length = 0;
+    mocks.affiliatedCampusIds = ["campus-1"];
   });
 
   it("uses the scoped candidate RPC before assigning and never reads an unassigned Couple profile", async () => {
@@ -129,6 +174,86 @@ describe("Campus Lead Couple assignment candidates", () => {
     await expect(assignCoupleToCounselorOfRecord(form)).resolves.toEqual({ error: "Choose an eligible same-campus Couple." });
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
   });
+
+  it.each(["admin", "campus_lead"])("denies a forged Hayward-only Couple submission to a Fremont team for %s", async (workspace) => {
+    mocks.affiliatedCampusIds = ["campus-2"];
+    mocks.requireOneOfWorkspaces.mockResolvedValue({ workspaces: [workspace] });
+    mocks.from.mockReturnValue(query({ id: providerId, group_type: "coach_team", campus_id: "campus-1" }, "groups"));
+    const form = new FormData();
+    form.set("coupleGroupId", coupleId);
+    form.set("teamGroupId", providerId);
+    const { assignCoupleToCounselorOfRecord } = await import("./detail-actions");
+    await expect(assignCoupleToCounselorOfRecord(form)).resolves.toEqual({ error: "Choose an eligible same-campus Couple." });
+    expect(mocks.rpc).not.toHaveBeenCalledWith("ensure_and_assign_counseling_case", expect.anything());
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("shared Campus Lead Couple Assign action", () => {
+  beforeEach(() => {
+    mocks.affiliatedCampusIds = ["campus-1"];
+    mocks.from.mockReset();
+    mocks.rpc.mockReset();
+    mocks.revalidatePath.mockReset();
+    mocks.requireOneOfWorkspaces.mockReset();
+    mocks.writeBlock.mockReset().mockResolvedValue(null);
+    mocks.from.mockImplementation((table: string) => query(table === "groups" ? { campus_id: "campus-1" } : null, table));
+  });
+
+  function assignmentForm(target = providerId) {
+    const form = new FormData();
+    form.set("recordId", coupleId);
+    form.set("targetGroupId", `group:${target}`);
+    return form;
+  }
+
+  it("sends a ready pre-Case Couple and Coach team through the canonical counselor assignment", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: [{ campus_id: "campus-1", counselor: null }], error: null })
+      .mockResolvedValueOnce({ data: [{ couple_group_id: coupleId, assignment_eligible: true }], error: null })
+      .mockResolvedValueOnce({ data: "assignment-id", error: null });
+    const { assignCoupleAsCampusLead } = await import("./detail-actions");
+
+    await expect(assignCoupleAsCampusLead(assignmentForm())).resolves.toEqual({ success: true });
+    expect(mocks.requireOneOfWorkspaces).toHaveBeenCalledWith(["campus_lead"], `/people/${coupleId}`);
+    expect(mocks.rpc).toHaveBeenNthCalledWith(3, "ensure_and_assign_counseling_case", {
+      target_couple_group_id: coupleId, target_group_id: providerId, target_profile_id: null,
+      target_assignment_type: "counselor", reassignment_reason: undefined,
+    });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/people/${coupleId}`);
+  });
+
+  it("preserves the selected Campus Lead self-team ID through form parsing and RPC submission", async () => {
+    const selfTeamId = "33333333-3333-3333-3333-333333333333";
+    mocks.rpc.mockResolvedValueOnce({ data: [{ campus_id: "campus-1", counselor: null }], error: null })
+      .mockResolvedValueOnce({ data: [{ couple_group_id: coupleId, assignment_eligible: true }], error: null })
+      .mockResolvedValueOnce({ data: "assignment-id", error: null });
+    const { assignCoupleAsCampusLead } = await import("./detail-actions");
+
+    await expect(assignCoupleAsCampusLead(assignmentForm(selfTeamId))).resolves.toEqual({ success: true });
+    expect(mocks.rpc).toHaveBeenNthCalledWith(3, "ensure_and_assign_counseling_case", {
+      target_couple_group_id: coupleId, target_group_id: selfTeamId, target_profile_id: null,
+      target_assignment_type: "counselor", reassignment_reason: undefined,
+    });
+  });
+
+  it("rejects a Couple outside the scoped candidate set before mutation", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: [{ campus_id: "campus-1", counselor: null }], error: null })
+      .mockResolvedValueOnce({ data: [], error: null });
+    const { assignCoupleAsCampusLead } = await import("./detail-actions");
+
+    await expect(assignCoupleAsCampusLead(assignmentForm())).resolves.toEqual({ error: "Choose an eligible same-campus Couple." });
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it("allows an existing assignment to be reassigned through the database guard", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: [{ campus_id: "campus-1", counselor: { team_id: "old-team" } }], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: "assignment-id", error: null });
+    const { assignCoupleAsCampusLead } = await import("./detail-actions");
+
+    await expect(assignCoupleAsCampusLead(assignmentForm())).resolves.toEqual({ success: true });
+    expect(mocks.rpc).toHaveBeenNthCalledWith(3, "ensure_and_assign_counseling_case", expect.objectContaining({ target_assignment_type: "counselor" }));
+  });
 });
 
 describe("Campus Lead assignment actions during View as User", () => {
@@ -146,7 +271,6 @@ describe("Campus Lead assignment actions during View as User", () => {
     ["assignCoupleToCounselorTeam", "counselorGroupId"],
     ["assignCoupleToCampusLeadTeam", "campusLeadGroupId"],
     ["assignCoupleAsCampusLead", "targetGroupId"],
-    ["assignCoachToCampusLead", "targetGroupId"],
   ] as const)("rejects direct %s invocation before authorization or database access", async (name, targetField) => {
     const form = new FormData();
     form.set("coupleGroupId", coupleId);

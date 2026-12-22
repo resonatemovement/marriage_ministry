@@ -182,8 +182,8 @@ describe("Couple Session View", () => {
   it("uses the Couple Workspace outer width and responsive page padding", () => {
     const viewSource = readFileSync("features/couple-workspace/session-view.tsx", "utf8");
     const workspaceSource = readFileSync("features/couple-workspace/workspace.tsx", "utf8");
-    expect(viewSource).toContain('className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10"');
-    expect(workspaceSource).toContain('className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10"');
+    expect(viewSource).toContain('<PageContainer width="standard">');
+    expect(workspaceSource).toContain('<PageContainer width="standard">');
     expect(viewSource).not.toContain("max-w-5xl");
     expect(viewSource).not.toContain("max-w-3xl");
     expect(viewSource).not.toContain("lg:grid-cols-");

@@ -28,7 +28,7 @@ describe("Admin dashboard live-data presentation", () => {
     const markup = renderToStaticMarkup(createElement("div", null,
       ...dashboardMetrics(null).map((metric) => createElement(MetricCard, { key: metric.label, metric })),
     ));
-    expect(markup.match(/Live data unavailable/g)).toHaveLength(8);
+    expect(markup.match(/Live data unavailable/g)).toHaveLength(5);
     expect(markup).not.toContain("+3 this month");
   });
 

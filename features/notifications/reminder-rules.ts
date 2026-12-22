@@ -1,4 +1,5 @@
 import type { EmailMessage } from "./types";
+import { brandedResonateEmail, brandedResonateEmailButton } from "./templates";
 
 export type ReminderKind = "homework.reminder.72h" | "meeting.reminder.24h";
 export type HomeworkState = "not_started" | "in_progress" | "submitted" | "reviewed" | null;
@@ -86,7 +87,7 @@ export function renderReminderEmail(input: {
     to: input.to,
     subject,
     text: `Hi ${input.firstName},\n\n${body}\n\n${cta}: ${target}\n\nResonate Marriage Ministry`,
-    html: `<p>Hi ${escape(input.firstName)},</p><p>${escape(body)}</p><p><a href="${escape(target)}">${cta}</a></p><p>Resonate Marriage Ministry</p>`,
+    html: brandedResonateEmail(`<p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#57534e">Hi ${escape(input.firstName)},</p><p style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#57534e">${escape(body)}</p>${brandedResonateEmailButton(cta, target)}<p style="margin:26px 0 0;border-top:1px solid #e7e5e4;padding-top:18px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#78716c">Resonate Marriage Ministry</p>`),
     tags: [{ name: "notification_id", value: input.notificationId }],
   };
 }

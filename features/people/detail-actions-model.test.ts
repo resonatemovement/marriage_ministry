@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { actionLabel, availablePeopleDetailActions, campusLeadCoachAssignmentUnavailable, campusLeadCoachEmptyMessage, counselingTeamsEmptyMessage, counselingTeamsUnavailable, counselorAssignmentLabel, eligibleCampusLeadCoachTeams, eligibleCounselorCoupleOptions, eligibleCoupleAssignmentTeams, eligibleCoupleOptions, eligibleUnassignedCounselorCoupleOptions, filterPeopleDetailActions, isAssignmentReadyCouple, isOperationalTeamReady, teamOptionLabel } from "./detail-actions-model";
+import { actionLabel, availablePeopleDetailActions, counselingTeamsEmptyMessage, counselingTeamsUnavailable, counselorAssignmentLabel, eligibleCounselorCoupleOptions, eligibleCoupleAssignmentTeams, eligibleCoupleOptions, eligibleUnassignedCounselorCoupleOptions, filterPeopleDetailActions, isAssignmentReadyCouple, isOperationalTeamReady, teamOptionLabel } from "./detail-actions-model";
 import type { GroupPeopleDetail, ProfilePeopleDetail } from "./detail-model";
 
 const context = {
@@ -11,10 +11,8 @@ const context = {
   counselorTeams: [],
   coachTeams: [],
   eligibleCounselingTeams: [],
-  campusLeadCoachTeams: [],
   currentCounselorTeam: null,
   currentCounselorTeams: [],
-  currentCampusLeadCoaches: [],
   currentCoachTeam: null,
   currentCoupleTeam: null,
   currentCoupleAssignmentType: null,
@@ -98,14 +96,9 @@ describe("availablePeopleDetailActions", () => {
     expect(availablePeopleDetailActions(admin, context)).toEqual(["edit"]);
   });
 
-  it("uses the Campus Lead-specific Coach action without falling through to Counselor-to-Coach actions", () => {
+  it("keeps Campus Lead team management limited to editing", () => {
     const campusLead = { ...couple, type: "campus_leads" as const, name: "Campus Lead Team" };
-    expect(availablePeopleDetailActions(campusLead, context)).toEqual(["edit", "assign-campus-lead-coach"]);
-  });
-
-  it("scopes Campus Lead relationship-card actions to their relationship type", () => {
-    const actions = availablePeopleDetailActions({ ...couple, type: "campus_leads" as const }, context);
-    expect(filterPeopleDetailActions(actions, ["assign-campus-lead-coach"])).toEqual(["assign-campus-lead-coach"]);
+    expect(availablePeopleDetailActions(campusLead, context)).toEqual(["edit"]);
   });
 
   it("scopes Counselor relationship-card actions to their relationship type", () => {
@@ -115,7 +108,7 @@ describe("availablePeopleDetailActions", () => {
     });
 
     expect(filterPeopleDetailActions(assignedCoachActions, ["assign-coach", "reassign-coach"])).toEqual(["reassign-coach"]);
-    expect(filterPeopleDetailActions(assignedCoachActions, ["assign-campus-lead-coach"])).toEqual([]);
+    expect(filterPeopleDetailActions(assignedCoachActions, ["assign-counselor"])).toEqual([]);
   });
 });
 
@@ -202,33 +195,5 @@ describe("Couple assignment targets", () => {
     expect(counselingTeamsUnavailable([])).toBe(true);
     expect(counselingTeamsUnavailable([{ id: "fremont-coach", name: "Fremont Coach", campus: "Fremont", campusId: "fremont", type: "coach" }])).toBe(false);
     expect(counselingTeamsEmptyMessage()).toBe("No eligible counseling teams are currently available.");
-  });
-});
-
-describe("Campus Lead Coach assignment targets", () => {
-  it("keeps only ready Coaches at the Campus Lead campus", () => {
-    const eligible = eligibleCampusLeadCoachTeams([
-      { id: "hayward", name: "Hayward Coach Team", campus: "Hayward", campusId: "hayward", type: "coach" },
-      { id: "fremont", name: "Fremont Coach Team", campus: "Fremont", campusId: "fremont", type: "coach" },
-      { id: "inactive", name: "Inactive Hayward Coach Team", campus: "Hayward", campusId: "hayward", type: "coach", active: false },
-    ], "hayward");
-
-    expect(eligible.map((team) => team.id)).toEqual(["hayward"]);
-  });
-
-  it("excludes Coaches already assigned to any Campus Lead", () => {
-    const eligible = eligibleCampusLeadCoachTeams([
-      { id: "current", name: "Current Lead Coach", campus: "Fremont", campusId: "fremont", type: "coach" },
-      { id: "other", name: "Other Lead Coach", campus: "Fremont", campusId: "fremont", type: "coach" },
-      { id: "available", name: "Available Coach", campus: "Fremont", campusId: "fremont", type: "coach" },
-    ], "fremont", ["current", "other"]);
-    expect(eligible.map((team) => team.id)).toEqual(["available"]);
-  });
-
-  it("provides a campus-specific empty-state message when no same-campus Coach is eligible", () => {
-    const eligible = eligibleCampusLeadCoachTeams([{ id: "fremont", name: "Fremont Coach Team", campus: "Fremont", campusId: "fremont", type: "coach" }], "hayward");
-    expect(eligible).toEqual([]);
-    expect(campusLeadCoachAssignmentUnavailable(eligible)).toBe(true);
-    expect(campusLeadCoachEmptyMessage("Hayward")).toBe("No eligible coaches are available at the Hayward campus.");
   });
 });

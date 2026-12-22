@@ -23,6 +23,7 @@ export type Database = {
           rank: number
           score: number
         }
+        ComputedFields: never
         Insert: {
           assessment_version_id: string
           attempt_id: string
@@ -66,6 +67,7 @@ export type Database = {
           status: Database["public"]["Enums"]["assessment_attempt_status"]
           submitted_at: string | null
         }
+        ComputedFields: never
         Insert: {
           attempt_number: number
           id?: string
@@ -109,6 +111,7 @@ export type Database = {
           counseling_case_id: string
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           assessment_id: string
           configured_at?: string
@@ -169,6 +172,7 @@ export type Database = {
           session_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assessment_id: string
           assessment_version_id: string
@@ -257,6 +261,7 @@ export type Database = {
           label: string
           position: number
         }
+        ComputedFields: never
         Insert: {
           assessment_version_id: string
           category_key: string
@@ -287,6 +292,7 @@ export type Database = {
           category_id: string
           choice_id: string
         }
+        ComputedFields: never
         Insert: {
           assessment_version_id: string
           category_id: string
@@ -329,6 +335,7 @@ export type Database = {
           position: number
           question_id: string
         }
+        ComputedFields: never
         Insert: {
           assessment_version_id: string
           id?: string
@@ -360,6 +367,7 @@ export type Database = {
           session_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assessment_id: string
           counselor_profile_id: string
@@ -406,6 +414,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -447,6 +456,7 @@ export type Database = {
           size_bytes: number
           uploaded_by: string
         }
+        ComputedFields: never
         Insert: {
           content_type: string
           counseling_case_id: string
@@ -503,6 +513,7 @@ export type Database = {
           id: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           assessment_schedule_id: string
           assigned_at?: string
@@ -548,6 +559,7 @@ export type Database = {
           position: number
           prompt: string
         }
+        ComputedFields: never
         Insert: {
           assessment_version_id: string
           id?: string
@@ -578,6 +590,7 @@ export type Database = {
           question_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempt_id: string
           choice_id: string
@@ -622,6 +635,7 @@ export type Database = {
           session_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assessment_id: string
           session_id: string
@@ -659,6 +673,7 @@ export type Database = {
           status: Database["public"]["Enums"]["assessment_version_status"]
           version_number: number
         }
+        ComputedFields: never
         Insert: {
           assessment_id: string
           created_at?: string
@@ -697,16 +712,17 @@ export type Database = {
       audit_events: {
         Row: {
           actor_id: string | null
-          details: Json
+          details: NonNullable<Json>
           entity_id: string
           entity_type: string
           event_type: string
           id: number
           occurred_at: string
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
-          details?: Json
+          details?: NonNullable<Json>
           entity_id: string
           entity_type: string
           event_type: string
@@ -715,7 +731,7 @@ export type Database = {
         }
         Update: {
           actor_id?: string | null
-          details?: Json
+          details?: NonNullable<Json>
           entity_id?: string
           entity_type?: string
           event_type?: string
@@ -742,6 +758,7 @@ export type Database = {
           profile_id: string
           started_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by?: string | null
           campus_id: string
@@ -794,6 +811,7 @@ export type Database = {
           id: string
           started_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by: string
           campus_lead_group_id: string
@@ -846,6 +864,7 @@ export type Database = {
           id: string
           started_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by: string
           campus_lead_group_id: string
@@ -897,6 +916,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -928,6 +948,7 @@ export type Database = {
           id: string
           started_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by: string
           assigned_group_id?: string | null
@@ -983,6 +1004,43 @@ export type Database = {
           },
         ]
       }
+      case_session_counselor_material_snapshots: {
+        Row: {
+          captured_at: string
+          case_session_id: string
+          pages: NonNullable<Json>
+          source_version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          captured_at?: string
+          case_session_id: string
+          pages: NonNullable<Json>
+          source_version_id: string
+        }
+        Update: {
+          captured_at?: string
+          case_session_id?: string
+          pages?: NonNullable<Json>
+          source_version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "case_session_counselor_material_snapshot_source_version_id_fkey"
+            columns: ["source_version_id"]
+            isOneToOne: false
+            referencedRelation: "session_counselor_material_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "case_session_counselor_material_snapshots_case_session_id_fkey"
+            columns: ["case_session_id"]
+            isOneToOne: true
+            referencedRelation: "case_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       case_session_material_blocks: {
         Row: {
           block_type: string
@@ -999,6 +1057,7 @@ export type Database = {
           title: string | null
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           block_type: string
           case_session_id: string
@@ -1068,6 +1127,7 @@ export type Database = {
           starts_at: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           case_session_id?: string | null
           completed_at?: string | null
@@ -1154,6 +1214,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activated_at: string
           activated_by: string
@@ -1240,6 +1301,7 @@ export type Database = {
           reason: string | null
           to_status: Database["public"]["Enums"]["case_status"]
         }
+        ComputedFields: never
         Insert: {
           changed_at?: string
           changed_by?: string | null
@@ -1287,6 +1349,7 @@ export type Database = {
           status: Database["public"]["Enums"]["case_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           campus_id?: string | null
           closed_at?: string | null
@@ -1347,6 +1410,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           homework_enabled?: boolean
           homework_hours_before?: number
@@ -1390,14 +1454,17 @@ export type Database = {
           group_id: string
           id: string
           joined_at: string
+          member_position: number | null
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ended_at?: string | null
           group_id: string
           id?: string
           joined_at?: string
+          member_position?: number | null
           profile_id: string
         }
         Update: {
@@ -1406,6 +1473,7 @@ export type Database = {
           group_id?: string
           id?: string
           joined_at?: string
+          member_position?: number | null
           profile_id?: string
         }
         Relationships: [
@@ -1436,6 +1504,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           accepting_new_couples?: boolean
           active?: boolean
@@ -1476,6 +1545,7 @@ export type Database = {
           participant_progress_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           answer_text?: string
           answer_value?: Json | null
@@ -1522,6 +1592,7 @@ export type Database = {
           update_reason: string | null
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ended_at?: string | null
@@ -1578,6 +1649,7 @@ export type Database = {
           unassigned_by: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string
           assigned_by: string
@@ -1640,9 +1712,10 @@ export type Database = {
           homework_assignment_id: string | null
           homework_id: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           to_version_id: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_profile_id: string
           created_at?: string
@@ -1651,7 +1724,7 @@ export type Database = {
           homework_assignment_id?: string | null
           homework_id: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           to_version_id?: string | null
         }
         Update: {
@@ -1662,7 +1735,7 @@ export type Database = {
           homework_assignment_id?: string | null
           homework_id?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           to_version_id?: string | null
         }
         Relationships: [
@@ -1709,6 +1782,7 @@ export type Database = {
           homework_id: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           homework_id: string
@@ -1729,6 +1803,576 @@ export type Database = {
           },
         ]
       }
+      homework_completion_notification_attempts: {
+        Row: {
+          attempt_number: number | null
+          cancellation_requested_at: string | null
+          claim_sequence: number
+          claim_token: string
+          claimed_at: string
+          completed_at: string | null
+          created_at: string
+          delivery_id: string | null
+          error_category: string | null
+          id: string
+          is_manual_recovery: boolean
+          lease_expires_at: string
+          notification_id: string
+          provider_event_id: string | null
+          provider_idempotency_key: string
+          provider_message_id: string | null
+          recipient_assignment_id: string
+          recipient_group_id: string
+          recipient_profile_ids: string[]
+          started_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_number?: number | null
+          cancellation_requested_at?: string | null
+          claim_sequence: number
+          claim_token: string
+          claimed_at?: string
+          completed_at?: string | null
+          created_at?: string
+          delivery_id?: string | null
+          error_category?: string | null
+          id?: string
+          is_manual_recovery?: boolean
+          lease_expires_at: string
+          notification_id: string
+          provider_event_id?: string | null
+          provider_idempotency_key: string
+          provider_message_id?: string | null
+          recipient_assignment_id: string
+          recipient_group_id: string
+          recipient_profile_ids: string[]
+          started_at?: string | null
+          status: string
+        }
+        Update: {
+          attempt_number?: number | null
+          cancellation_requested_at?: string | null
+          claim_sequence?: number
+          claim_token?: string
+          claimed_at?: string
+          completed_at?: string | null
+          created_at?: string
+          delivery_id?: string | null
+          error_category?: string | null
+          id?: string
+          is_manual_recovery?: boolean
+          lease_expires_at?: string
+          notification_id?: string
+          provider_event_id?: string | null
+          provider_idempotency_key?: string
+          provider_message_id?: string | null
+          recipient_assignment_id?: string
+          recipient_group_id?: string
+          recipient_profile_ids?: string[]
+          started_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "homework_completion_attempt_delivery_cycle_fk"
+            columns: ["notification_id", "delivery_id"]
+            isOneToOne: false
+            referencedRelation: "homework_completion_notification_deliveries"
+            referencedColumns: ["notification_id", "id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notification_a_recipient_assignment_id_fkey"
+            columns: ["recipient_assignment_id"]
+            isOneToOne: false
+            referencedRelation: "case_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notification_attemp_recipient_group_id_fkey"
+            columns: ["recipient_group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notification_attempts_delivery_id_fkey"
+            columns: ["delivery_id"]
+            isOneToOne: false
+            referencedRelation: "homework_completion_notification_deliveries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notification_attempts_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "homework_completion_notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      homework_completion_notification_deliveries: {
+        Row: {
+          attempt_count: number
+          claim_sequence: number
+          claim_token: string | null
+          created_at: string
+          id: string
+          last_error_category: string | null
+          lease_expires_at: string | null
+          manual_recovery_pending: boolean
+          manual_recovery_reserved_at: string | null
+          manual_recovery_reserved_by: string | null
+          manual_recovery_used_at: string | null
+          manual_recovery_used_by: string | null
+          next_attempt_at: string | null
+          notification_id: string
+          provider_idempotency_key: string
+          provider_message_id: string | null
+          recipient_assignment_id: string
+          recipient_group_id: string
+          recipient_profile_id: string
+          status: string
+          status_code: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_count?: number
+          claim_sequence?: number
+          claim_token?: string | null
+          created_at?: string
+          id?: string
+          last_error_category?: string | null
+          lease_expires_at?: string | null
+          manual_recovery_pending?: boolean
+          manual_recovery_reserved_at?: string | null
+          manual_recovery_reserved_by?: string | null
+          manual_recovery_used_at?: string | null
+          manual_recovery_used_by?: string | null
+          next_attempt_at?: string | null
+          notification_id: string
+          provider_idempotency_key: string
+          provider_message_id?: string | null
+          recipient_assignment_id: string
+          recipient_group_id: string
+          recipient_profile_id: string
+          status: string
+          status_code?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempt_count?: number
+          claim_sequence?: number
+          claim_token?: string | null
+          created_at?: string
+          id?: string
+          last_error_category?: string | null
+          lease_expires_at?: string | null
+          manual_recovery_pending?: boolean
+          manual_recovery_reserved_at?: string | null
+          manual_recovery_reserved_by?: string | null
+          manual_recovery_used_at?: string | null
+          manual_recovery_used_by?: string | null
+          next_attempt_at?: string | null
+          notification_id?: string
+          provider_idempotency_key?: string
+          provider_message_id?: string | null
+          recipient_assignment_id?: string
+          recipient_group_id?: string
+          recipient_profile_id?: string
+          status?: string
+          status_code?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "homework_completion_notificat_manual_recovery_reserved_by_fkey1"
+            columns: ["manual_recovery_reserved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notification_d_manual_recovery_used_by_fkey"
+            columns: ["manual_recovery_used_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notification_d_recipient_assignment_id_fkey"
+            columns: ["recipient_assignment_id"]
+            isOneToOne: false
+            referencedRelation: "case_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notification_deli_recipient_profile_id_fkey"
+            columns: ["recipient_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notification_delive_recipient_group_id_fkey"
+            columns: ["recipient_group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notification_deliverie_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "homework_completion_notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      homework_completion_notification_events: {
+        Row: {
+          actor_profile_id: string | null
+          attempt_number: number
+          created_at: string
+          delivery_id: string | null
+          detail_code: string | null
+          event_type: string
+          id: number
+          notification_id: string
+          provider_event_id: string | null
+          resulting_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_profile_id?: string | null
+          attempt_number?: number
+          created_at?: string
+          delivery_id?: string | null
+          detail_code?: string | null
+          event_type: string
+          id?: never
+          notification_id: string
+          provider_event_id?: string | null
+          resulting_status: string
+        }
+        Update: {
+          actor_profile_id?: string | null
+          attempt_number?: number
+          created_at?: string
+          delivery_id?: string | null
+          detail_code?: string | null
+          event_type?: string
+          id?: never
+          notification_id?: string
+          provider_event_id?: string | null
+          resulting_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "homework_completion_notification_events_actor_profile_id_fkey"
+            columns: ["actor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notification_events_delivery_id_fkey"
+            columns: ["delivery_id"]
+            isOneToOne: false
+            referencedRelation: "homework_completion_notification_deliveries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notification_events_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "homework_completion_notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      homework_completion_notification_payloads: {
+        Row: {
+          created_at: string
+          delivery_id: string | null
+          first_provider_started_at: string | null
+          id: string
+          idempotency_cutoff_at: string | null
+          notification_id: string
+          payload_kind: string
+          payload_version: number
+          provider_idempotency_key: string
+          provider_payload: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delivery_id?: string | null
+          first_provider_started_at?: string | null
+          id?: string
+          idempotency_cutoff_at?: string | null
+          notification_id: string
+          payload_kind: string
+          payload_version?: number
+          provider_idempotency_key: string
+          provider_payload: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          delivery_id?: string | null
+          first_provider_started_at?: string | null
+          id?: string
+          idempotency_cutoff_at?: string | null
+          notification_id?: string
+          payload_kind?: string
+          payload_version?: number
+          provider_idempotency_key?: string
+          provider_payload?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "homework_completion_notification_payloads_delivery_id_fkey"
+            columns: ["delivery_id"]
+            isOneToOne: false
+            referencedRelation: "homework_completion_notification_deliveries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notification_payloads_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "homework_completion_notifications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_payload_delivery_cycle_fk"
+            columns: ["notification_id", "delivery_id"]
+            isOneToOne: false
+            referencedRelation: "homework_completion_notification_deliveries"
+            referencedColumns: ["notification_id", "id"]
+          },
+        ]
+      }
+      homework_completion_notification_provider_evidence: {
+        Row: {
+          attempt_id: string
+          error_category: string | null
+          event_id: string | null
+          evidence_identifier: string
+          id: number
+          message_id: string | null
+          outcome: string
+          provider_name: string
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_id: string
+          error_category?: string | null
+          event_id?: string | null
+          evidence_identifier: string
+          id?: never
+          message_id?: string | null
+          outcome: string
+          provider_name: string
+          received_at?: string
+        }
+        Update: {
+          attempt_id?: string
+          error_category?: string | null
+          event_id?: string | null
+          evidence_identifier?: string
+          id?: never
+          message_id?: string | null
+          outcome?: string
+          provider_name?: string
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "homework_completion_notification_provider_evide_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: false
+            referencedRelation: "homework_completion_notification_attempts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      homework_completion_notifications: {
+        Row: {
+          assignment_revision_id: string
+          attempt_count: number
+          case_session_id: string
+          claim_sequence: number
+          claim_token: string | null
+          completed_at: string
+          completion_cycle: number
+          counseling_case_id: string
+          created_at: string
+          delivered_at: string | null
+          id: string
+          last_error_category: string | null
+          lease_expires_at: string | null
+          manual_recovery_idempotency_key: string | null
+          manual_recovery_pending: boolean
+          manual_recovery_recipient_assignment_id: string | null
+          manual_recovery_recipient_group_id: string | null
+          manual_recovery_recipient_profile_ids: string[]
+          manual_recovery_reserved_at: string | null
+          manual_recovery_reserved_by: string | null
+          manual_recovery_used_at: string | null
+          manual_recovery_used_by: string | null
+          next_attempt_at: string | null
+          partner_progress_ids: string[]
+          provider_idempotency_key: string
+          provider_message_id: string | null
+          recipient_assignment_id: string | null
+          recipient_group_id: string | null
+          recipient_profile_ids: string[]
+          sent_at: string | null
+          status: string
+          status_code: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_revision_id: string
+          attempt_count?: number
+          case_session_id: string
+          claim_sequence?: number
+          claim_token?: string | null
+          completed_at?: string
+          completion_cycle: number
+          counseling_case_id: string
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          last_error_category?: string | null
+          lease_expires_at?: string | null
+          manual_recovery_idempotency_key?: string | null
+          manual_recovery_pending?: boolean
+          manual_recovery_recipient_assignment_id?: string | null
+          manual_recovery_recipient_group_id?: string | null
+          manual_recovery_recipient_profile_ids?: string[]
+          manual_recovery_reserved_at?: string | null
+          manual_recovery_reserved_by?: string | null
+          manual_recovery_used_at?: string | null
+          manual_recovery_used_by?: string | null
+          next_attempt_at?: string | null
+          partner_progress_ids: string[]
+          provider_idempotency_key: string
+          provider_message_id?: string | null
+          recipient_assignment_id?: string | null
+          recipient_group_id?: string | null
+          recipient_profile_ids?: string[]
+          sent_at?: string | null
+          status: string
+          status_code?: string | null
+          updated_at?: string
+        }
+        Update: {
+          assignment_revision_id?: string
+          attempt_count?: number
+          case_session_id?: string
+          claim_sequence?: number
+          claim_token?: string | null
+          completed_at?: string
+          completion_cycle?: number
+          counseling_case_id?: string
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          last_error_category?: string | null
+          lease_expires_at?: string | null
+          manual_recovery_idempotency_key?: string | null
+          manual_recovery_pending?: boolean
+          manual_recovery_recipient_assignment_id?: string | null
+          manual_recovery_recipient_group_id?: string | null
+          manual_recovery_recipient_profile_ids?: string[]
+          manual_recovery_reserved_at?: string | null
+          manual_recovery_reserved_by?: string | null
+          manual_recovery_used_at?: string | null
+          manual_recovery_used_by?: string | null
+          next_attempt_at?: string | null
+          partner_progress_ids?: string[]
+          provider_idempotency_key?: string
+          provider_message_id?: string | null
+          recipient_assignment_id?: string | null
+          recipient_group_id?: string | null
+          recipient_profile_ids?: string[]
+          sent_at?: string | null
+          status?: string
+          status_code?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "homework_completion_notificat_manual_recovery_recipient_as_fkey"
+            columns: ["manual_recovery_recipient_assignment_id"]
+            isOneToOne: false
+            referencedRelation: "case_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notificat_manual_recovery_recipient_gr_fkey"
+            columns: ["manual_recovery_recipient_group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notificati_manual_recovery_reserved_by_fkey"
+            columns: ["manual_recovery_reserved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notifications_assignment_revision_id_fkey"
+            columns: ["assignment_revision_id"]
+            isOneToOne: false
+            referencedRelation: "homework_assignment_revisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notifications_case_session_id_fkey"
+            columns: ["case_session_id"]
+            isOneToOne: false
+            referencedRelation: "case_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notifications_counseling_case_id_fkey"
+            columns: ["counseling_case_id"]
+            isOneToOne: false
+            referencedRelation: "counseling_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notifications_manual_recovery_used_by_fkey"
+            columns: ["manual_recovery_used_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notifications_recipient_assignment_id_fkey"
+            columns: ["recipient_assignment_id"]
+            isOneToOne: false
+            referencedRelation: "case_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "homework_completion_notifications_recipient_group_id_fkey"
+            columns: ["recipient_group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       homework_participant_progress: {
         Row: {
           assignment_revision_id: string
@@ -1740,6 +2384,7 @@ export type Database = {
           submitted_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assignment_revision_id: string
           created_at?: string
@@ -1786,6 +2431,7 @@ export type Database = {
           homework_version_id: string
           id: string
           is_required: boolean
+          page_id: string | null
           position: number
           question_choices: Json | null
           rich_text_content: Json | null
@@ -1793,6 +2439,7 @@ export type Database = {
           updated_at: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           block_type: string
           created_at?: string
@@ -1801,6 +2448,7 @@ export type Database = {
           homework_version_id: string
           id?: string
           is_required?: boolean
+          page_id?: string | null
           position: number
           question_choices?: Json | null
           rich_text_content?: Json | null
@@ -1816,6 +2464,7 @@ export type Database = {
           homework_version_id?: string
           id?: string
           is_required?: boolean
+          page_id?: string | null
           position?: number
           question_choices?: Json | null
           rich_text_content?: Json | null
@@ -1847,17 +2496,20 @@ export type Database = {
           created_by: string
           homework_id: string
           id: string
+          page_manifest: Json | null
           published_at: string | null
           status: Database["public"]["Enums"]["homework_version_status"]
           updated_at: string
           version_number: number | null
         }
+        ComputedFields: never
         Insert: {
           based_on_version_id?: string | null
           created_at?: string
           created_by: string
           homework_id: string
           id?: string
+          page_manifest?: Json | null
           published_at?: string | null
           status?: Database["public"]["Enums"]["homework_version_status"]
           updated_at?: string
@@ -1869,6 +2521,7 @@ export type Database = {
           created_by?: string
           homework_id?: string
           id?: string
+          page_manifest?: Json | null
           published_at?: string | null
           status?: Database["public"]["Enums"]["homework_version_status"]
           updated_at?: string
@@ -1907,6 +2560,7 @@ export type Database = {
           withdrawn_at: string | null
           withdrawn_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1942,19 +2596,22 @@ export type Database = {
       }
       in_app_notifications: {
         Row: {
-          case_session_id: string
+          case_session_id: string | null
           created_at: string
           id: string
+          intake_request_id: string | null
           message: string
           notification_type: string
           read_at: string | null
           recipient_profile_id: string
           title: string
         }
+        ComputedFields: never
         Insert: {
-          case_session_id: string
+          case_session_id?: string | null
           created_at?: string
           id?: string
+          intake_request_id?: string | null
           message: string
           notification_type: string
           read_at?: string | null
@@ -1962,9 +2619,10 @@ export type Database = {
           title: string
         }
         Update: {
-          case_session_id?: string
+          case_session_id?: string | null
           created_at?: string
           id?: string
+          intake_request_id?: string | null
           message?: string
           notification_type?: string
           read_at?: string | null
@@ -1977,6 +2635,13 @@ export type Database = {
             columns: ["case_session_id"]
             isOneToOne: false
             referencedRelation: "case_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "in_app_notifications_intake_request_id_fkey"
+            columns: ["intake_request_id"]
+            isOneToOne: false
+            referencedRelation: "intake_requests"
             referencedColumns: ["id"]
           },
           {
@@ -2000,9 +2665,10 @@ export type Database = {
           last_name: string
           person_position: Database["public"]["Enums"]["intake_request_person_position"]
           phone: string
-          resonate_connections: Json
+          resonate_connections: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           created_at?: string
@@ -2014,7 +2680,7 @@ export type Database = {
           last_name: string
           person_position: Database["public"]["Enums"]["intake_request_person_position"]
           phone: string
-          resonate_connections?: Json
+          resonate_connections?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -2028,7 +2694,7 @@ export type Database = {
           last_name?: string
           person_position?: Database["public"]["Enums"]["intake_request_person_position"]
           phone?: string
-          resonate_connections?: Json
+          resonate_connections?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
@@ -2055,6 +2721,7 @@ export type Database = {
           reason_detail: string | null
           to_status: Database["public"]["Enums"]["intake_request_status"]
         }
+        ComputedFields: never
         Insert: {
           changed_at?: string
           changed_by?: string | null
@@ -2117,6 +2784,7 @@ export type Database = {
           updated_at: string
           wedding_date: string | null
         }
+        ComputedFields: never
         Insert: {
           campus_id?: string | null
           campus_other?: string | null
@@ -2181,6 +2849,7 @@ export type Database = {
           email: string
           expires_at: string | null
           first_name: string
+          gender: string | null
           group_id: string | null
           id: string
           intended_role: Database["public"]["Enums"]["app_role"]
@@ -2189,6 +2858,7 @@ export type Database = {
           last_delivery_succeeded_at: string | null
           last_name: string
           last_sent_at: string | null
+          member_position: number | null
           phone: string | null
           resend_count: number
           revoked_at: string | null
@@ -2196,6 +2866,7 @@ export type Database = {
           status: Database["public"]["Enums"]["invitation_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           auth_user_id?: string | null
@@ -2206,6 +2877,7 @@ export type Database = {
           email: string
           expires_at?: string | null
           first_name?: string
+          gender?: string | null
           group_id?: string | null
           id?: string
           intended_role: Database["public"]["Enums"]["app_role"]
@@ -2214,6 +2886,7 @@ export type Database = {
           last_delivery_succeeded_at?: string | null
           last_name?: string
           last_sent_at?: string | null
+          member_position?: number | null
           phone?: string | null
           resend_count?: number
           revoked_at?: string | null
@@ -2231,6 +2904,7 @@ export type Database = {
           email?: string
           expires_at?: string | null
           first_name?: string
+          gender?: string | null
           group_id?: string | null
           id?: string
           intended_role?: Database["public"]["Enums"]["app_role"]
@@ -2239,6 +2913,7 @@ export type Database = {
           last_delivery_succeeded_at?: string | null
           last_name?: string
           last_sent_at?: string | null
+          member_position?: number | null
           phone?: string | null
           resend_count?: number
           revoked_at?: string | null
@@ -2270,12 +2945,74 @@ export type Database = {
           },
         ]
       }
+      manual_onboarding_reminder_deliveries: {
+        Row: {
+          claim_token: string | null
+          claimed_at: string | null
+          created_at: string
+          error_category: string | null
+          finished_at: string | null
+          id: string
+          profile_id: string
+          provider_message_id: string | null
+          recipient_email: string
+          requested_by: string
+          sent_at: string | null
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          claim_token?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          error_category?: string | null
+          finished_at?: string | null
+          id?: string
+          profile_id: string
+          provider_message_id?: string | null
+          recipient_email: string
+          requested_by: string
+          sent_at?: string | null
+          state?: string
+        }
+        Update: {
+          claim_token?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          error_category?: string | null
+          finished_at?: string | null
+          id?: string
+          profile_id?: string
+          provider_message_id?: string | null
+          recipient_email?: string
+          requested_by?: string
+          sent_at?: string | null
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "manual_onboarding_reminder_deliveries_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "manual_onboarding_reminder_deliveries_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meeting_notification_update_signals: {
         Row: {
           counseling_case_id: string
           meeting_id: string
           revision: number
         }
+        ComputedFields: never
         Insert: {
           counseling_case_id: string
           meeting_id: string
@@ -2332,6 +3069,7 @@ export type Database = {
           suppressed_at: string | null
           template_key: string
         }
+        ComputedFields: never
         Insert: {
           attempt_number?: number
           bounced_at?: string | null
@@ -2426,6 +3164,7 @@ export type Database = {
           provider_event_id: string
           received_at: string
         }
+        ComputedFields: never
         Insert: {
           delivery_id?: string | null
           event_type: string
@@ -2468,6 +3207,7 @@ export type Database = {
           state: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempt_count?: number
           claim_token?: string
@@ -2550,6 +3290,7 @@ export type Database = {
           upload_object_path: string | null
           upload_previous_photo_path: string | null
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -2591,6 +3332,7 @@ export type Database = {
           profile_id: string
           role: Database["public"]["Enums"]["app_role"]
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string
           assigned_by?: string | null
@@ -2636,6 +3378,7 @@ export type Database = {
           status: Database["public"]["Enums"]["profile_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           campus_id?: string | null
           created_at?: string
@@ -2685,6 +3428,7 @@ export type Database = {
           resource_id: string
           storage_path: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           created_at?: string
@@ -2715,6 +3459,7 @@ export type Database = {
           storage_path: string
           uploaded_by: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at?: string
@@ -2766,6 +3511,7 @@ export type Database = {
           uploaded_by: string
           version_number: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id: string
@@ -2820,6 +3566,7 @@ export type Database = {
           updated_at: string
           updated_by: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           archived_by?: string | null
@@ -2879,6 +3626,98 @@ export type Database = {
           },
         ]
       }
+      session_counselor_material_pages: {
+        Row: {
+          id: string
+          page_id: string
+          position: number
+          rich_text_content: NonNullable<Json>
+          title: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          page_id: string
+          position: number
+          rich_text_content: NonNullable<Json>
+          title?: string
+          version_id: string
+        }
+        Update: {
+          id?: string
+          page_id?: string
+          position?: number
+          rich_text_content?: NonNullable<Json>
+          title?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_counselor_material_pages_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "session_counselor_material_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_counselor_material_versions: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          published_at: string | null
+          published_by: string | null
+          session_id: string
+          status: string
+          version_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          published_at?: string | null
+          published_by?: string | null
+          session_id: string
+          status?: string
+          version_number: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          published_at?: string | null
+          published_by?: string | null
+          session_id?: string
+          status?: string
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_counselor_material_versions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_counselor_material_versions_published_by_fkey"
+            columns: ["published_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_counselor_material_versions_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_material_blocks: {
         Row: {
           block_type: string
@@ -2895,6 +3734,7 @@ export type Database = {
           updated_at: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           block_type: string
           created_at?: string
@@ -2954,6 +3794,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -2996,6 +3837,7 @@ export type Database = {
           id: string
           started_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by: string
           coach_group_id: string
@@ -3043,6 +3885,7 @@ export type Database = {
           last_seen_at: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           last_seen_at?: string
           name: string
@@ -3053,12 +3896,39 @@ export type Database = {
         }
         Relationships: []
       }
+      user_experience_preferences: {
+        Row: {
+          profile_id: string
+          updated_at: string
+          welcome_dismissed_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          profile_id: string
+          updated_at?: string
+          welcome_dismissed_at?: string | null
+        }
+        Update: {
+          profile_id?: string
+          updated_at?: string
+          welcome_dismissed_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_experience_preferences_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      accept_invitation: { Args: never; Returns: Json }
+      accept_invitation: { Args: Record<PropertyKey, never>; Returns: Json }
       activate_first_case_session: {
         Args: {
           target_case_id: string
@@ -3069,7 +3939,10 @@ export type Database = {
         }
         Returns: string
       }
-      activate_invitation_account: { Args: never; Returns: Json }
+      activate_invitation_account: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       admin_assert_incomplete_profile: {
         Args: { target_profile_id: string }
         Returns: undefined
@@ -3094,6 +3967,10 @@ export type Database = {
           target_phone: string
           target_profile_id: string
         }
+        Returns: undefined
+      }
+      assert_view_as_writes_allowed: {
+        Args: Record<PropertyKey, never>
         Returns: undefined
       }
       assign_campus_lead_coach: {
@@ -3151,6 +4028,26 @@ export type Database = {
         }
         Returns: string
       }
+      authorize_homework_completion_notification_delivery: {
+        Args: { target_claim_token: string; target_notification_id: string }
+        Returns: Json
+      }
+      authorize_homework_completion_recipient_delivery: {
+        Args: {
+          target_claim_token: string
+          target_delivery_id: string
+          target_notification_id: string
+        }
+        Returns: Json
+      }
+      authorize_manual_onboarding_reminder: {
+        Args: {
+          allowed_recipients: string[]
+          target_claim_token: string
+          target_delivery_id: string
+        }
+        Returns: boolean
+      }
       authorize_onboarding_reminder_delivery: {
         Args: {
           allowed_recipients: string[]
@@ -3159,9 +4056,55 @@ export type Database = {
         }
         Returns: boolean
       }
+      begin_pending_invitation_edit: {
+        Args: {
+          expected_email: string
+          expected_first_name: string
+          expected_gender: string
+          expected_last_name: string
+          expected_phone: string
+          next_email: string
+          next_first_name: string
+          next_gender: string
+          next_last_name: string
+          next_phone: string
+          target_invitation_id: string
+        }
+        Returns: Json
+      }
+      cancel_pending_invitation_edit: {
+        Args: { target_claim_id: string }
+        Returns: undefined
+      }
       cancel_resource_upload: {
         Args: { target_upload_id: string }
         Returns: undefined
+      }
+      claim_due_homework_completion_dev_recipient_deliveries: {
+        Args: { claim_limit?: number; target_recipient_emails?: string[] }
+        Returns: {
+          claim_token: string
+          delivery_id: string
+          manual_recovery: boolean
+          notification_id: string
+        }[]
+      }
+      claim_due_homework_completion_notifications: {
+        Args: { claim_limit?: number }
+        Returns: {
+          claim_token: string
+          manual_recovery: boolean
+          notification_id: string
+        }[]
+      }
+      claim_due_homework_completion_recipient_deliveries: {
+        Args: { claim_limit?: number }
+        Returns: {
+          claim_token: string
+          delivery_id: string
+          manual_recovery: boolean
+          notification_id: string
+        }[]
       }
       claim_due_onboarding_reminder_deliveries: {
         Args: { allowed_recipients: string[]; claim_limit?: number }
@@ -3174,6 +4117,44 @@ export type Database = {
           recipient_email: string
         }[]
       }
+      claim_homework_completion_dev_test_notification: {
+        Args: {
+          target_case_session_id: string
+          target_couple_group_id: string
+          target_notification_id: string
+          target_recipient_emails: string[]
+        }
+        Returns: {
+          claim_token: string
+          delivery_id: string
+          manual_recovery: boolean
+          notification_id: string
+        }[]
+      }
+      claim_intake_notification_resend: {
+        Args: {
+          target_recipient_kind: string
+          target_request_id: string
+          target_staff_profile_id?: string
+        }
+        Returns: Json
+      }
+      claim_manual_onboarding_reminder: {
+        Args: { allowed_recipients: string[]; target_delivery_id: string }
+        Returns: {
+          claim_token: string
+          delivery_id: string
+          recipient_email: string
+        }[]
+      }
+      claim_manual_onboarding_reminders: {
+        Args: { allowed_recipients: string[]; claim_limit?: number }
+        Returns: {
+          claim_token: string
+          delivery_id: string
+          recipient_email: string
+        }[]
+      }
       claim_profile_photo_handoff_upload: {
         Args: { target_attempt_id: string; target_token_hash: string }
         Returns: Json
@@ -3183,10 +4164,13 @@ export type Database = {
         Returns: Json
       }
       cleanup_people_lifecycle_verifier_artifacts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
-      cleanup_verifier_relationship_artifacts: { Args: never; Returns: Json }
+      cleanup_verifier_relationship_artifacts: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       close_counseling_case_incomplete: {
         Args: {
           closure_notes?: string
@@ -3210,7 +4194,10 @@ export type Database = {
         Args: { override_confirmation?: string; target_case_session_id: string }
         Returns: undefined
       }
-      complete_onboarding: { Args: never; Returns: undefined }
+      complete_onboarding: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       complete_profile_photo_handoff: {
         Args: { target_token_hash: string }
         Returns: undefined
@@ -3223,6 +4210,17 @@ export type Database = {
           target_version_id: string
         }
         Returns: string
+      }
+      correct_intake_request_review_status: {
+        Args: {
+          target_request_id: string
+          target_status: Database["public"]["Enums"]["intake_request_status"]
+        }
+        Returns: undefined
+      }
+      count_unread_in_app_notifications: {
+        Args: { target_profile_id?: string }
+        Returns: number
       }
       create_intake_request: { Args: { payload: Json }; Returns: string }
       create_intake_request_with_city_optional: {
@@ -3238,7 +4236,10 @@ export type Database = {
         Returns: string
       }
       create_invitations: { Args: { payload: Json }; Returns: Json }
-      create_profile_photo_handoff: { Args: never; Returns: Json }
+      create_profile_photo_handoff: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       delete_disposable_intake_graph: {
         Args: { target_intake_id: string }
         Returns: Json
@@ -3259,6 +4260,10 @@ export type Database = {
         Args: { target_block_id: string }
         Returns: undefined
       }
+      dismiss_first_login_welcome: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       duplicate_session_material_block: {
         Args: { target_block_id: string }
         Returns: string
@@ -3273,8 +4278,28 @@ export type Database = {
         }
         Returns: string
       }
-      enter_onboarding: { Args: never; Returns: undefined }
-      expire_resource_uploads: { Args: never; Returns: number }
+      enter_onboarding: { Args: Record<PropertyKey, never>; Returns: undefined }
+      expire_resource_uploads: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      fail_homework_completion_notification_before_delivery: {
+        Args: {
+          failure_code: string
+          target_claim_token: string
+          target_notification_id: string
+        }
+        Returns: boolean
+      }
+      fail_homework_completion_recipient_before_delivery: {
+        Args: {
+          failure_code: string
+          target_claim_token: string
+          target_delivery_id: string
+          target_notification_id: string
+        }
+        Returns: boolean
+      }
       finalize_profile_photo_handoff_upload: {
         Args: { target_attempt_id: string; target_token_hash: string }
         Returns: boolean
@@ -3299,6 +4324,37 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      finish_homework_completion_notification_attempt: {
+        Args: {
+          error_category?: string
+          outcome: string
+          target_claim_token: string
+          target_notification_id: string
+          target_provider_message_id?: string
+        }
+        Returns: string
+      }
+      finish_homework_completion_recipient_attempt: {
+        Args: {
+          provider_outcome: string
+          target_claim_token: string
+          target_delivery_id: string
+          target_error_category?: string
+          target_notification_id: string
+          target_provider_message_id?: string
+        }
+        Returns: string
+      }
+      finish_manual_onboarding_reminder: {
+        Args: {
+          next_error_category?: string
+          next_provider_message_id?: string
+          next_state: string
+          target_claim_token: string
+          target_delivery_id: string
+        }
+        Returns: boolean
+      }
       finish_onboarding_reminder_delivery: {
         Args: {
           next_error_category?: string
@@ -3310,6 +4366,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      finish_pending_invitation_edit: {
+        Args: { target_claim_id: string }
+        Returns: Json
+      }
       force_update_homework_assignment: {
         Args: {
           reason?: string
@@ -3317,6 +4377,14 @@ export type Database = {
           target_version_id: string
         }
         Returns: undefined
+      }
+      get_authorized_couple_campuses: {
+        Args: { target_group_ids: string[] }
+        Returns: {
+          campus_id: string
+          campus_name: string
+          couple_group_id: string
+        }[]
       }
       get_campus_lead_assignment_candidates: {
         Args: { target_campus_id: string }
@@ -3330,7 +4398,138 @@ export type Database = {
           partners: Json
         }[]
       }
-      get_campus_lead_dashboard_metrics: { Args: never; Returns: Json }
+      get_campus_lead_couple_detail: {
+        Args: { target_couple_group_id: string }
+        Returns: {
+          assessment_completion: Json
+          campus_id: string
+          campus_name: string
+          case_status: string
+          counseling_case_id: string
+          counselor: Json
+          couple_group_id: string
+          couple_name: string
+          current_session_id: string
+          group_updated_at: string
+          homework_completion: Json
+          partners: Json
+          session_progress: string
+        }[]
+      }
+      get_campus_lead_couple_pending_invitations: {
+        Args: { target_group_id: string }
+        Returns: {
+          campus_id: string
+          delivery_error_category: string
+          email: string
+          first_name: string
+          invitation_id: string
+          last_delivery_succeeded_at: string
+          last_name: string
+          resend_eligible: boolean
+        }[]
+      }
+      get_campus_lead_couple_pending_invitations_v2: {
+        Args: { target_group_id: string }
+        Returns: {
+          campus_id: string
+          delivery_error_category: string
+          email: string
+          first_name: string
+          gender: string
+          invitation_id: string
+          last_delivery_succeeded_at: string
+          last_name: string
+          member_position: number
+          phone: string
+          resend_eligible: boolean
+        }[]
+      }
+      get_campus_lead_dashboard_metrics: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_campus_lead_invitation_for_resend: {
+        Args: { target_invitation_id: string }
+        Returns: {
+          auth_user_id: string
+          campus_id: string
+          email: string
+          first_name: string
+          group_id: string
+          id: string
+          intended_role: string
+          last_name: string
+          status: string
+        }[]
+      }
+      get_campus_lead_oversight_projection: {
+        Args: { target_campus_id: string }
+        Returns: {
+          assessment_completion: Json
+          assigned_teams: Json
+          case_status: string
+          counseling_case_id: string
+          couple_group_id: string
+          couple_name: string
+          homework_completion: Json
+          meeting_starts_at: string
+          meeting_status: string
+          ministry_stage: string
+          other_outcome: string
+          session_progress: string
+        }[]
+      }
+      get_campus_lead_oversight_projection_v2: {
+        Args: { target_campus_id: string }
+        Returns: {
+          assessment_completion: Json
+          assigned_teams: Json
+          case_status: string
+          counseling_case_id: string
+          couple_group_id: string
+          couple_name: string
+          current_session_id: string
+          current_session_is_published: boolean
+          homework_completion: Json
+          meeting_starts_at: string
+          meeting_status: string
+          ministry_stage: string
+          other_outcome: string
+          session_progress: string
+        }[]
+      }
+      get_campus_lead_pending_group_invitations: {
+        Args: { target_group_id: string }
+        Returns: {
+          delivery_error_category: string
+          email: string
+          first_name: string
+          invitation_id: string
+          last_delivery_succeeded_at: string
+          last_name: string
+          status: string
+        }[]
+      }
+      get_campus_lead_team_directory: {
+        Args: { target_campus_id: string }
+        Returns: {
+          active_member_count: number
+          active_members: Json
+          campus_id: string
+          pending_invitations: Json
+          team_id: string
+          team_name: string
+          team_type: string
+        }[]
+      }
+      get_campus_lead_team_updated_at: {
+        Args: { target_campus_id: string }
+        Returns: {
+          team_id: string
+          updated_at: string
+        }[]
+      }
       get_case_assessment_catalog: {
         Args: { target_case_id: string }
         Returns: {
@@ -3341,6 +4540,10 @@ export type Database = {
           system_default_session_id: string
           title: string
         }[]
+      }
+      get_case_session_counselor_material_snapshot: {
+        Args: { target_case_session_id: string }
+        Returns: Json
       }
       get_counseling_contact_group: {
         Args: { target_case_id: string; target_group_id: string }
@@ -3403,12 +4606,16 @@ export type Database = {
           profile_id: string
         }[]
       }
+      get_counselor_material_draft: {
+        Args: { target_session_id: string }
+        Returns: Json
+      }
       get_counselor_submitted_homework_review: {
         Args: { target_progress_id: string }
         Returns: Json
       }
       get_current_couple_case_counselor: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           counseling_case_id: string
           counselor_group_id: string
@@ -3416,7 +4623,7 @@ export type Database = {
         }[]
       }
       get_current_couple_case_team: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           campus_lead_name: string
           coach_name: string
@@ -3425,10 +4632,46 @@ export type Database = {
           published_session_count: number
         }[]
       }
-      get_dashboard_counseling_progression: { Args: never; Returns: Json }
-      get_dashboard_intake_referral_count: { Args: never; Returns: number }
+      get_current_view_as_context: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_current_workspace_team_relationship_profile: {
+        Args: { target_team_id: string; target_workspace: string }
+        Returns: {
+          campus_id: string
+          campus_name: string
+          group_type: Database["public"]["Enums"]["group_type"]
+          invitations: Json
+          members: Json
+          relationship_type: string
+          team_id: string
+          team_name: string
+          updated_at: string
+        }[]
+      }
+      get_current_workspace_team_relationships: {
+        Args: { target_workspace: string }
+        Returns: {
+          campus_name: string
+          group_members: Json
+          group_type: Database["public"]["Enums"]["group_type"]
+          invitations: Json
+          relationship_type: string
+          team_id: string
+          team_name: string
+        }[]
+      }
+      get_dashboard_counseling_progression: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_dashboard_intake_referral_count: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       get_dashboard_team_availability: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           accepting_new_couples: boolean
           campus_name: string
@@ -3437,6 +4680,18 @@ export type Database = {
           team_name: string
           team_type: string
         }[]
+      }
+      get_homework_completion_notification_attempt_id: {
+        Args: { target_claim_token: string; target_notification_id: string }
+        Returns: string
+      }
+      get_homework_completion_recipient_delivery_context: {
+        Args: {
+          target_claim_token: string
+          target_delivery_id: string
+          target_notification_id: string
+        }
+        Returns: Json
       }
       get_homework_reopen_eligibility: {
         Args: { target_case_id: string }
@@ -3456,6 +4711,10 @@ export type Database = {
           submitted_at: string
           threshold_hours: number
         }[]
+      }
+      get_manual_onboarding_reminder_status: {
+        Args: { target_profile_id: string }
+        Returns: Json
       }
       get_my_counseling_team_availability: {
         Args: { target_group_type: string }
@@ -3493,7 +4752,7 @@ export type Database = {
         }[]
       }
       get_published_session_material_options: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           block_id: string
           block_position: number
@@ -3504,13 +4763,85 @@ export type Database = {
           session_id: string
         }[]
       }
+      get_view_as_couple_session_material: {
+        Args: { target_case_session_id: string }
+        Returns: Json
+      }
+      get_view_as_couple_session_material_sessions: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_view_as_couple_workspace_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       invite_intake_request: {
         Args: { target_request_id: string }
         Returns: Json
       }
+      list_homework_completion_recipient_delivery_alerts: {
+        Args: { target_limit?: number }
+        Returns: {
+          case_session_id: string
+          completion_cycle: number
+          counseling_case_id: string
+          created_at: string
+          delivery_id: string
+          notification_id: string
+          recipient_name: string
+          recipient_profile_id: string
+          session_number: number
+          session_title: string
+          status: string
+          status_code: string
+        }[]
+      }
+      list_in_app_notification_page: {
+        Args: {
+          target_before_created_at?: string
+          target_before_id?: string
+          target_limit?: number
+          target_profile_id?: string
+        }
+        Returns: {
+          campus_name: string
+          case_session_id: string
+          created_at: string
+          destination_href: string
+          id: string
+          intake_request_id: string
+          message: string
+          notification_type: string
+          partner_name: string
+          read_at: string
+          requester_name: string
+          submitted_at: string
+          title: string
+        }[]
+      }
+      mark_all_in_app_notifications_read: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       mark_in_app_notification_read: {
         Args: { target_notification_id: string }
         Returns: boolean
+      }
+      move_session_builder_content_between_sessions: {
+        Args: {
+          destination_homework_updated_at: string
+          destination_homework_version_id: string
+          destination_page_id: string
+          destination_session_id: string
+          destination_session_updated_at: string
+          move_kind: string
+          source_homework_updated_at: string
+          source_homework_version_id: string
+          source_item_id: string
+          source_session_id: string
+          source_session_updated_at: string
+        }
+        Returns: Json
       }
       persist_participant_homework: {
         Args: {
@@ -3519,6 +4850,23 @@ export type Database = {
           target_progress_id: string
         }
         Returns: Database["public"]["Enums"]["homework_progress_status"]
+      }
+      prepare_homework_completion_notification_payload: {
+        Args: {
+          target_claim_token: string
+          target_notification_id: string
+          target_provider_payload: Json
+        }
+        Returns: Json
+      }
+      prepare_homework_completion_recipient_payload: {
+        Args: {
+          target_claim_token: string
+          target_delivery_id: string
+          target_notification_id: string
+          target_provider_payload: Json
+        }
+        Returns: Json
       }
       prepare_resource_upload: {
         Args: {
@@ -3561,6 +4909,65 @@ export type Database = {
         Args: { target_version_id: string }
         Returns: undefined
       }
+      reconcile_homework_completion_notification_attempt: {
+        Args: {
+          provider_outcome: string
+          target_attempt_id: string
+          target_error_category?: string
+          target_provider_event_id?: string
+          target_provider_message_id?: string
+        }
+        Returns: string
+      }
+      reconcile_homework_completion_notification_attempt_cycle_legacy: {
+        Args: {
+          provider_outcome: string
+          target_attempt_id: string
+          target_error_category?: string
+          target_provider_event_id?: string
+          target_provider_message_id?: string
+        }
+        Returns: string
+      }
+      reconcile_homework_completion_recipient_attempt: {
+        Args: {
+          provider_outcome: string
+          target_attempt_id: string
+          target_error_category?: string
+          target_provider_event_id?: string
+          target_provider_message_id?: string
+        }
+        Returns: string
+      }
+      record_campus_lead_invitation_auth_identity: {
+        Args: { target_auth_user_id: string; target_invitation_id: string }
+        Returns: undefined
+      }
+      record_campus_lead_invitation_delivery: {
+        Args: {
+          failure_category: string
+          succeeded: boolean
+          target_auth_user_id: string
+          target_invitation_id: string
+        }
+        Returns: undefined
+      }
+      record_campus_lead_invitation_resend: {
+        Args: { target_invitation_id: string }
+        Returns: undefined
+      }
+      record_intake_notification_webhook: {
+        Args: {
+          target_delivery_id: string
+          target_event_type: string
+          target_failure_message: string
+          target_occurred_at: string
+          target_provider_event_id: string
+          target_provider_message_id: string
+          target_provider_recipient: string
+        }
+        Returns: boolean
+      }
       record_invitation_auth_identity: {
         Args: { target_auth_user_id: string; target_invitation_id: string }
         Returns: undefined
@@ -3597,7 +5004,10 @@ export type Database = {
         }
         Returns: boolean
       }
-      record_onboarding_photo: { Args: never; Returns: undefined }
+      record_onboarding_photo: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       release_profile_photo_handoff_upload: {
         Args: { target_attempt_id: string; target_token_hash: string }
         Returns: Json
@@ -3609,6 +5019,30 @@ export type Database = {
       reorder_session_material_blocks: {
         Args: { target_block_ids: string[]; target_session_id: string }
         Returns: undefined
+      }
+      reorder_staff_team_members: {
+        Args: {
+          expected_member_keys: string[]
+          ordered_member_keys: string[]
+          target_group_id: string
+        }
+        Returns: boolean
+      }
+      request_homework_completion_notification_recovery: {
+        Args: { target_notification_id: string }
+        Returns: boolean
+      }
+      request_homework_completion_recipient_recovery: {
+        Args: { target_delivery_id: string }
+        Returns: boolean
+      }
+      request_manual_onboarding_reminder: {
+        Args: { target_profile_id: string }
+        Returns: string
+      }
+      request_view_as_session: {
+        Args: { target_subject_id: string; target_workspace: string }
+        Returns: Json
       }
       reschedule_case_assessment_schedule: {
         Args: {
@@ -3634,6 +5068,10 @@ export type Database = {
         Args: { reset_confirmation: string; target_case_id: string }
         Returns: undefined
       }
+      retire_counselor_team: {
+        Args: { target_group_id: string }
+        Returns: boolean
+      }
       save_assessment_response: {
         Args: {
           target_attempt_id: string
@@ -3641,6 +5079,15 @@ export type Database = {
           target_question_id: string
         }
         Returns: undefined
+      }
+      save_counselor_material_draft: {
+        Args: {
+          publish_draft?: boolean
+          target_expected_draft_id: string
+          target_pages: Json
+          target_session_id: string
+        }
+        Returns: Json
       }
       save_homework_answer: {
         Args: {
@@ -3697,6 +5144,24 @@ export type Database = {
             }
             Returns: Json
           }
+      save_session_homework_authoring_state_with_pages: {
+        Args: {
+          publish_homework: boolean
+          save_homework: boolean
+          save_session: boolean
+          target_deleted_page_ids: string[]
+          target_homework_blocks: Json
+          target_homework_version_id: string
+          target_is_final: boolean
+          target_material: Json
+          target_page_delete_confirmation: string
+          target_page_manifest: Json
+          target_session_id: string
+          target_session_intent: string
+          target_title: string
+        }
+        Returns: Json
+      }
       schedule_case_session_meeting: {
         Args: {
           target_case_id: string
@@ -3886,6 +5351,22 @@ export type Database = {
         }
         Returns: undefined
       }
+      update_managed_member_details: {
+        Args: {
+          expected_email: string
+          expected_first_name: string
+          expected_gender: string
+          expected_last_name: string
+          expected_phone: string
+          next_first_name: string
+          next_gender: string
+          next_last_name: string
+          next_phone: string
+          target_group_id: string
+          target_profile_id: string
+        }
+        Returns: boolean
+      }
       update_own_profile: {
         Args: {
           target_first_name: string
@@ -3922,6 +5403,26 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      verify_homework_completion_notification_webhook:
+        | {
+            Args: {
+              target_attempt_id: string
+              target_delivery_id: string
+              target_notification_id: string
+              target_provider_message_id: string
+              target_provider_recipients: string[]
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              target_attempt_id: string
+              target_notification_id: string
+              target_provider_message_id: string
+              target_provider_recipients: string[]
+            }
+            Returns: string
+          }
       withdraw_homework: {
         Args: { target_homework_id: string }
         Returns: undefined

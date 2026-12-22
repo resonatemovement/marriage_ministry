@@ -32,6 +32,8 @@ export interface PeopleDetailMember {
   lifecycleStatus?: InvitationLifecycleStatus;
   deliveryStatus?: InvitationDeliveryStatus;
   invitationId?: string;
+  member_position?: number | null;
+  resendEligible?: boolean;
   pending?: boolean;
 }
 
@@ -49,6 +51,7 @@ interface DetailMemberInput {
   campusId?: string | null;
   photoPath?: string | null;
   invitationId?: string;
+  member_position?: number | null;
 }
 
 export interface OperationalStatus {
@@ -66,6 +69,7 @@ export interface GroupPeopleDetail {
   type: Extract<PeopleRecordType, "couples" | "coaches" | "counselors" | "campus_leads">;
   name: string;
   campusId: string | null;
+  campusIds?: string[];
   campus: string | null;
   updatedAt: string;
   members: PeopleDetailMember[];
@@ -74,6 +78,7 @@ export interface GroupPeopleDetail {
   assignmentSummary: string;
   coachAssignment: string | null;
   counselorAssignment: string | null;
+  counselorTeamId?: string | null;
   campusLeadAssignment: string | null;
   supervisionSummary: string;
   operationalStatuses: OperationalStatus[];
@@ -138,7 +143,7 @@ export function accountAccessState(status: DetailMemberInput["status"]): Account
   return "active_account";
 }
 
-export function createDetailMember({ id, firstName, lastName, gender = null, email, phone = null, photoUrl = null, roles, status, onboardingCompletedAt = null, campusId = null, photoPath = null, invitationId }: DetailMemberInput): PeopleDetailMember {
+export function createDetailMember({ id, firstName, lastName, gender = null, email, phone = null, photoUrl = null, roles, status, onboardingCompletedAt = null, campusId = null, photoPath = null, invitationId, member_position }: DetailMemberInput): PeopleDetailMember {
   const requirements = getOnboardingRequirements({ firstName, lastName, email, campusId, phone, photoPath });
   return {
     id,
@@ -151,6 +156,7 @@ export function createDetailMember({ id, firstName, lastName, gender = null, ema
     campusId,
     photoPath,
     invitationId,
+    member_position,
     roles,
     ...memberState(status, onboardingCompletedAt, requirements),
     accountAccessState: accountAccessState(status),
@@ -158,10 +164,10 @@ export function createDetailMember({ id, firstName, lastName, gender = null, ema
   };
 }
 
-export function createPendingDetailMember(input: { id: string; firstName: string | null; lastName: string | null; email: string | null; gender?: PartnerGender; delivered: boolean; failed: boolean }) : PeopleDetailMember {
+export function createPendingDetailMember(input: { id: string; firstName: string | null; lastName: string | null; email: string | null; gender?: PartnerGender; member_position?: number | null; phone?: string | null; delivered: boolean; failed: boolean; resendEligible?: boolean; deliveryKnown?: boolean }) : PeopleDetailMember {
   const deliveryStatus = input.failed ? "Delivery Failed" : input.delivered ? "Sent" : "Not sent";
   const accountStatus = deliveryStatus === "Delivery Failed" ? "Delivery Failed" : deliveryStatus === "Sent" ? "Invitation Sent" : "Invitation Created";
-  return { id: input.id, invitationId: input.id, pending: true, firstName: input.firstName ?? "", lastName: input.lastName ?? "", name: [input.firstName, input.lastName].filter(Boolean).join(" ") || input.email || "Invitee", email: input.email, phone: null, gender: input.gender ?? null, roles: [], accountStatus, accountAccessState: "pending_invitation", lifecycleStatus: "Pending", deliveryStatus, onboardingStatus: "Invitation Pending", onboardingComplete: false, onboardingMissing: ["first name", "last name", "email", "campus", "phone", "profile photo"], photoUrl: null };
+  return { id: input.id, invitationId: input.id, member_position: input.member_position, resendEligible: input.resendEligible, pending: true, firstName: input.firstName ?? "", lastName: input.lastName ?? "", name: [input.firstName, input.lastName].filter(Boolean).join(" ") || input.email || "Invitee", email: input.email, phone: input.phone ?? null, gender: input.gender ?? null, roles: [], accountStatus, accountAccessState: "pending_invitation", lifecycleStatus: "Pending", deliveryStatus: input.deliveryKnown === false ? undefined : deliveryStatus, onboardingStatus: "Invitation Pending", onboardingComplete: false, onboardingMissing: ["first name", "last name", "email", "campus", "phone", "profile photo"], photoUrl: null };
 }
 
 export function groupOperationalStatuses({

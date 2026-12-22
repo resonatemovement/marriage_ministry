@@ -4,13 +4,14 @@ import type { PeopleDetail } from "./detail-model";
 
 export type PeopleBreadcrumb = { label: string; href?: string; current?: true };
 
-export function peopleListHref(filter: string, search: string, caseStatus?: string | null, dashboardFilter?: { stage?: string; session?: string }) {
+export function peopleListHref(filter: string, search: string, caseStatus?: string | null, dashboardFilter?: { stage?: string; session?: string }, campusId?: string | null) {
   const params = new URLSearchParams();
   if (filter) params.set("filter", filter);
   if (search) params.set("q", search);
   if (caseStatus) params.set("caseStatus", caseStatus);
   if (dashboardFilter?.stage) params.set("workflowStage", dashboardFilter.stage);
   if (dashboardFilter?.session) params.set("workflowSession", dashboardFilter.session);
+  if (campusId) params.set("campusId", campusId);
   const query = params.toString();
   return `/people${query ? `?${query}` : ""}`;
 }
@@ -48,5 +49,5 @@ export function buildPeopleBreadcrumbs(detail: PeopleDetail, parents: PeopleDeta
 }
 
 export function PeopleBreadcrumbs({ items }: { items: PeopleBreadcrumb[] }) {
-  return <nav aria-label="Breadcrumb" className="mb-4 min-w-0 overflow-hidden text-sm text-text-muted"><ol className="flex flex-wrap items-center gap-x-1 gap-y-1"><li><span className="sr-only">You are here: </span></li>{items.map((item, index) => <li key={`${item.label}-${index}`} className="flex min-w-0 items-center gap-1"><span aria-hidden="true" className="inline-flex min-w-5 justify-center">/</span>{item.href ? <Link href={item.href} className="max-w-48 truncate text-brand-primary hover:underline sm:max-w-72">{item.label}</Link> : <span aria-current={item.current ? "page" : undefined} className={item.current ? "max-w-56 truncate font-medium text-text-primary sm:max-w-96" : "max-w-56 truncate text-text-muted sm:max-w-96"}>{item.label}</span>}</li>)}</ol></nav>;
+  return <nav aria-label="Breadcrumb" className="mb-4 min-w-0 overflow-hidden text-sm text-text-muted"><ol className="flex flex-wrap items-center gap-x-1 gap-y-1"><li><span className="sr-only">You are here: </span></li>{items.map((item, index) => <li key={`${item.label}-${index}`} className="flex min-w-0 items-center gap-1">{index > 0 ? <span aria-hidden="true" className="inline-flex min-w-5 justify-center">/</span> : null}{item.href ? <Link href={item.href} className="max-w-48 truncate text-brand-primary hover:underline sm:max-w-72">{item.label}</Link> : <span aria-current={item.current ? "page" : undefined} className={item.current ? "max-w-56 truncate font-medium text-text-primary sm:max-w-96" : "max-w-56 truncate text-text-muted sm:max-w-96"}>{item.label}</span>}</li>)}</ol></nav>;
 }

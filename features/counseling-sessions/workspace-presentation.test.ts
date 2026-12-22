@@ -2,17 +2,18 @@ import { describe, expect, it } from "vitest";
 import { counselingSessionsGridClassName, counselingSessionsOversightCardsGridClassName, counselingSessionsOversightGridClassName, counselingSessionsRailClassName, sessionCardContainerClassName, sessionCardNavigationClassName } from "./presentation";
 
 describe("Counseling Workspace presentation", () => {
-  it("keeps the hierarchy rail separate from equal-height Couple card rows", () => {
-    expect(counselingSessionsOversightGridClassName).toContain("md:grid-cols-[minmax(0,1fr)_17rem]");
+  it("keeps stacked Session cards beside a responsive, approximately 60/40 hierarchy rail", () => {
+    expect(counselingSessionsOversightGridClassName).toContain("md:grid-cols-[minmax(0,3fr)_minmax(18rem,2fr)]");
     expect(counselingSessionsOversightCardsGridClassName).toContain("auto-rows-fr");
     expect(counselingSessionsOversightCardsGridClassName).toContain("items-stretch");
-    expect(counselingSessionsOversightCardsGridClassName).toContain("xl:grid-cols-2");
+    expect(counselingSessionsOversightCardsGridClassName).not.toContain("grid-cols-2");
     expect(counselingSessionsRailClassName).toContain("min-w-0");
     expect(counselingSessionsGridClassName).toContain("mt-4");
+    expect(counselingSessionsGridClassName).not.toContain("sm:grid-cols-2");
   });
 
-  it("keeps the Counselor-only Session grid unchanged", () => {
-    expect(counselingSessionsGridClassName).toContain("sm:grid-cols-2");
+  it("stacks Counselor Session cards vertically", () => {
+    expect(counselingSessionsGridClassName).toContain("grid-cols-1");
     expect(counselingSessionsGridClassName).not.toContain("grid-cols-3");
     expect(counselingSessionsGridClassName).toContain("auto-rows-fr");
     expect(counselingSessionsGridClassName).toContain("items-stretch");

@@ -50,14 +50,28 @@ async function uploadConvertedPhoto(path: string, image: Buffer, upsert: boolean
   const { url } = getSupabaseEnvironment();
   const storage = createClient(url, secret, { auth: { autoRefreshToken: false, persistSession: false } }).storage.from("profile-photos");
   let replacedExisting = false;
+  let previousPhoto: Buffer | null = null;
   if (upsert) {
     const profileDirectory = path.slice(0, path.lastIndexOf("/"));
     const { data: existing, error: existingError } = await storage.list(profileDirectory, { search: "avatar.avif" });
     if (existingError) return { success: false as const, error: "The profile photo could not be uploaded. Please try again." };
     replacedExisting = existing.some((item) => item.name === "avatar.avif");
+    if (replacedExisting) {
+      const { data: previous, error: downloadError } = await storage.download(path);
+      if (downloadError || !previous) return { success: false as const, error: "The profile photo could not be uploaded. Please try again." };
+      previousPhoto = Buffer.from(await previous.arrayBuffer());
+    }
   }
   const upload = await storage.upload(path, image, { contentType: PROFILE_PHOTO_CONTENT_TYPE, upsert });
-  return upload.error ? { success: false as const, error: "The profile photo could not be uploaded. Please try again." } : { success: true as const, path, replacedExisting };
+  return upload.error ? { success: false as const, error: "The profile photo could not be uploaded. Please try again." } : { success: true as const, path, replacedExisting, previousPhoto };
+}
+
+export async function restoreProfilePhoto(path: string, previousPhoto: Buffer | null) {
+  if (!previousPhoto) return removeNewProfilePhoto(path);
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  if (!secret) return;
+  const { url } = getSupabaseEnvironment();
+  await createClient(url, secret, { auth: { autoRefreshToken: false, persistSession: false } }).storage.from("profile-photos").upload(path, previousPhoto, { contentType: PROFILE_PHOTO_CONTENT_TYPE, upsert: true });
 }
 
 export async function removeNewProfilePhoto(path: string) {

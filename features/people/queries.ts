@@ -7,16 +7,19 @@ import { orderCouplePartners } from "./partner-order";
 import { intakeGenderForInvitation } from "./intake-gender";
 
 import { coupleDisplayName, groupedRoleNames, intakeCoupleDisplayName, matchesCoupleListStatus, matchesPeopleFilter, operationalTeamDisplayName, type CoupleListStatus, type DashboardCoupleFilter, type DashboardCoupleStage, type PeopleFilter, type PeopleRecord, type PeopleRecordType } from "./types";
+import { directoryLeadNames, getDirectoryCampusLeads, getOperationalTeamDisplayNames, hasResolvedOperationalTeamName } from "./team-display-name-queries";
 import { peopleGroupSelection, peopleProfileSelection } from "./selections";
 import { groupOperationalStatuses, operationalStatusLabel } from "./detail-model";
 import { counselingStatusLabel, type CaseStatus } from "@/lib/counseling/domain";
 import { coupleOnboardingStatus, coupleProgressionStage } from "@/lib/counseling/progression";
 import { activeTeamAssignmentCounts, assignedCoupleAssignmentType } from "./team-assignment";
+import { coupleCampusLabel, getAuthorizedCoupleCampuses } from "./couple-campuses";
 
 type QueryResult = { records: PeopleRecord[]; error?: "unauthorized" | "unavailable" };
 type GroupRow = Record<string, unknown>;
 type ProfileRow = Record<string, unknown>;
 type GroupPeopleRecord = PeopleRecord & {
+  campusId: string | null;
   active: boolean;
   unassigned: boolean;
   caseStatus: CaseStatus | null;
@@ -33,6 +36,11 @@ function rows(value: unknown) {
   return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
 }
 
+function assignedTeamName(id: string, refreshedNames: Map<string, string> | null, visibleNames: ReadonlyMap<string, string>) {
+  const refreshed = refreshedNames?.get(id);
+  return hasResolvedOperationalTeamName(refreshed) ? refreshed : visibleNames.get(id) ?? null;
+}
+
 const caseStatusLabels: Record<string, string> = {
   requested: "Requested", assessment: "Assessment", interviewed: "Interviewed", matched: "Matched",
   active: "In Progress", pending_final: "Final Review", finished: "Completed", referred: "Referred", inactive: "Closed — Incomplete",
@@ -45,6 +53,8 @@ function publicPeopleGroup(record: GroupPeopleRecord): PeopleRecord {
     type: record.type,
     roles: record.roles,
     campus: record.campus,
+    campusId: record.campusId,
+    campusIds: record.campusIds,
     status: record.status,
     assignedTo: record.assignedTo,
     updatedAt: record.updatedAt,
@@ -52,7 +62,7 @@ function publicPeopleGroup(record: GroupPeopleRecord): PeopleRecord {
   };
 }
 
-export async function getPeopleRecords(filter: PeopleFilter, search: string, coupleListStatus?: CoupleListStatus | null, dashboardFilter?: DashboardCoupleFilter): Promise<QueryResult> {
+export async function getPeopleRecords(filter: PeopleFilter, search: string, coupleListStatus?: CoupleListStatus | null, dashboardFilter?: DashboardCoupleFilter, campusId?: string | null): Promise<QueryResult> {
   const supabase = await createServerSupabaseClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) return { records: [], error: "unauthorized" };
@@ -67,30 +77,32 @@ export async function getPeopleRecords(filter: PeopleFilter, search: string, cou
     if (profile?.status !== "active" || !canReadAdminDashboard(roleRows?.map(({ role }) => role) ?? [])) return { records: [], error: "unauthorized" };
   }
 
-  const [groupsResult, profilesResult, teamAssignmentsResult, supervisionResult, campusLeadAssignmentsResult, counselingCasesResult] = await Promise.all([
+  const [groupsResult, profilesResult, teamAssignmentsResult, supervisionResult, counselingCasesResult] = await Promise.all([
     supabase.from("groups").select(peopleGroupSelection).in("group_type", ["couple", "coach_team", "counselor_team", "campus_lead_team" as "couple"]),
     supabase.from("profiles").select(peopleProfileSelection),
     supabase.from("case_assignments").select("assigned_group_id,assignment_type,ended_at").in("assignment_type", ["coach", "counselor"]).is("ended_at", null),
     supabase.from("supervision_assignments").select("coach_group_id,counselor_group_id").is("ended_at", null),
-    (supabase as unknown as { from: (table: "campus_lead_coach_assignments") => { select: (columns: string) => { is: (column: string, value: null) => Promise<{ data: GroupRow[] | null; error: { message: string } | null }> } } }).from("campus_lead_coach_assignments").select("campus_lead_group_id,coach_group_id").is("ended_at", null),
     supabase.from("counseling_cases").select("id,couple_group_id,status,case_assignments(ended_at,assignment_type,assigned_group:groups!case_assignments_assigned_group_id_fkey(id,name,group_type))"),
   ]);
-  if (groupsResult.error || profilesResult.error || teamAssignmentsResult.error || supervisionResult.error || campusLeadAssignmentsResult.error || counselingCasesResult.error) return { records: [], error: "unavailable" };
+  if (groupsResult.error || profilesResult.error || teamAssignmentsResult.error || supervisionResult.error || counselingCasesResult.error) return { records: [], error: "unavailable" };
 
   const assignedCoupleCounts = activeTeamAssignmentCounts(teamAssignmentsResult.data ?? []);
   const supervisingCoachByCounselor = new Map<string, string>();
   const supervisedCounselorCounts = new Map<string, number>();
   (supervisionResult.data ?? []).forEach((assignment) => { if (assignment.coach_group_id && assignment.counselor_group_id) { supervisingCoachByCounselor.set(assignment.counselor_group_id, assignment.coach_group_id); supervisedCounselorCounts.set(assignment.coach_group_id, (supervisedCounselorCounts.get(assignment.coach_group_id) ?? 0) + 1); } });
-  const campusLeadByCoach = new Map<string, string>();
-  (campusLeadAssignmentsResult.data ?? []).forEach((assignment) => campusLeadByCoach.set(value(assignment, "coach_group_id")!, value(assignment, "campus_lead_group_id")!));
   const caseRows = counselingCasesResult.data as unknown as GroupRow[];
   const casesByCouple = new Map(caseRows.map((counselingCase) => [value(counselingCase, "couple_group_id")!, counselingCase]));
   const teamNamesById = new Map((groupsResult.data ?? []).flatMap((row) => {
     const group = row as unknown as GroupRow;
     const id = value(group, "id");
-    const name = operationalTeamDisplayName(group) ?? value(group, "name");
-    return id && name ? [[id, name] as const] : [];
+    const name = operationalTeamDisplayName(group);
+    return id && hasResolvedOperationalTeamName(name) ? [[id, name] as const] : [];
   }));
+  const assignedTeamIds = caseRows.flatMap((counselingCase) => rows(counselingCase.case_assignments)
+    .filter((assignment) => assignment.ended_at === null && value(assignment, "assignment_type") === "counselor")
+    .map((assignment) => value((assignment.assigned_group as GroupRow | null) ?? {}, "id"))
+    .filter((id): id is string => Boolean(id)));
+  const assignedTeamNames = await getOperationalTeamDisplayNames(supabase, assignedTeamIds);
   const currentSessionByCase = new Map<string, string>();
   let sessionQueryFailed = false;
   if (dashboardFilter?.session) {
@@ -113,6 +125,10 @@ export async function getPeopleRecords(filter: PeopleFilter, search: string, cou
   }
   if (sessionQueryFailed) return { records: [], error: "unavailable" };
 
+  const coupleCampuses = await getAuthorizedCoupleCampuses((groupsResult.data ?? []).filter((group) => group.group_type === "couple").map((group) => group.id));
+
+  const leads = await getDirectoryCampusLeads((groupsResult.data ?? []).flatMap((group) =>
+    group.group_type === "coach_team" && group.active && group.campus_id ? [group.campus_id] : []));
   const groupedMemberIds = new Set<string>();
   const groups: GroupPeopleRecord[] = (groupsResult.data as unknown as GroupRow[]).map((group) => {
     const members = rows(group.group_members).filter((member) => member.ended_at === null).map((member) => member.profile as Record<string, unknown>).filter(Boolean);
@@ -155,9 +171,11 @@ export async function getPeopleRecords(filter: PeopleFilter, search: string, cou
       hasCounselorAssignment: activeAssignments.some((assignment) => value(assignment, "assignment_type") === "counselor"),
       supervisionCount: type === "coaches" ? supervisedCounselorCounts.get(value(group, "id")!) ?? 0 : type === "counselors" && supervisingCoachByCounselor.has(value(group, "id")!) ? 1 : 0,
     });
+    const affiliations = type === "couples" ? coupleCampuses.get(value(group, "id")!) ?? [] : [];
     return {
-      id: value(group, "id")!, name, type,
-      roles: groupedRoleNames(members, invitations), campus: campus ? value(campus, "name") : null,
+      id: value(group, "id")!, name, type, campusId: value(group, "campus_id"),
+      campusIds: type === "couples" ? affiliations.map((affiliation) => affiliation.campusId) : undefined,
+      roles: groupedRoleNames(members, invitations), campus: type === "couples" ? coupleCampusLabel(affiliations) || (campus ? value(campus, "name") : null) : campus ? value(campus, "name") : null,
       status: type === "couples" ? counselingStatusLabel(counselingCase ? value(counselingCase, "status") as PeopleRecord["status"] : null, Boolean(counselorAssignment), statuses[0]?.label !== "Partner Setup Incomplete" && statuses[0]?.label !== "Invitations Pending" && statuses[0]?.label !== "Waiting on Second Member") : operationalStatusLabel(statuses),
       caseStatus: type === "couples" ? value(counselingCase ?? {}, "status") as CaseStatus | null : null,
       unassigned: type === "couples" && !counselorAssignment,
@@ -165,7 +183,9 @@ export async function getPeopleRecords(filter: PeopleFilter, search: string, cou
       currentSessionId: caseId ? currentSessionByCase.get(caseId) ?? null : null,
       active: group.active === true,
       orderedPartnerProfiles,
-      assignedTo: type === "couples" ? (counselorTeam ? operationalTeamDisplayName(counselorTeam) ?? value(counselorTeam, "name") : null) : type === "coaches" ? teamNamesById.get(campusLeadByCoach.get(value(group, "id")!) ?? "") ?? null : type === "counselors" ? teamNamesById.get(supervisingCoachByCounselor.get(value(group, "id")!) ?? "") ?? null : null,
+      assignedTo: type === "couples" ? assignedTeamName(counselorTeam ? value(counselorTeam, "id") ?? "" : "", assignedTeamNames, teamNamesById)
+        : type === "coaches" && group.active ? directoryLeadNames(leads, [value(group, "campus_id") ?? ""])
+        : type === "counselors" ? teamNamesById.get(supervisingCoachByCounselor.get(value(group, "id")!) ?? "") ?? null : null,
       updatedAt: value(group, "updated_at")!, searchText: [name, value(group, "name"), intakeName, ...members.flatMap((member) => [value(member, "first_name"), value(member, "last_name"), value(member, "email")])].filter(Boolean).join(" ").toLowerCase(),
     };
   });
@@ -174,18 +194,18 @@ export async function getPeopleRecords(filter: PeopleFilter, search: string, cou
     const type: PeopleRecordType = roles.includes("admin") || roles.includes("super_admin") ? "admins" : roles.includes("campus_lead") ? "campus_leads" : "authors";
     const campus = profile.campus as Record<string, unknown> | null;
     const name = [value(profile, "first_name"), value(profile, "last_name")].filter(Boolean).join(" ") || value(profile, "email")!;
-    return { id: value(profile, "id")!, name, type, roles, campus: campus ? value(campus, "name") : null, status: null, assignedTo: null, updatedAt: value(profile, "updated_at")!, searchText: [name, value(profile, "email"), campus ? value(campus, "name") : null].filter(Boolean).join(" ").toLowerCase(), inactive: value(profile, "status") === "deactivated" } satisfies PeopleRecord;
+    return { id: value(profile, "id")!, name, type, roles, campus: campus ? value(campus, "name") : null, campusId: value(profile, "campus_id"), status: null, assignedTo: null, updatedAt: value(profile, "updated_at")!, searchText: [name, value(profile, "email"), campus ? value(campus, "name") : null].filter(Boolean).join(" ").toLowerCase(), inactive: value(profile, "status") === "deactivated" } satisfies PeopleRecord;
   }).filter((profile) => profile.roles.includes("admin") || profile.roles.includes("super_admin") || profile.roles.includes("author"));
   const normalizedSearch = search.trim().toLowerCase();
   if (!coupleListStatus && !dashboardFilter) {
     const visibleGroups = groups.map(publicPeopleGroup);
-    const records: PeopleRecord[] = [...visibleGroups, ...profiles]
-      .filter((record) => matchesPeopleFilter(record, filter) && (!normalizedSearch || record.searchText.includes(normalizedSearch)));
+    const records: PeopleRecord[] = ([...visibleGroups, ...profiles] as PeopleRecord[])
+      .filter((record) => matchesPeopleFilter(record, filter) && (!campusId || (record.campusIds ?? [record.campusId]).includes(campusId)) && (!normalizedSearch || record.searchText.includes(normalizedSearch)));
     return { records: records.sort((a, b) => a.name.localeCompare(b.name)) };
   }
 
   const coupleRecords = groups.filter((record) => {
-    if (record.type !== "couples" || !matchesPeopleFilter(record, "couples") || (normalizedSearch && !record.searchText.includes(normalizedSearch))) return false;
+    if (record.type !== "couples" || !matchesPeopleFilter(record, "couples") || (campusId && !(record.campusIds ?? [record.campusId]).includes(campusId)) || (normalizedSearch && !record.searchText.includes(normalizedSearch))) return false;
     if (dashboardFilter && record.active !== true) return false;
     if (coupleListStatus && !matchesCoupleListStatus(record, coupleListStatus)) return false;
     if (dashboardFilter?.stage) return record.dashboardStage === dashboardFilter.stage;

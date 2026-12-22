@@ -14,14 +14,16 @@ export interface DashboardMetric {
 export interface DashboardCounts {
   unassignedCouples: number;
   activeCouples: number;
+  newIntakeRequests: number;
   underReviewIntakes: number;
+  openIntakeRequests: number;
   completedCouples: number;
   currentCases: number;
   workflow: readonly { status: CaseStatus; label: string; count: number }[];
 }
 
 export type DashboardProgression = {
-  stages: readonly { id: string; label: string; valueLabel: string; count: number; href: string | null }[];
+  stages: readonly { id: string; label: string; valueLabel: string; count: number | null; href: string | null }[];
   intakeReferralCount: number | null;
   sessions: readonly { id: string; number: number | null; title: string; count: number; href: string | null }[];
   unclassifiedCount: number;
@@ -56,13 +58,18 @@ const alertTitles: Readonly<Record<string, string>> = {
 };
 
 export function intakeAttentionItems(alerts: readonly DashboardAlert[]): DashboardAttentionItem[] {
-  return dedupeDashboardAttentionItems(alerts.flatMap((alert) => {
+  const items = alerts.flatMap((alert) => {
     const title = alertTitles[alert.alertType];
     if (!title) return [];
     const incomplete = alert.incompletePartners.map(({ firstName, lastName }) => `${firstName} ${lastName}`).join(", ");
     const elapsedHours = Math.max(0, Math.floor(alert.elapsedHours));
-    return [{ id: `intake:${alert.requestId}:${alert.alertType}`, category: "Intake Request", title, detail: `${alert.campusName} · ${incomplete || `${elapsedHours} hours elapsed`}`, href: `/intake-requests/${alert.requestId}` }];
-  }));
+    return [{ id: `intake:${alert.requestId}:${alert.alertType}`, category: "Intake Request" as const, title, detail: `${alert.campusName} · ${incomplete || `${elapsedHours} hours elapsed`}`, href: `/intake-requests/${alert.requestId}?returnTo=${encodeURIComponent("/dashboard")}` }];
+  });
+  return dedupeDashboardAttentionItems(items).sort((left, right) => {
+    const leftNew = left.title === "New Intake Request";
+    const rightNew = right.title === "New Intake Request";
+    return Number(rightNew) - Number(leftNew);
+  });
 }
 
 export function dashboardCoupleListHref(caseStatus: CaseStatus | "unassigned") {
@@ -103,7 +110,7 @@ export function canReadSharedDashboard(roles: readonly string[]) {
 }
 
 /** Counts each active Couple once, using its unique current Case and active Counselor-of-record assignment. */
-export function calculateDashboardCounts(activeCoupleGroupIds: readonly string[], cases: readonly DashboardCase[], underReviewIntakes = 0): DashboardCounts {
+export function calculateDashboardCounts(activeCoupleGroupIds: readonly string[], cases: readonly DashboardCase[], underReviewIntakes = 0, newIntakeRequests = 0, readyToInviteIntakes = 0): DashboardCounts {
   const coupleIds = new Set(activeCoupleGroupIds);
   const currentCaseByCouple = new Map<string, DashboardCase>();
   for (const counselingCase of cases) {
@@ -124,18 +131,21 @@ export function calculateDashboardCounts(activeCoupleGroupIds: readonly string[]
   return {
     unassignedCouples,
     activeCouples: statusCounts.get("active") ?? 0,
+    newIntakeRequests,
     underReviewIntakes,
+    openIntakeRequests: newIntakeRequests + underReviewIntakes + readyToInviteIntakes,
     completedCouples: statusCounts.get("finished") ?? 0,
     currentCases: currentCaseByCouple.size,
     workflow,
   };
 }
 
-export function dashboardMetrics(counts: DashboardCounts | null, canNavigateCouples = true, underReviewHref: string | null = "/intake-requests?status=under_review"): readonly DashboardMetric[] {
+export function dashboardMetrics(counts: DashboardCounts | null, canNavigateCouples = true): readonly DashboardMetric[] {
   return [
+    { label: "New Intake Requests", value: counts?.newIntakeRequests ?? null, valueLabel: "Intake Requests", detail: "Current Intake Request status: Ready for Review", href: "/intake-requests?status=ready_for_review", tone: "coral" },
+    { label: "Under Review Intakes", value: counts?.underReviewIntakes ?? null, valueLabel: "Intake Requests", detail: "Current Intake Request status: Under Review", href: "/intake-requests?status=under_review", tone: "coral" },
     { label: "Unassigned Couples", value: counts?.unassignedCouples ?? null, valueLabel: "couples", detail: "No active Counselor-of-record assignment", href: canNavigateCouples ? dashboardCoupleListHref("unassigned") : null, tone: "amber" },
     { label: "Active Couples", value: counts?.activeCouples ?? null, valueLabel: "couples", detail: "Current Case status: Active", href: canNavigateCouples ? dashboardCoupleListHref("active") : null, tone: "blue" },
-    { label: "Under Review Intakes", value: counts?.underReviewIntakes ?? null, valueLabel: "Intake Requests", detail: "Current Intake Request status: Under Review", href: underReviewHref, tone: "coral" },
     { label: "Completed Couples", value: counts?.completedCouples ?? null, valueLabel: "couples", detail: "Current Case status: Finished", href: canNavigateCouples ? dashboardCoupleListHref("finished") : null, tone: "green" },
   ];
 }

@@ -15,11 +15,14 @@ import type { CoupleWorkspaceData } from "./queries";
 import { CoupleBreadcrumb } from "./couple-breadcrumb";
 import { HomeworkProgressRealtime } from "@/features/counseling-sessions/homework-progress-realtime";
 import { AssessmentList } from "@/features/assessments/couple-experience";
+import { WelcomeEmptyState } from "@/features/workspace/welcome-empty-state";
+
+import { PageContainer } from "@/components/layout/page-container";
 
 function dateTime(value: string) { return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)); }
 
 function TeamCard({ team }: Pick<CoupleWorkspaceData, "team">) {
-  return <Card className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counseling Team</p><div className="mt-3"><p className="text-sm font-semibold text-text-primary">Counselor</p>{team.counselor ? <Link href={`/workspace/contacts/${team.counselor.caseId}/${team.counselor.id}`} className="mt-0.5 inline-flex text-sm text-brand-primary hover:underline">{team.counselor.name}</Link> : <p className="mt-0.5 text-sm text-text-muted">Not assigned</p>}</div></Card>;
+  return <Card className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counseling Team</p><div className="mt-3"><p className="text-sm font-semibold text-text-primary">Counselor</p>{team.counselor ? <Link href={`/workspace/contacts/${team.counselor.caseId}/${team.counselor.id}`} className="mt-0.5 inline-flex text-sm font-semibold text-brand-primary hover:underline">{team.counselor.name}</Link> : <p className="mt-0.5 text-sm text-text-muted">Not assigned</p>}</div></Card>;
 }
 
 function PrepareEnrichCard({ document, unavailable = false }: { document: PrepareEnrichDocument | null; unavailable?: boolean }) {
@@ -36,7 +39,7 @@ function CurrentSessionActionCard({ data }: { data: CoupleWorkspaceData }) {
     </div>
     {session ? <div className="mt-3 flex flex-wrap items-center justify-start gap-3">
       <Link href={`/workspace/sessions/${session.caseSessionId}`} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:bg-brand-primary/90 focus-visible:outline-none">Open Session<ArrowRight className="size-4" aria-hidden="true" /></Link>
-    </div> : <p className="mt-3 text-sm text-text-muted">Session access will appear when your first Session is scheduled.</p>}
+    </div> : <p className="mt-3 text-sm text-text-muted">Your counseling team will add Session access when your first Session is scheduled.</p>}
   </Card>;
 }
 
@@ -45,12 +48,12 @@ function CompletedJourneyCard() {
 }
 
 export function CoupleWorkspace({ data, prepareEnrich, prepareEnrichUnavailable = false, readOnly = false }: { data: CoupleWorkspaceData | null; prepareEnrich: PrepareEnrichDocument | null; prepareEnrichUnavailable?: boolean; readOnly?: boolean }) {
-  if (!data) return <main className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10"><CoupleBreadcrumb parent="Workspace" current="Couple Workspace" /><Card className="p-5"><h1 className="font-heading text-2xl font-bold text-text-primary">Couple Workspace</h1><p className="mt-2 text-sm text-text-muted">Your counseling journey will appear here when a case is available.</p></Card></main>;
+  if (!data) return <PageContainer width="standard"><CoupleBreadcrumb parent="Workspace" current="Couple Workspace" /><WelcomeEmptyState title="Your journey is getting ready" message="Your counseling workspace will fill in when a case is available. If you already have an assignment, your team can help you find it." /></PageContainer>;
   const status = counselingStatusLabel(data.status, Boolean(data.team.counselor), false) ?? data.status;
   const progress = data.currentSession ? `Session ${data.currentSession.actualSequence} of ${data.totalSessions}` : `Session 0 of ${data.totalSessions}`;
   const progressValue = data.totalSessions ? Math.min(100, ((data.currentSession?.actualSequence ?? 0) / data.totalSessions) * 100) : 0;
   const currentSession = data.completed ? "Counseling journey complete" : data.currentSession ? `Session ${data.currentSession.number}: ${data.currentSession.title}` : "Initial Meeting";
-  return <main className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10">
+  return <PageContainer width="standard">
     {readOnly ? null : <><MeetingRealtime caseId={data.caseId} /><CaseLifecycleRealtime caseId={data.caseId} />{data.homeworkRevisionId ? <HomeworkProgressRealtime assignmentRevisionId={data.homeworkRevisionId} /> : null}</>}
     <CoupleBreadcrumb parent="Workspace" current="Couple Workspace" />
     <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]"><div className="min-w-0 space-y-4">
@@ -67,5 +70,5 @@ export function CoupleWorkspace({ data, prepareEnrich, prepareEnrichUnavailable 
       {data.completed ? <CompletedJourneyCard /> : <div className="grid items-stretch gap-4 sm:grid-cols-2"><CurrentSessionActionCard data={data} /><Card className="h-full p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counseling Progress</p><p className="font-heading mt-2 text-lg font-bold text-text-primary">{progress}</p><div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-muted"><div className="h-full bg-brand-primary" style={{ width: `${progressValue}%` }} /></div></Card></div>}
       <AssessmentList assessments={data.assessments} returnContext="workspace" readOnly={readOnly} unavailable={data.assessmentsUnavailable} />
     </div><aside className="min-w-0 space-y-4"><TeamCard team={data.team} /><PrepareEnrichCard document={prepareEnrich} unavailable={prepareEnrichUnavailable} /></aside></section>
-  </main>;
+  </PageContainer>;
 }

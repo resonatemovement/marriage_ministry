@@ -43,6 +43,14 @@ describe("counseling contact RPC queries", () => {
     expect(client.rpc.mock.contexts).toEqual([client, client]);
   });
 
+  it("resolves the assigned team name from ordered registered and pending member names without loading inline contact cards", async () => {
+    const team = { name: "Legacy Team", group_type: "coach_team", group_members: [{ ended_at: null, member_position: 2, profile: { id: "adam", first_name: "Adam", last_name: "West", email: "adam@example.test" } }], invitations: [{ id: "pending-lynda", member_position: 1, first_name: "Lynda", last_name: "Carter", email: "lynda@example.test", status: "pending" }] };
+    const query = { select: vi.fn(() => query), eq: vi.fn(() => query), is: vi.fn(() => query), order: vi.fn(() => query), limit: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data: { assigned_group_id: "coach-team", assigned_group: team }, error: null })) };
+    const suppliedClient = { from: vi.fn(() => query) };
+    const result = await getCurrentCoupleCounselor("case-id", suppliedClient as never);
+    expect(result).toEqual({ caseId: "case-id", id: "coach-team", name: "Lynda Carter & Adam West" });
+  });
+
   it("derives Couple identity from the ordered participant profiles instead of the stale invitation group name", async () => {
     mockContactRows(coupleRows());
 
@@ -90,7 +98,7 @@ describe("counseling contact RPC queries", () => {
 
     const detail = await getCounselingContactDetail("case-id", "team-id");
 
-    expect(detail?.name).toBe("Alex Partner & Jamie Partner");
+    expect(detail?.name).toBe("Alex & Jamie Partner");
     expect(detail?.kind).toBe("team");
   });
 

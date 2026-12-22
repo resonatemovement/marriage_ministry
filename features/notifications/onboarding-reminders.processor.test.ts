@@ -25,6 +25,7 @@ const claims = [
 
 function configureRpc(nextClaims: unknown) {
   database.rpc.mockImplementation(async (name: string) => {
+    if (name === "claim_manual_onboarding_reminders") return { data: [], error: null };
     if (name === "claim_due_onboarding_reminder_deliveries") return { data: nextClaims, error: null };
     if (name === "authorize_onboarding_reminder_delivery") return { data: true, error: null };
     if (name === "finish_onboarding_reminder_delivery") return { data: true, error: null };
@@ -33,6 +34,32 @@ function configureRpc(nextClaims: unknown) {
 }
 
 describe("onboarding reminder processor", () => {
+  it("processes a manually queued profile reminder through the shared provider and delivery path", async () => {
+    const send = vi.fn().mockResolvedValue({ success: true, providerMessageId: "manual-message" });
+    configureRpc([]);
+    database.rpc.mockImplementation(async (name: string) => {
+      if (name === "claim_due_onboarding_reminder_deliveries") return { data: [], error: null };
+      if (name === "claim_manual_onboarding_reminders") return { data: [{ delivery_id: "manual-1", claim_token: "token-1", recipient_email: "synthetic.one@mailinator.com" }], error: null };
+      if (name === "authorize_manual_onboarding_reminder" || name === "finish_manual_onboarding_reminder") return { data: true, error: null };
+      throw new Error(`Unexpected RPC ${name}`);
+    });
+    await expect(processOnboardingReminderEmails({ send })).resolves.toMatchObject({ claimed: 1, sent: 1 });
+    expect(send).toHaveBeenCalledOnce();
+    expect(database.rpc).toHaveBeenCalledWith("finish_manual_onboarding_reminder", expect.objectContaining({ target_delivery_id: "manual-1", next_state: "sent" }));
+  });
+  it("claims and delivers only the requested manual record for immediate sends", async () => {
+    const send = vi.fn().mockResolvedValue({ success: true, providerMessageId: "immediate-message" });
+    database.rpc.mockImplementation(async (name: string) => {
+      if (name === "claim_manual_onboarding_reminder") return { data: [{ delivery_id: "requested-id", claim_token: "token-2", recipient_email: "synthetic.one@mailinator.com" }], error: null };
+      if (name === "authorize_manual_onboarding_reminder" || name === "finish_manual_onboarding_reminder") return { data: true, error: null };
+      throw new Error(`Unexpected RPC ${name}`);
+    });
+    const { processRequestedOnboardingReminder } = await import("./onboarding-reminders");
+    await expect(processRequestedOnboardingReminder("requested-id", { send })).resolves.toMatchObject({ claimed: 1, sent: 1 });
+    expect(database.rpc).toHaveBeenCalledTimes(3);
+    expect(database.rpc).toHaveBeenCalledWith("claim_manual_onboarding_reminder", expect.objectContaining({ target_delivery_id: "requested-id" }));
+    expect(send).toHaveBeenCalledOnce();
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.ONBOARDING_REMINDER_DEV_SAFETY_MODE = "true";
@@ -72,7 +99,8 @@ describe("onboarding reminder processor", () => {
   it("does not send if the immediate eligibility recheck denies a claim", async () => {
     configureRpc([claims[0]]);
     database.rpc.mockImplementation(async (name: string) => {
-      if (name === "claim_due_onboarding_reminder_deliveries") return { data: [claims[0]], error: null };
+      if (name === "claim_manual_onboarding_reminders") return { data: [], error: null };
+    if (name === "claim_due_onboarding_reminder_deliveries") return { data: [claims[0]], error: null };
       if (name === "authorize_onboarding_reminder_delivery") return { data: false, error: null };
       return { data: true, error: null };
     });
@@ -139,7 +167,8 @@ describe("onboarding reminder processor", () => {
 
   it("categorizes an eligibility recheck RPC error without retaining its message", async () => {
     database.rpc.mockImplementation(async (name: string) => {
-      if (name === "claim_due_onboarding_reminder_deliveries") return { data: [claims[0]], error: null };
+      if (name === "claim_manual_onboarding_reminders") return { data: [], error: null };
+    if (name === "claim_due_onboarding_reminder_deliveries") return { data: [claims[0]], error: null };
       return { data: null, error: { code: "PGRST301", message: "recipient and token must not be logged" } };
     });
     await expect(processOnboardingReminderEmails({ send: vi.fn() })).rejects.toMatchObject({
@@ -152,7 +181,8 @@ describe("onboarding reminder processor", () => {
   it("categorizes a finalization RPC error as a delivery-tracking failure", async () => {
     configureRpc([claims[0]]);
     database.rpc.mockImplementation(async (name: string) => {
-      if (name === "claim_due_onboarding_reminder_deliveries") return { data: [claims[0]], error: null };
+      if (name === "claim_manual_onboarding_reminders") return { data: [], error: null };
+    if (name === "claim_due_onboarding_reminder_deliveries") return { data: [claims[0]], error: null };
       if (name === "authorize_onboarding_reminder_delivery") return { data: true, error: null };
       return { data: null, error: { code: "XX000", message: "private@example.com token" } };
     });

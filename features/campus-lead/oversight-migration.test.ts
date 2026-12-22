@@ -2,8 +2,18 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const migration = readFileSync("supabase/migrations/20261215150000_campus_lead_campus_oversight_read_contracts.sql", "utf8");
+const currentOversightMigration = readFileSync("supabase/migrations/20261218220515_staff_member_order_and_details.sql", "utf8");
+const updatedAtMigration = readFileSync("supabase/migrations/20261217150000_campus_lead_team_updated_at_read.sql", "utf8");
 
 describe("Campus Lead oversight read migration", () => {
+  it("keeps team timestamps behind the same campus and role authorization boundary", () => {
+    expect(updatedAtMigration).toContain("private.current_user_oversees_campus(target_campus_id)");
+    expect(updatedAtMigration).toContain("private.current_user_has_role(array['campus_lead', 'admin', 'super_admin']::public.app_role[])");
+    expect(updatedAtMigration).toContain("where team.campus_id = target_campus_id");
+    expect(updatedAtMigration).toContain("select team.id, team.updated_at");
+    expect(updatedAtMigration).toContain("revoke all on function public.get_campus_lead_team_updated_at(uuid) from public, anon");
+    expect(updatedAtMigration).toContain("grant execute on function public.get_campus_lead_team_updated_at(uuid) to authenticated");
+  });
   it("authorizes both requested scopes through the database and active campus helper", () => {
     expect(migration).toContain("private.current_user_oversees_campus(target_campus_id)");
     expect(migration.match(/private\.current_user_oversees_campus\(target_campus_id\)/g)).toHaveLength(2);
@@ -28,6 +38,12 @@ describe("Campus Lead oversight read migration", () => {
     expect(migration).toContain("assessment_completion jsonb");
     expect(migration).not.toMatch(/homework_answers|assessment_results|case_session_material_blocks|confidential_notes/i);
     expect(migration).toContain("other_outcome text");
+  });
+
+  it("keeps the Couple directory scope to active groups with verified campus affiliations", () => {
+    expect(currentOversightMigration).toContain("couple.group_type = 'couple'::public.group_type");
+    expect(currentOversightMigration).toContain("and couple.active");
+    expect(currentOversightMigration).toContain("private.couple_affiliated_campuses(couple.id)");
   });
 
   it("keeps legacy staff assignment and existing management permissions untouched", () => {

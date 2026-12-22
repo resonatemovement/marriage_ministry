@@ -7,10 +7,11 @@ import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { formatPhoneInput, normalizePhone } from "@/features/onboarding/phone";
+import { formatPhoneInput, isValidPhone, normalizePhone } from "@/features/onboarding/phone";
 import { showErrorToast, showSuccessToast } from "@/lib/toast";
 import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { updateCouplePartnerDetails } from "./detail-actions";
+import { updateManagedMemberDetails } from "./update-managed-member-details";
 import { hasPartnerDetailsChanges, validatePartnerDetails, type PartnerDetailsFields } from "./partner-details-editor-model";
 
 type EditableGender = "male" | "female" | null;
@@ -20,7 +21,7 @@ function fieldsFromProps(firstName: string, lastName: string, phone: string, gen
   return { firstName, lastName, phone: formatPhoneInput(phone), gender: gender ?? "" };
 }
 
-export function PartnerDetailsEditor({ coupleGroupId, profileId, firstName, lastName, phone, email, gender }: {
+export function PartnerDetailsEditor({ coupleGroupId, profileId, firstName, lastName, phone, email, gender, managed = false, showGender = true }: {
   coupleGroupId: string;
   profileId: string;
   firstName: string;
@@ -28,6 +29,8 @@ export function PartnerDetailsEditor({ coupleGroupId, profileId, firstName, last
   phone: string | null;
   email: string | null;
   gender: EditableGender;
+  managed?: boolean;
+  showGender?: boolean;
 }) {
   const [values, setValues] = useState(() => fieldsFromProps(firstName, lastName, phone ?? "", gender));
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
@@ -35,10 +38,12 @@ export function PartnerDetailsEditor({ coupleGroupId, profileId, firstName, last
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const original = fieldsFromProps(firstName, lastName, phone ?? "", gender);
-  const errors = validatePartnerDetails(values);
+  const errors = managed && !showGender
+    ? { firstName: values.firstName.trim() ? undefined : "Enter a first name.", lastName: values.lastName.trim() ? undefined : "Enter a last name.", phone: values.phone && !isValidPhone(values.phone) ? "Enter a valid phone number." : undefined }
+    : validatePartnerDetails(values);
   const changed = hasPartnerDetailsChanges(values, original);
   const { requestDiscard } = useUnsavedChanges(open && changed, `partner-details:${profileId}`);
-  const valid = Object.keys(errors).length === 0;
+  const valid = Object.values(errors).every((error) => !error);
 
   function setField(field: Field, value: string) {
     setValues((current) => ({ ...current, [field]: value as PartnerDetailsFields[typeof field] }));
@@ -53,8 +58,16 @@ export function PartnerDetailsEditor({ coupleGroupId, profileId, firstName, last
     data.set("lastName", values.lastName.trim());
     data.set("phone", normalizePhone(values.phone));
     data.set("gender", values.gender);
+    if (managed) {
+      data.set("groupId", coupleGroupId);
+      data.set("expectedFirstName", firstName);
+      data.set("expectedLastName", lastName);
+      data.set("expectedPhone", phone ?? "");
+      data.set("expectedGender", gender ?? "");
+      data.set("expectedEmail", email ?? "");
+    }
     startTransition(async () => {
-      const result = await updateCouplePartnerDetails(data);
+      const result = managed ? await updateManagedMemberDetails(data) : await updateCouplePartnerDetails(data);
       if ("error" in result) {
         showErrorToast(result.error);
         return;
@@ -82,8 +95,8 @@ export function PartnerDetailsEditor({ coupleGroupId, profileId, firstName, last
     <Sheet open={open} onOpenChange={(next) => { if (next) setOpen(true); else requestDiscard(() => setOpen(false), changed); }}>
       <SheetContent side="right" className="overflow-y-auto p-0">
         <SheetHeader className="border-b border-border px-6 py-5">
-          <SheetTitle>Edit partner details</SheetTitle>
-          <SheetDescription>Update {firstName || "this partner"}&apos;s contact details. Email cannot be changed here.</SheetDescription>
+          <SheetTitle>Edit member details</SheetTitle>
+          <SheetDescription>Update {firstName || "this member"}&apos;s details. Email is read-only for this member.</SheetDescription>
         </SheetHeader>
         <form noValidate className="grid gap-4 p-6" onSubmit={(event) => { event.preventDefault(); save(); }}>
           <label htmlFor={`partner-first-name-${profileId}`} className="grid gap-1.5 text-sm font-medium text-text-primary">First Name
@@ -101,7 +114,7 @@ export function PartnerDetailsEditor({ coupleGroupId, profileId, firstName, last
           <label htmlFor={`partner-email-${profileId}`} className="grid gap-1.5 text-sm font-medium text-text-primary">Email
             <Input id={`partner-email-${profileId}`} value={email ?? ""} readOnly aria-readonly="true" className="cursor-not-allowed bg-surface-muted text-text-muted" />
           </label>
-          <div className="grid gap-1.5 text-sm font-medium text-text-primary">
+          {showGender ? <div className="grid gap-1.5 text-sm font-medium text-text-primary">
             <label htmlFor={`partner-gender-${profileId}`}>Gender</label>
             <Select value={values.gender} onValueChange={(gender) => setField("gender", gender as PartnerDetailsFields["gender"])}>
               <SelectTrigger id={`partner-gender-${profileId}`} aria-label={`Gender for ${firstName} ${lastName}`} aria-invalid={Boolean(fieldError("gender"))} aria-describedby={fieldError("gender") ? `partner-gender-error-${profileId}` : undefined} onBlur={() => setTouched((current) => ({ ...current, gender: true }))}>
@@ -113,7 +126,7 @@ export function PartnerDetailsEditor({ coupleGroupId, profileId, firstName, last
               </SelectContent>
             </Select>
             {fieldError("gender") ? <span id={`partner-gender-error-${profileId}`} role="alert" className="font-normal text-danger-strong">{fieldError("gender")}</span> : null}
-          </div>
+          </div> : null}
           <div className="flex flex-wrap justify-end gap-3 pt-2">
             <button type="button" onClick={() => requestDiscard(() => setOpen(false))} disabled={pending} className="min-h-10 rounded-md px-3 text-sm font-semibold text-text-muted hover:bg-surface-muted">Cancel</button>
             <button type="submit" disabled={pending || !valid || !changed} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 disabled:cursor-not-allowed disabled:opacity-50">

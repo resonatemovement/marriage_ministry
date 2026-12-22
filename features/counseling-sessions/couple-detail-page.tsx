@@ -25,6 +25,8 @@ import { HomeworkSessionBrowser } from "./homework-session-browser";
 import { CounselorMaterialCaseViewer } from "@/features/counseling-sessions/counselor-material-viewer";
 import type { CounselorMaterialPage } from "@/features/session-builder/counselor-material-model";
 
+import { PageContainer } from "@/components/layout/page-container";
+
 function PrepareEnrichCard({ caseId, document }: { caseId: string; document: PrepareEnrichDocument | null }) {
   return <Card className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Prepare &amp; Enrich</p><p className="font-heading mt-2 text-base font-bold text-text-primary">Counselor Copy</p>{document ? <><p className="mt-1 break-all text-sm text-text-muted">{document.fileName}</p><a href={`/workspace/cases/${caseId}/prepare-enrich`} className="mt-4 inline-flex min-h-10 items-center rounded-md bg-brand-primary px-3 text-sm font-semibold text-white hover:bg-brand-primary/90">View / Download</a></> : <p className="mt-1 text-sm text-text-muted">No document uploaded.</p>}</Card>;
 }
@@ -116,7 +118,7 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
         : <CounselorAssessmentSchedulingSettings caseId={card.caseId} assessments={assessmentManagement.assessments} sessions={assessmentManagement.sessions} preferences={assessmentManagement.preferences} canManageSchedule={canManageAssessmentSchedule} canManagePreference={canManageAssessmentPreference} completedSessionIds={card.materialSessions.filter(({ status }) => status === "completed").map(({ sessionId }) => sessionId)} />;
   const counselorMaterialTab = counselorMaterialSnapshot === undefined ? undefined : <CounselorMaterialTabContent caseSessionId={card.state.caseSession?.id ?? null} pages={counselorMaterialSnapshot?.pages ?? null} />;
 
-  return <main className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10">
+  return <PageContainer width="standard">
     <MeetingRealtime caseId={card.caseId} />
     <CaseLifecycleRealtime caseId={card.caseId} />
     {activeHomeworkRevisionId ? <HomeworkProgressRealtime assignmentRevisionId={activeHomeworkRevisionId} /> : null}
@@ -145,5 +147,5 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
       </aside>
     </section>
     {canResetCounselingJourney ? <DevResetControl caseId={card.caseId} /> : null}
-  </main>;
+  </PageContainer>;
 }

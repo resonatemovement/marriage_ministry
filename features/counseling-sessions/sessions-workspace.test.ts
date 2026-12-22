@@ -30,8 +30,15 @@ describe("SessionsWorkspace", () => {
     expect(markup).toContain("John Smith &amp; Stacy Miller");
     expect(markup).toContain('src="https://example.test/john.jpg"');
     expect(markup).toContain('src="https://example.test/stacy.jpg"');
+    expect(markup).toContain("SESSION 0");
     expect(markup).not.toContain("Pending Couple invitation");
     expect(markup).toContain('href="/workspace/cases/case-1"');
+    expect(markup).toContain("relative flex h-full flex-row items-start gap-4");
+    expect(markup).toContain("justify-start");
+    expect(markup).toContain("flex min-w-0 flex-1 items-start gap-4");
+    expect(markup.indexOf('aria-label="John Smith &amp; Stacy Miller partner photos"')).toBeLessThan(markup.indexOf("John Smith &amp; Stacy Miller</h2>"));
+    expect(markup).toContain("Next Meeting");
+    expect(markup).toContain("Progress");
     expect(markup).not.toContain("Schedule Initial Meeting");
     expect(markup).not.toContain("<button");
   });
@@ -56,6 +63,18 @@ describe("SessionsWorkspace", () => {
     expect(markup).toContain('data-state="unchecked"');
   });
 
+  it("places the existing hierarchy dialog below availability in the right-aligned header actions", () => {
+    const markup = renderToStaticMarkup(createElement(SessionsWorkspace, {
+      cards: [],
+      availability: { teamId: "team-1", acceptingNewCouples: true },
+      hierarchy: { campuses: [] },
+      currentTeamId: "team-1",
+    }));
+    expect(markup.indexOf("Accepting New Couples")).toBeLessThan(markup.indexOf("View Hierarchy"));
+    expect(markup).toContain("items-end");
+    expect(markup).toContain("data-state=\"checked\"");
+  });
+
   it("does not render team availability when the user has no active authorized team", () => {
     const markup = renderToStaticMarkup(createElement(SessionsWorkspace, { cards: [], availability: null }));
     expect(markup).not.toContain("Accepting New Couples");
@@ -75,8 +94,9 @@ describe("SessionsWorkspace", () => {
 
   it("shows an accurate empty state for a Coach with no assigned cases", () => {
     const markup = renderToStaticMarkup(createElement(SessionsWorkspace, { cards: [], isCoachWorkspace: true }));
-    expect(markup).toContain("Pending couple assignment");
-    expect(markup).toContain("No couple has been assigned to you yet.");
+    expect(markup).toContain("Your team is ready to serve");
+    expect(markup).toContain("accepting new Couple assignments");
+    expect(markup).toContain("No active counseling cases are available to display for your Coach Team");
     expect(markup).not.toContain("Schedule Initial Meeting");
     expect(markup).not.toContain("Progress");
     expect(markup).not.toContain("Pending Couple invitation");
@@ -85,15 +105,15 @@ describe("SessionsWorkspace", () => {
     expect(markup).not.toContain("Initial Meeting");
   });
 
-  it("keeps Coach/Campus Lead Couple cards equal-height in a separate grid from the hierarchy rail", () => {
+  it("keeps compact horizontal Session cards stacked beside the hierarchy rail", () => {
     const markup = renderToStaticMarkup(createElement(SessionsWorkspace, { cards: [card], workspaceRail: createElement("aside", null, "Hierarchy") }));
     expect(markup).toContain("auto-rows-fr");
     expect(markup).toContain("items-stretch");
-    expect(markup).toContain("relative flex h-full flex-col");
-    expect(markup).toContain("relative z-0 flex flex-1 flex-col");
-    expect(markup).toContain("mt-auto grid gap-2 border-t");
-    expect(markup).toContain("xl:grid-cols-2");
-    expect(markup).toContain("md:grid-cols-[minmax(0,1fr)_17rem]");
+    expect(markup).toContain("relative flex h-full flex-row items-start gap-4");
+    expect(markup).toContain("relative z-0 flex min-w-0 flex-1 items-start gap-4");
+    expect(markup).toContain("mt-3 grid gap-x-5 gap-y-2 border-t");
+    expect(markup).not.toContain("md:grid-cols-2");
+    expect(markup).toContain("md:grid-cols-[minmax(0,3fr)_minmax(18rem,2fr)]");
     expect(markup).toContain('aria-label="Counseling workspace"');
     expect(markup).toContain("Hierarchy");
     expect(markup).not.toContain("h-auto");
@@ -101,18 +121,19 @@ describe("SessionsWorkspace", () => {
 
   it("keeps the empty state in the card grid and hierarchy in its own column", () => {
     const markup = renderToStaticMarkup(createElement(SessionsWorkspace, { cards: [], workspaceRail: createElement("aside", null, "Hierarchy"), isCoachWorkspace: true }));
-    expect(markup).toContain("Pending couple assignment");
+    expect(markup).toContain("Your team is ready to serve");
+    expect(markup).toContain("accepting new Couple assignments");
     expect(markup).toContain("auto-rows-fr");
     expect(markup).toContain("Hierarchy");
-    expect(markup).toContain("md:grid-cols-[minmax(0,1fr)_17rem]");
+    expect(markup).toContain("md:grid-cols-[minmax(0,3fr)_minmax(18rem,2fr)]");
   });
 
-  it("uses two Couple-card columns beside the hierarchy for two Couples", () => {
+  it("keeps multiple Session cards in one column beside the hierarchy", () => {
     const markup = renderToStaticMarkup(createElement(SessionsWorkspace, { cards: [card, { ...card, caseId: "case-2", coupleName: "Alex & Jordan" }], workspaceRail: createElement("aside", null, "Hierarchy") }));
-    expect(markup).toContain("xl:grid-cols-2");
+    expect(markup).not.toContain("md:grid-cols-2");
     expect(markup).toContain("John Smith &amp; Stacy Miller");
     expect(markup).toContain("Alex &amp; Jordan");
-    expect(markup).toContain("md:grid-cols-[minmax(0,1fr)_17rem]");
+    expect(markup).toContain("md:grid-cols-[minmax(0,3fr)_minmax(18rem,2fr)]");
   });
 
   it("keeps three and additional Couple cards in equal-height rows without clipping long content", () => {
@@ -124,20 +145,27 @@ describe("SessionsWorkspace", () => {
     };
     const markup = renderToStaticMarkup(createElement(SessionsWorkspace, { cards: [card, { ...card, caseId: "case-2" }, { ...card, caseId: "case-3" }], workspaceRail: createElement("aside", null, "Hierarchy") }));
     const variedMarkup = renderToStaticMarkup(createElement(SessionsWorkspace, { cards: [card, longCard, { ...card, caseId: "case-3" }], workspaceRail: createElement("aside", null, "Hierarchy") }));
-    expect(markup).toContain("xl:grid-cols-2");
+    expect(markup).not.toContain("md:grid-cols-2");
     expect((markup.match(/aria-label="Open counseling case for/g) ?? [])).toHaveLength(3);
     expect(variedMarkup).toContain("Alexandria and Jordan with a Longer Couple Display Name");
     expect(variedMarkup).toContain("A Session Title That Wraps Without Being Truncated");
-    expect(variedMarkup).toContain("min-h-14");
-    expect(variedMarkup).toContain("min-h-10");
-    expect(variedMarkup).toContain("mt-auto grid gap-2 border-t");
+    expect(variedMarkup).toContain("flex min-w-0 flex-1 items-start gap-4");
+    expect(variedMarkup).toContain("mt-3 grid gap-x-5 gap-y-2 border-t");
     expect(variedMarkup).not.toContain("truncate");
     expect(variedMarkup).not.toContain("h-auto");
   });
 
   it("retains the existing non-Coach empty state", () => {
     const markup = renderToStaticMarkup(createElement(SessionsWorkspace, { cards: [] }));
-    expect(markup).toContain("No assigned counseling cases.");
+    expect(markup).toContain("Your case list is clear");
+    expect(markup).toContain("No active counseling cases are available to display for your Counselor Team");
     expect(markup).not.toContain("Pending couple assignment");
+  });
+
+  it("keeps the Campus Lead empty state when its now-removed rail is absent", () => {
+    const markup = renderToStaticMarkup(createElement(SessionsWorkspace, { cards: [], isCampusLeadWorkspace: true }));
+    expect(markup).toContain("There are no active counseling cases across your assigned campuses right now.");
+    expect(markup).not.toContain("No active counseling cases are available to display for your Counselor Team");
+    expect(markup).not.toContain("Across Your Campuses");
   });
 });

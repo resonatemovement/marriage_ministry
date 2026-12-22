@@ -1,5 +1,7 @@
 "use client";
 
+import { PageContainer } from "@/components/layout/page-container";
+
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { RadioGroup } from "radix-ui";
 
@@ -294,5 +296,5 @@ export function ParticipantHomeworkContent({ homework, emptyTitle = "Your Homewo
 }
 
 export function HomeworkParticipantPage({ homework, readOnly = false }: { homework: ParticipantHomework | null; readOnly?: boolean }) {
-  return <main id="homework-response" className="mx-auto w-full max-w-[1100px] p-5 sm:p-8">{homework && !readOnly ? <HomeworkProgressRealtime assignmentRevisionId={homework.revisionId} /> : null}<ParticipantHomeworkContent homework={homework} readOnly={readOnly} /></main>;
+  return <PageContainer id="homework-response" className="w-full" width="standard">{homework && !readOnly ? <HomeworkProgressRealtime assignmentRevisionId={homework.revisionId} /> : null}<ParticipantHomeworkContent homework={homework} readOnly={readOnly} /></PageContainer>;
 }

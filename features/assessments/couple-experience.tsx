@@ -1,5 +1,7 @@
 "use client";
 
+import { PageContainer } from "@/components/layout/page-container";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
@@ -176,5 +178,5 @@ export function CoupleAssessmentExperience({ assessment, returnContext = "assess
 function AssessmentPageShell({ assessment, returnContext, eyebrow = assessment.sessionTitle, children }: { assessment: CoupleAssessmentData; returnContext: AssessmentReturnContext; eyebrow?: string; children: React.ReactNode }) {
   const returnHref = getAssessmentReturnHref(returnContext);
   const returnLabel = returnContext === "workspace" ? "Couple Workspace" : "Assessments";
-  return <main className="mx-auto max-w-[1100px] p-5 sm:p-8 lg:p-10"><Breadcrumb className="mb-5"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href={returnHref}>{returnLabel}</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{assessment.title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb><header className="mb-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{eyebrow}</p><h1 className="font-heading mt-1 text-3xl font-bold text-text-primary">{assessment.title}</h1></header>{children}</main>;
+  return <PageContainer width="standard"><Breadcrumb className="mb-5"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href={returnHref}>{returnLabel}</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{assessment.title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb><header className="mb-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{eyebrow}</p><h1 className="font-heading mt-1 text-3xl font-bold text-text-primary">{assessment.title}</h1></header>{children}</PageContainer>;
 }

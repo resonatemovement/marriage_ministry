@@ -1,5 +1,14 @@
 # Agent Working Guide
 
+## Standing Development Rules
+
+- Complete approved tasks end to end; resolve routine implementation errors, test failures, and code corrections independently.
+- Independently edit relevant code, shared components, tests, and documentation; prepare migrations and perform read-only DEV queries or safe rollback-only verification within approved scope.
+- Require separate approval for migration application, destructive operations, real emails, dependency upgrades, permission changes beyond approved scope, merges, deployments, and Production access.
+- New features must be additive by default. Do not modify, replace, hide, or remove previously approved functionality unless the owner explicitly approves that change.
+- Before reporting completion, compare affected views with their previously approved behavior using Git history, `PROJECT_STATE.md`, and existing tests, then add regressions that protect that behavior.
+- Preserve existing functionality, unrelated worktree changes, and all eight stashes.
+
 ## Project Principles
 
 - Follow DRY, YAGNI, and KISS. Prefer simple, maintainable solutions and short, focused functions.

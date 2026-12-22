@@ -7,6 +7,7 @@ import { getPeopleRecords } from "@/features/people/queries";
 import { coupleDisplayName } from "@/features/people/types";
 import { counselingStatusLabel } from "@/lib/counseling/domain";
 import { getHomeworkCompletionNotificationAlerts, homeworkNotificationStatusMessage } from "@/features/notifications/homework-completion-admin";
+import { getCurrentCampusLeadOversight } from "@/features/campus-lead/oversight-queries";
 
 import { MINISTRY_PROGRESSION_STAGES } from "@/lib/counseling/progression";
 import { calculateDashboardCounts, canReadAdminDashboard, canReadSharedDashboard, dashboardProgressionHref, dashboardSessionHref, intakeAttentionItems, dedupeDashboardAttentionItems, type DashboardAttentionItem, type DashboardCase, type DashboardCounts, type DashboardProgression } from "./data";
@@ -30,51 +31,62 @@ export async function getAdminDashboardCounts(): Promise<AdminDashboardResult> {
     return { counts: null, error: "unauthorized" };
   }
 
-  const [couplesResult, casesResult, intakesResult] = await Promise.all([
+  const [couplesResult, casesResult, intakes] = await Promise.all([
     supabase.from("groups").select("id").eq("group_type", "couple").eq("active", true),
     supabase.from("counseling_cases").select("couple_group_id,status,case_assignments(assignment_type,ended_at)"),
-    supabase.from("intake_requests").select("id", { count: "exact", head: true }).eq("status", "under_review"),
+    getDashboardIntakeCounts(supabase),
   ]);
-  if (couplesResult.error || casesResult.error || intakesResult.error || intakesResult.count === null) return { counts: null, error: "unavailable" };
+  if (couplesResult.error || casesResult.error || !intakes) return { counts: null, error: "unavailable" };
 
   return {
     counts: calculateDashboardCounts(
       (couplesResult.data ?? []).map(({ id }) => id),
       (casesResult.data ?? []) as unknown as DashboardCase[],
-      intakesResult.count,
+      intakes.underReview,
+      intakes.readyForReview,
+      intakes.readyToInvite,
     ),
     error: null,
   };
 }
 
-type DashboardAggregate = {
-  unassigned_couples?: unknown;
-  active_couples?: unknown;
-  under_review_intakes?: unknown;
-  completed_couples?: unknown;
-  current_cases?: unknown;
-  workflow?: unknown;
-};
+type CampusIntakeCounts = { readyForReview: number; underReview: number; readyToInvite: number };
+
+async function getDashboardIntakeCounts(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, campusIds?: readonly string[]): Promise<CampusIntakeCounts | null> {
+  if (campusIds && !campusIds.length) return { readyForReview: 0, underReview: 0, readyToInvite: 0 };
+  const statuses = ["ready_for_review", "under_review", "ready_to_invite"] as const;
+  const results = await Promise.all(statuses.map((status) => {
+    const query = supabase.from("intake_requests").select("id", { count: "exact", head: true }).eq("status", status);
+    return campusIds ? query.in("campus_id", [...campusIds]) : query;
+  }));
+  if (results.some((result) => result.error || result.count === null)) return null;
+  return { readyForReview: results[0].count!, underReview: results[1].count!, readyToInvite: results[2].count! };
+}
+
+function campusOversightDashboardCounts(oversight: Awaited<ReturnType<typeof getCurrentCampusLeadOversight>>, intakes: CampusIntakeCounts): DashboardCounts {
+  const cases: DashboardCase[] = oversight.rows.flatMap((row) => {
+    if (!row.counseling_case_id || !row.case_status) return [];
+    const assignments = Array.isArray(row.assigned_teams) ? row.assigned_teams.flatMap((value) => {
+      if (!value || typeof value !== "object") return [];
+      const assignment = value as { assignment_type?: unknown; ended_at?: unknown };
+      return typeof assignment.assignment_type === "string" ? [{ assignment_type: assignment.assignment_type, ended_at: typeof assignment.ended_at === "string" ? assignment.ended_at : null }] : [];
+    }) : [];
+    return [{ couple_group_id: row.couple_group_id, status: row.case_status as DashboardCase["status"], case_assignments: assignments }];
+  });
+  return calculateDashboardCounts(oversight.rows.map(({ couple_group_id }) => couple_group_id), cases, intakes.underReview, intakes.readyForReview, intakes.readyToInvite);
+}
 
 function integer(value: unknown) {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
 }
 
-export async function getCampusLeadDashboardCounts(): Promise<AdminDashboardResult> {
+export async function getCampusLeadDashboardCounts(oversightPromise?: Promise<Awaited<ReturnType<typeof getCurrentCampusLeadOversight>>>): Promise<AdminDashboardResult> {
   const request = await getRequestIdentity();
   if (request?.isImpersonating) {
-    const campusIds = await getImpersonatedCampusLeadCampusIds();
-    if (!campusIds?.length) return { counts: null, error: "unauthorized" };
-    const supabase = await createServerSupabaseClient();
-    const couples = await supabase.from("groups").select("id").eq("group_type", "couple").eq("active", true).in("campus_id", campusIds);
-    if (couples.error) return { counts: null, error: "unavailable" };
-    const coupleIds = (couples.data ?? []).map(({ id }) => id);
-    const [cases, intakes] = await Promise.all([
-      coupleIds.length ? supabase.from("counseling_cases").select("couple_group_id,status,case_assignments(assignment_type,ended_at)").in("couple_group_id", coupleIds) : Promise.resolve({ data: [], error: null }),
-      supabase.from("intake_requests").select("id", { count: "exact", head: true }).eq("status", "under_review").in("campus_id", campusIds),
-    ]);
-    if (cases.error || intakes.error || intakes.count === null) return { counts: null, error: "unavailable" };
-    return { counts: calculateDashboardCounts(coupleIds, (cases.data ?? []) as unknown as DashboardCase[], intakes.count), error: null };
+    const oversight = await (oversightPromise ?? getCurrentCampusLeadOversight());
+    if (!oversight.campusIds.length) return { counts: null, error: "unauthorized" };
+    const intakes = await getDashboardIntakeCounts(await createServerSupabaseClient(), oversight.campusIds);
+    return intakes ? { counts: campusOversightDashboardCounts(oversight, intakes), error: null } : { counts: null, error: "unavailable" };
   }
   const supabase = await createServerSupabaseClient();
   const { data: claims, error: claimsError } = await supabase.auth.getClaims();
@@ -89,29 +101,10 @@ export async function getCampusLeadDashboardCounts(): Promise<AdminDashboardResu
   if (profileError || rolesError) return { counts: null, error: "unavailable" };
   if (profile?.status !== "active" || !roles.includes("campus_lead") || canReadAdminDashboard(roles)) return { counts: null, error: "unauthorized" };
 
-  const rpc = supabase as unknown as { rpc(name: "get_campus_lead_dashboard_metrics"): Promise<{ data: unknown; error: { message: string } | null }> };
-  const { data, error } = await rpc.rpc("get_campus_lead_dashboard_metrics");
-  if (error || !data || typeof data !== "object") return { counts: null, error: "unavailable" };
-  const aggregate = data as DashboardAggregate;
-  const workflowRows = Array.isArray(aggregate.workflow) ? aggregate.workflow : [];
-  const workflowByStatus = new Map(workflowRows.flatMap((entry) => {
-    if (!entry || typeof entry !== "object") return [];
-    const row = entry as { status?: unknown; count?: unknown };
-    return typeof row.status === "string" && integer(row.count) !== null ? [[row.status, integer(row.count)!] as const] : [];
-  }));
-  const counts = [aggregate.unassigned_couples, aggregate.active_couples, aggregate.under_review_intakes, aggregate.completed_couples, aggregate.current_cases].map(integer);
-  if (counts.some((count) => count === null)) return { counts: null, error: "unavailable" };
-  const stages = [
-    ["requested", "Requested"], ["assessment", "Assessment"], ["interviewed", "Interviewed"],
-    ["matched", "Matched"], ["active", "Active"], ["finished", "Finished"],
-    ["referred", "Referred"], ["inactive", "Closed — Incomplete"],
-  ] as const;
-
-  return { counts: {
-    unassignedCouples: counts[0]!, activeCouples: counts[1]!, underReviewIntakes: counts[2]!,
-    completedCouples: counts[3]!, currentCases: counts[4]!,
-    workflow: stages.map(([status, label]) => ({ status, label, count: workflowByStatus.get(status) ?? 0 })),
-  }, error: null };
+  const oversight = await (oversightPromise ?? getCurrentCampusLeadOversight());
+  if (!oversight.campusIds.length) return { counts: null, error: "unauthorized" };
+  const intakes = await getDashboardIntakeCounts(supabase, oversight.campusIds);
+  return intakes ? { counts: campusOversightDashboardCounts(oversight, intakes), error: null } : { counts: null, error: "unavailable" };
 }
 
 /** The signed View as User target is the only source of identity for impersonated Dashboard scope. */
