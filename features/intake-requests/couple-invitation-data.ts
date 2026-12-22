@@ -18,27 +18,34 @@ type Query = {
   maybeSingle(): Promise<Result<unknown>>;
   then(onfulfilled: (value: Result<unknown>) => unknown): Promise<unknown>;
 };
-type Client = { from(table: string): Query };
-type IntakeGroup = { invited_group_id: string | null };
+type Client = {
+  from(table: "invitations"): Query;
+  rpc(name: "get_campus_lead_intake_couple_invitation_statuses", args: { target_request_id: string }): Promise<Result<unknown>>;
+};
 type Invitation = { id: string; email: string; status: string };
+type CampusLeadInvitation = { invitation_id: string; email: string; status: string };
 
 export async function getIntakeCoupleInvitationStatuses(
   requestId: string,
+  groupId: string,
   people: IntakePerson[],
+  campusLeadOnly = false,
 ): Promise<IntakeCoupleInvitationStatus[] | null> {
   const client = (await createServerSupabaseClient()) as unknown as Client;
-  const requestResult = await client.from("intake_requests").select("invited_group_id").eq("id", requestId).maybeSingle();
-  if (requestResult.error || !requestResult.data) return null;
-
-  const groupId = (requestResult.data as IntakeGroup).invited_group_id;
   if (!groupId) return [];
 
-  const invitationResult = await client.from("invitations").select("id,email,status").eq("group_id", groupId).order("created_at", { ascending: true }) as unknown as Result<unknown>;
-  if (invitationResult.error || !Array.isArray(invitationResult.data)) return null;
-
-  const invitations = invitationResult.data as Invitation[];
+  let invitations: Invitation[];
+  if (campusLeadOnly) {
+    const result = await client.rpc("get_campus_lead_intake_couple_invitation_statuses", { target_request_id: requestId });
+    if (result.error || !Array.isArray(result.data)) return null;
+    invitations = (result.data as CampusLeadInvitation[]).map(({ invitation_id, email, status }) => ({ id: invitation_id, email, status }));
+  } else {
+    const result = await client.from("invitations").select("id,email,status").eq("group_id", groupId).order("created_at", { ascending: true }) as unknown as Result<unknown>;
+    if (result.error || !Array.isArray(result.data)) return null;
+    invitations = result.data as Invitation[];
+  }
   return people.map((person) => {
-    const invitation = invitations.find((candidate) => candidate.email.trim().toLowerCase() === person.email.trim().toLowerCase());
+    const invitation = invitations.filter((candidate) => candidate.email.trim().toLowerCase() === person.email.trim().toLowerCase()).at(-1);
     return {
       personId: person.id,
       invitationId: invitation?.id ?? null,

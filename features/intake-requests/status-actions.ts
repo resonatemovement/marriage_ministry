@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireOneOfWorkspaces, requireWorkspace } from "@/lib/auth/session";
+import { requireOneOfWorkspaces } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 
@@ -14,7 +14,8 @@ import { isIntakeCloseReason, isIntakeRequestAction, normalizeIntakeReferralReas
 type ActionResult = { success: true; delivery?: "complete" | "partial" } | { error: string };
 type IntakeActionClient = {
   rpc(name: "take_intake_request_action", args: { target_request_id: string; target_action: string; target_reason_code: string | null; target_reason_detail: string | null }): Promise<{ error: { message: string } | null }>;
-  rpc(name: "invite_intake_request", args: { target_request_id: string }): Promise<{ data: { invitation_ids: string[]; created: boolean } | null; error: { message: string } | null }>;
+  rpc(name: "invite_intake_request", args: { target_request_id: string }): Promise<{ data: { invitation_ids: string[]; group_id: string | null; created: boolean } | null; error: { message: string } | null }>;
+  rpc(name: "get_campus_lead_pending_group_invitations", args: { target_group_id: string }): Promise<{ data: { invitation_id: string; email: string }[] | null; error: { message: string } | null }>;
   rpc(name: "record_invitation_auth_identity", args: { target_invitation_id: string; target_auth_user_id: string }): Promise<{ error: { message: string } | null }>;
   rpc(name: "record_invitation_delivery", args: { target_invitation_id: string; target_auth_user_id: string | null; succeeded: boolean; failure_category: string | null }): Promise<{ error: { message: string } | null }>;
   rpc(name: "correct_intake_request_review_status", args: { target_request_id: string; target_status: "ready_for_review" | "under_review" }): Promise<{ error: { message: string } | null }>;
@@ -54,7 +55,7 @@ export async function takeIntakeRequestAction(formData: FormData): Promise<Actio
 }
 
 export async function correctIntakeRequestReviewStatus(requestId: string, nextStatus: "ready_for_review" | "under_review"): Promise<ActionResult> {
-  await requireWorkspace("admin", "/intake-requests");
+  await requireOneOfWorkspaces(["admin", "campus_lead"], "/intake-requests");
   const writeBlock = await viewAsWriteBlockMessage();
   if (writeBlock) return { error: writeBlock };
   if (!requestId || !["ready_for_review", "under_review"].includes(nextStatus)) return { error: "Choose a valid review status." };
@@ -70,7 +71,7 @@ export async function correctIntakeRequestReviewStatus(requestId: string, nextSt
 }
 
 export async function sendIntakeRequestInvite(requestId: string): Promise<ActionResult> {
-  await requireWorkspace("admin", "/intake-requests");
+  const identity = await requireOneOfWorkspaces(["admin", "campus_lead"], "/intake-requests");
   const writeBlock = await viewAsWriteBlockMessage();
   if (writeBlock) return { error: writeBlock };
   if (!requestId) return { error: "This request is no longer available." };
@@ -81,11 +82,41 @@ export async function sendIntakeRequestInvite(requestId: string): Promise<Action
     revalidate(requestId);
     return { success: true };
   }
-  const { data: invitations, error: invitationsError } = await client.from("invitations").select("id,email").in("id", data.invitation_ids);
-  if (invitationsError || !invitations || invitations.length !== 2) return { error: "The Couple invitation was created, but its delivery records could not be prepared. Use People to resend it." };
+  const campusLeadOnly = identity.roles.includes("campus_lead") && !identity.roles.includes("admin") && !identity.roles.includes("super_admin");
+  let invitations: { id: string; email: string }[] | null;
+  let invitationsError: { message: string } | null;
+  if (campusLeadOnly) {
+    const projection = data.group_id
+      ? await client.rpc("get_campus_lead_pending_group_invitations", { target_group_id: data.group_id })
+      : { data: null, error: { message: "Created invitation group is unavailable" } };
+    invitations = projection.data?.map(({ invitation_id, email }) => ({ id: invitation_id, email })) ?? null;
+    invitationsError = projection.error;
+  } else {
+    const result = await client.from("invitations").select("id,email").in("id", data.invitation_ids);
+    invitations = result.data;
+    invitationsError = result.error;
+  }
+  if (invitationsError || !invitations || invitations.length !== 2 || !data.invitation_ids.every((id) => invitations.some((invitation) => invitation.id === id))) {
+    revalidate(requestId);
+    return { success: true, delivery: "partial" };
+  }
   const outcomes = await Promise.all(invitations.map(async (invitation) => {
-    const delivery = await createAuthIdentityAndSendActivation(invitation.email);
-    return (await recordInvitationDelivery(client as never, invitation.id, delivery)) && delivery.success;
+    let delivery: Awaited<ReturnType<typeof createAuthIdentityAndSendActivation>>;
+    try {
+      delivery = await createAuthIdentityAndSendActivation(invitation.email);
+    } catch {
+      try {
+        await recordInvitationDelivery(client as never, invitation.id, { success: false, authUserId: null, category: "provider_unavailable" }, campusLeadOnly ? "campus_lead" : "admin");
+      } catch {
+        // The persisted invitation remains available for a later delivery retry.
+      }
+      return false;
+    }
+    try {
+      return (await recordInvitationDelivery(client as never, invitation.id, delivery, campusLeadOnly ? "campus_lead" : "admin")) && delivery.success;
+    } catch {
+      return false;
+    }
   }));
   revalidate(requestId);
   return { success: true, delivery: outcomes.every(Boolean) ? "complete" : "partial" };

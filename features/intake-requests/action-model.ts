@@ -9,7 +9,7 @@ export const CLOSE_REASONS = [
   ["other", "Other"],
 ] as const;
 
-export type IntakeRequestAction = "start_review" | "send_invite" | "close" | "reopen" | "refer_elsewhere";
+export type IntakeRequestAction = "start_review" | "send_invite" | "close" | "reopen" | "refer_elsewhere" | "return_to_ready_for_review";
 type IntakeCloseReason = (typeof CLOSE_REASONS)[number][0];
 
 const ACTIONS: Readonly<Record<IntakeRequestStatus, readonly IntakeRequestAction[]>> = {
@@ -21,9 +21,13 @@ const ACTIONS: Readonly<Record<IntakeRequestStatus, readonly IntakeRequestAction
   referred_elsewhere: ["reopen"],
 };
 
-export function intakeRequestActions(status: IntakeRequestStatus) { return ACTIONS[status]; }
-export function intakeActionForStatus(status: IntakeRequestStatus, action: IntakeRequestAction | "", canInvite = true): IntakeRequestAction | "" {
-  if (!action || !intakeRequestActions(status).includes(action) || (!canInvite && action === "send_invite")) return "";
+export function intakeRequestActions(status: IntakeRequestStatus, canCorrectStatus = false) {
+  return status === "under_review" && canCorrectStatus
+    ? ["send_invite", "return_to_ready_for_review", "refer_elsewhere", "close"] as const
+    : ACTIONS[status];
+}
+export function intakeActionForStatus(status: IntakeRequestStatus, action: IntakeRequestAction | "", canInvite = true, canCorrectStatus = false): IntakeRequestAction | "" {
+  if (!action || !intakeRequestActions(status, canCorrectStatus).includes(action) || (!canInvite && action === "send_invite")) return "";
   return action;
 }
 export function isIntakeRequestAction(value: string): value is IntakeRequestAction { return ["start_review", "send_invite", "close", "reopen", "refer_elsewhere"].includes(value); }
@@ -33,5 +37,5 @@ export function normalizeIntakeReferralReason(value: string) {
   return reason.length >= 10 && reason.length <= 500 ? reason : null;
 }
 export function intakeActionLabel(action: IntakeRequestAction) {
-  return ({ start_review: "Start Review", send_invite: "Send Invite", close: "Close Request", reopen: "Reopen for Review", refer_elsewhere: "Refer Elsewhere" })[action];
+  return ({ start_review: "Start Review", send_invite: "Invite Couple", close: "Close Request", reopen: "Reopen for Review", refer_elsewhere: "Refer Elsewhere", return_to_ready_for_review: "Return to Ready for Review" })[action];
 }

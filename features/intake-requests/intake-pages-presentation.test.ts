@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("./status-manager", () => ({
-  IntakeStatusManager: ({ isSuperAdmin, canCorrectStatus, status }: { isSuperAdmin: boolean; canCorrectStatus?: boolean; status?: string }) => createElement("section", null, status === "under_review" ? "Current Status: Under Review" : "Current Status: Ready for Review", "Start Review", "Close Request", "Reopen for Review", canCorrectStatus && status === "under_review" ? "Change Status" : null, isSuperAdmin ? "Delete" : null),
+  IntakeStatusManager: ({ isSuperAdmin, canCorrectStatus, status }: { isSuperAdmin: boolean; canCorrectStatus?: boolean; status?: string }) => createElement("section", null, status === "under_review" ? "Current Status: Under Review" : "Current Status: Ready for Review", "Select an action", "Start Review", "Close Request", "Reopen for Review", canCorrectStatus && status === "under_review" ? "Return to Ready for Review" : null, isSuperAdmin ? "Delete" : null),
 }));
 vi.mock("@/features/people/resend-invitation-button", () => ({ ResendInvitationButton: ({ label }: { label: string }) => createElement("button", null, label) }));
 
@@ -65,7 +65,7 @@ describe("Intake request presentation capabilities", () => {
     expect(page).toContain("Counseling Needs");
     expect(page).toContain("Status History / Activity");
     expect(page).toContain("Start Review");
-    expect(page).not.toContain("Send Invite");
+    expect(page).not.toContain("Invite Couple");
     expect(page).toContain("Close Request");
     expect(page).toContain("Reopen for Review");
     expect(page).not.toContain("Delete</section>");
@@ -78,17 +78,19 @@ describe("Intake request presentation capabilities", () => {
     expect(page).not.toContain("Delete</section>");
   });
 
-  it("keeps Start Review as the Ready to Review transition and exposes correction only to Admins for Under Review", () => {
+  it("keeps correction in the action menu for authorized roles and hides it for Campus Leads without scope", () => {
     const readyPage = render({ canManageIntake: true, canDeleteIntake: false, canCorrectStatus: true });
     expect(readyPage).toContain("Start Review");
-    expect(readyPage).not.toContain("Change Status");
+    expect(readyPage).not.toContain("Return to Ready for Review");
 
     const reviewPage = render({ canManageIntake: true, canDeleteIntake: false, canCorrectStatus: true }, { ...request, status: "under_review" });
-    expect(reviewPage).toContain("Change Status");
+    expect(reviewPage).toContain("Return to Ready for Review");
     expect(reviewPage).toContain("Current Status:");
 
-    const campusLeadPage = render({ canManageIntake: true, canDeleteIntake: false, canCorrectStatus: false }, { ...request, status: "under_review" });
-    expect(campusLeadPage).not.toContain("Change Status");
+    const campusLeadPage = render({ canManageIntake: true, canDeleteIntake: false, canCorrectStatus: true }, { ...request, status: "under_review" });
+    expect(campusLeadPage).toContain("Return to Ready for Review");
+    const roleWithoutCorrection = render({ canManageIntake: true, canDeleteIntake: false, canCorrectStatus: false }, { ...request, status: "under_review" });
+    expect(roleWithoutCorrection).not.toContain("Return to Ready for Review");
   });
 
   it("requires a confirmation and explains that correction history is recorded", () => {
@@ -148,14 +150,15 @@ describe("Intake request presentation capabilities", () => {
     }));
 
     expect(page).toContain("Couple Invitations");
+    // The Invitations tab is not initially active in this static render.
     expect(page).not.toContain("Resend Invitation");
     const panel = readFileSync("features/intake-requests/couple-account-invitations-section.tsx", "utf8");
-    expect(panel).toContain("Create Couple Invitations");
+    expect(panel).not.toContain("Create Couple Invitations");
     expect(panel).toContain("invitation?.status === \"pending\"");
     expect(panel).toContain("Resend Invitation");
   });
 
-  it("does not expose Couple invitation controls to Campus Leads", () => {
+  it("keeps Couple invitation details hidden when the viewer lacks invitation capability", () => {
     const page = renderToStaticMarkup(createElement(IntakeRequestReview, {
       request: { ...request, status: "invited", hasInvitedCouple: true, invitedGroupId: "group-a" },
       canInvite: false,

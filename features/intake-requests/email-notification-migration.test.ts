@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 const migration = readFileSync("supabase/migrations/20261207022325_intake_notification_resend.sql", "utf8").toLowerCase();
 const forwardMigration = readFileSync("supabase/migrations/20261207060454_fix_intake_notification_resend_variable_ambiguity.sql", "utf8").toLowerCase();
+const viewAsMigration = readFileSync("supabase/migrations/20261222230020_protect_intake_notification_resend_from_view_as.sql", "utf8").toLowerCase();
+const runtimeContract = readFileSync("supabase/tests/intake_notification_resend_view_as.runtime.sql", "utf8").toLowerCase();
 
 describe("Intake email resend migration contract", () => {
   it("uses a private actor-authorized claim helper behind an authenticated invoker RPC", () => {
@@ -71,5 +73,37 @@ describe("Intake email resend migration contract", () => {
     expect(forwardMigration).toContain("into v_next_attempt");
     expect(forwardMigration).toContain("returning inserted_delivery.id into v_new_delivery_id");
     expect(forwardMigration).not.toMatch(/delivery\.(?:template_key|recipient_profile_id|recipient_email|attempt_number)\s*=\s*(?:template_key|recipient_profile_id|recipient_email|next_attempt)\b/);
+  });
+
+  it("adds the established View As guard to the private claim without changing recipient or retry rules", () => {
+    expect(viewAsMigration.match(/create or replace function/g)).toHaveLength(1);
+    expect(viewAsMigration).toContain("create or replace function private.claim_intake_notification_resend(");
+    expect(viewAsMigration).toContain("if v_actor is null or not private.current_user_can_manage_intake(target_request_id) then");
+    expect(viewAsMigration).toContain("perform public.assert_view_as_writes_allowed();");
+    expect(viewAsMigration.indexOf("perform public.assert_view_as_writes_allowed();")).toBeLessThan(viewAsMigration.indexOf("insert into public.notification_deliveries"));
+    expect(viewAsMigration).toContain("pg_advisory_xact_lock");
+    expect(viewAsMigration).toContain("delivery.created_at > pg_catalog.now() - interval '30 seconds'");
+    expect(viewAsMigration).toContain("target_recipient_kind = 'staff'");
+    expect(viewAsMigration).toContain("v_request.campus_id");
+    expect(viewAsMigration).not.toContain("create policy");
+    expect(viewAsMigration).not.toContain("grant execute");
+  });
+
+  it("prepares rollback-only authenticated resend authorization coverage", () => {
+    expect(runtimeContract.trimStart().startsWith("-- rollback-only")).toBe(true);
+    expect(runtimeContract).toContain("set local role authenticated");
+    expect(runtimeContract).toContain("set local role anon");
+    expect(runtimeContract).toContain("fixture.admin_id");
+    expect(runtimeContract).toContain("fixture.campus_lead_id");
+    expect(runtimeContract).toContain("fixture.cross_campus_request_id");
+    expect(runtimeContract).toContain("fixture.super_admin_id");
+    expect(runtimeContract).toContain("application changes are disabled while viewing as another user");
+    expect(runtimeContract).toContain("admin duplicate/cooldown claim was not suppressed");
+    expect(runtimeContract).toContain("super admin staff notification claim failed");
+    expect(runtimeContract).toContain("view as receipt claim was not blocked");
+    expect(runtimeContract).toContain("view as staff claim was not blocked");
+    expect(runtimeContract).toContain("fixture.request_deliveries_before+3");
+    expect(runtimeContract).toContain("rollback;");
+    expect(runtimeContract).not.toContain("provider.send");
   });
 });

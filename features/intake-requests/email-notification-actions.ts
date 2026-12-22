@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireOneOfWorkspaces } from "@/lib/auth/session";
+import { viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role";
 import { orderCouplePartners } from "@/features/people/partner-order";
@@ -32,6 +33,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 export async function sendIntakeEmailNotification(input: { requestId: string; recipientKind: IntakeEmailRecipientKind; staffProfileId?: string | null }): Promise<SendResult> {
   await requireOneOfWorkspaces(["admin", "campus_lead"], "/intake-requests");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
   if (!uuid.test(input.requestId) || !["requester", "partner", "staff"].includes(input.recipientKind)
     || (input.recipientKind === "staff" ? !input.staffProfileId || !uuid.test(input.staffProfileId) : Boolean(input.staffProfileId))) {
     return { error: "This email recipient is unavailable." };

@@ -18,13 +18,17 @@ describe("Intake email notification presentation", () => {
     expect(panel).toContain("Manage Emails &amp; Invitations");
     expect(panel).toContain("deliverySummary(coupleRecipients, true)");
     expect(panel).toContain("invitationSummary(props.hasInvitedCouple, props.invitations, props.canInvite)");
-    expect(invitations).toContain("Create Couple Invitations");
+    expect(invitations).not.toContain("Create Couple Invitations");
+    expect(invitations).toContain("Initial invitations are available in Manage Request.");
     expect(invitations).toContain("Resend Invitation");
     expect(component).toContain("divide-y divide-border");
     expect(component).toContain("md:grid-cols-[minmax(14rem,1fr)_16rem]");
     expect(component).toContain("break-words text-xs text-text-muted");
     expect(component).not.toContain("break-all");
     expect(component).toContain("rounded-md border border-border bg-white px-2.5 text-xs");
+    expect(component).toContain("Resend this Couple receipt email?");
+    expect(component).toContain("Resend Receipt");
+    expect(invitations).toContain("Resend Invitation");
   });
 
   it("uses one wide Sheet with accessible tabs and inline attempt history", () => {
@@ -47,13 +51,14 @@ describe("Intake email notification presentation", () => {
     expect(component).toContain("AlertDialogTitle");
   });
 
-  it("shows invitation details only in the Admin-gated tab and keeps the selected tab controlled", () => {
+  it("shows invitation details only for callers with invitation capability and keeps the selected tab controlled", () => {
     expect(panel).toContain("value={tab} onValueChange=");
     expect(panel).toContain('<TabsTrigger value="invitations"');
     expect(panel).toContain("props.canInvite ? <CoupleAccountInvitationsSection");
     expect(panel).toContain("managed by Admin users");
     expect(invitations).toContain("invitation?.status === \"pending\"");
-    expect(invitations).toContain("router.refresh();");
+    expect(invitations).not.toContain("Create Couple Invitations");
+    expect(invitations).toContain("ResendInvitationButton");
   });
 
   it("summarizes only recorded delivery and invitation states", () => {

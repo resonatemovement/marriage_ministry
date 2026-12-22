@@ -36,7 +36,7 @@ export function IntakeEmailNotificationsSection({ requestId, recipients, group }
     <AlertDialog open={Boolean(selected)} onOpenChange={(open) => { if (!open && !pending) setSelected(null); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{selected?.attempts.length ? "Resend this email?" : "Send this email?"}</AlertDialogTitle>
+          <AlertDialogTitle>{selected?.attempts.length ? selected.kind === "staff" ? "Resend this staff notification email?" : "Resend this Couple receipt email?" : selected?.kind === "staff" ? "Send this staff notification email?" : "Send this Couple receipt email?"}</AlertDialogTitle>
           <AlertDialogDescription>{selected ? `A new email attempt will be recorded for ${selected.label} at ${selected.email}. Previous delivery history will be preserved.` : "Confirm the email attempt."}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -65,7 +65,7 @@ function RecipientRow({ recipient, pending, onSend, onHistory, expanded }: { rec
       </div>
       <div className="flex shrink-0 items-center gap-3">
         {recipient.attempts.length ? <button type="button" onClick={onHistory} className="min-h-9 cursor-pointer text-xs font-semibold text-brand-secondary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary" aria-expanded={expanded} aria-label={`${expanded ? "Hide" : "View"} email history for ${recipient.label}`}>{expanded ? "Hide History" : "View History"}</button> : null}
-        {recipient.eligible ? <button type="button" onClick={onSend} disabled={pending} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-border bg-white px-2.5 text-xs font-semibold text-text-primary transition hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:cursor-not-allowed disabled:opacity-50" aria-label={`${recipient.attempts.length ? "Resend" : "Send"} email to ${recipient.label}`}><Send className="size-3.5" aria-hidden="true" />{recipient.attempts.length ? "Resend" : "Send"}</button> : null}
+        {recipient.eligible ? <button type="button" onClick={onSend} disabled={pending} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-border bg-white px-2.5 text-xs font-semibold text-text-primary transition hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:cursor-not-allowed disabled:opacity-50" aria-label={`${recipient.attempts.length ? "Resend" : "Send"} ${recipient.kind === "staff" ? "staff notification" : "Couple receipt"} email to ${recipient.label}`}><Send className="size-3.5" aria-hidden="true" />{recipient.kind === "staff" ? recipient.attempts.length ? "Resend Notification" : "Send Notification" : recipient.attempts.length ? "Resend Receipt" : "Send Receipt"}</button> : null}
       </div>
     </div>
     {expanded ? <ol className="grid gap-3 border-t border-border pt-3 md:col-span-2" aria-label={`Email history for ${recipient.label}`}>{[...recipient.attempts].reverse().map((attempt) => <AttemptDetails key={attempt.id} attempt={attempt} />)}</ol> : null}

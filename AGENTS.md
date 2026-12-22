@@ -9,6 +9,13 @@
 - Before reporting completion, compare affected views with their previously approved behavior using Git history, `PROJECT_STATE.md`, and existing tests, then add regressions that protect that behavior.
 - Preserve existing functionality, unrelated worktree changes, and all eight stashes.
 
+### Shared Admin and Campus Lead Functionality
+
+- Shared Admin and Campus Lead functionality must use shared components, canonical queries, and canonical business rules wherever the behavior is genuinely shared.
+- Implement and test changes to shared functionality across both workspaces.
+- Keep presentation and interaction behavior consistent across Admin and Campus Lead views; differences must follow authorized permissions and campus scope.
+- Never remove or relocate previously approved functionality without explicit owner approval.
+
 ## Project Principles
 
 - Follow DRY, YAGNI, and KISS. Prefer simple, maintainable solutions and short, focused functions.

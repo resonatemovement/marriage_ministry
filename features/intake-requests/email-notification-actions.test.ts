@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ requireWorkspace: vi.fn(), serverClient: vi.fn(), serviceClient: vi.fn(), providerSend: vi.fn(), requestDetail: vi.fn(), revalidatePath: vi.fn() }));
+const mocks = vi.hoisted(() => ({ requireWorkspace: vi.fn(), viewAsWriteBlockMessage: vi.fn(), serverClient: vi.fn(), serviceClient: vi.fn(), providerSend: vi.fn(), requestDetail: vi.fn(), revalidatePath: vi.fn() }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/auth/session", () => ({ requireOneOfWorkspaces: mocks.requireWorkspace }));
+vi.mock("@/features/auth/view-as-context", () => ({ viewAsWriteBlockMessage: mocks.viewAsWriteBlockMessage }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: mocks.serverClient }));
 vi.mock("@/lib/supabase/service-role", () => ({ createServiceRoleSupabaseClient: mocks.serviceClient }));
 vi.mock("@/features/notifications/provider", () => ({ createResendEmailProvider: () => ({ send: mocks.providerSend }) }));
@@ -58,6 +59,7 @@ describe("sendIntakeEmailNotification", () => {
     vi.clearAllMocks();
     process.env.APP_URL = "https://marriage-ministry-dev.vercel.app";
     mocks.requireWorkspace.mockResolvedValue({ id: "admin" });
+    mocks.viewAsWriteBlockMessage.mockResolvedValue(null);
     mocks.requestDetail.mockResolvedValue(request);
     mocks.providerSend.mockResolvedValue({ success: true, providerMessageId: "provider-message-id" });
   });
@@ -148,6 +150,29 @@ describe("sendIntakeEmailNotification", () => {
     await expect(sendIntakeEmailNotification({ requestId, recipientKind: "requester" })).rejects.toThrow("unauthorized");
     expect(mocks.serverClient).not.toHaveBeenCalled();
     expect(mocks.providerSend).not.toHaveBeenCalled();
+  });
+
+  it("blocks receipt and staff email resends during View As before loading or claiming a recipient", async () => {
+    mocks.viewAsWriteBlockMessage.mockResolvedValue("Changes are disabled while viewing as another user.");
+
+    await expect(sendIntakeEmailNotification({ requestId, recipientKind: "requester" })).resolves.toEqual({ error: "Changes are disabled while viewing as another user." });
+    await expect(sendIntakeEmailNotification({ requestId, recipientKind: "staff", staffProfileId: "f5a8c860-253c-4afc-a6dd-208c987e3e09" })).resolves.toEqual({ error: "Changes are disabled while viewing as another user." });
+
+    expect(mocks.requestDetail).not.toHaveBeenCalled();
+    expect(mocks.serverClient).not.toHaveBeenCalled();
+    expect(mocks.serviceClient).not.toHaveBeenCalled();
+    expect(mocks.providerSend).not.toHaveBeenCalled();
+  });
+
+  it.each(["admin", "campus_lead"] as const)("keeps normal %s notification resend eligible", async (workspace) => {
+    mocks.requireWorkspace.mockResolvedValue({ id: workspace, workspace });
+    mocks.serverClient.mockResolvedValue(authClient(createdClaim("avery@example.test", "Avery")));
+    mocks.serviceClient.mockReturnValue(serviceClient());
+
+    await expect(sendIntakeEmailNotification({ requestId, recipientKind: "requester" })).resolves.toEqual({ success: true });
+
+    expect(mocks.requireWorkspace).toHaveBeenCalledWith(["admin", "campus_lead"], "/intake-requests");
+    expect(mocks.providerSend).toHaveBeenCalledOnce();
   });
 
   it("records missing APP_URL as a failed attempt without sending", async () => {

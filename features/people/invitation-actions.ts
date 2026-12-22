@@ -44,17 +44,31 @@ function deliveryError(category: InvitationDeliveryFailure) {
     : "The invitation remains pending, but delivery could not be completed.";
 }
 
-export async function recordInvitationDelivery(client: DeliveryRpcClient, invitationId: string, result: Awaited<ReturnType<typeof createAuthIdentityAndSendActivation>>) {
+export async function recordInvitationDelivery(
+  client: DeliveryRpcClient,
+  invitationId: string,
+  result: Awaited<ReturnType<typeof createAuthIdentityAndSendActivation>>,
+  authorization: "admin" | "campus_lead" = "admin",
+) {
   if (result.authUserId) {
-    const identity = await client.rpc("record_invitation_auth_identity", { target_invitation_id: invitationId, target_auth_user_id: result.authUserId });
+    const identity = authorization === "campus_lead"
+      ? await client.rpc("record_campus_lead_invitation_auth_identity", { target_invitation_id: invitationId, target_auth_user_id: result.authUserId })
+      : await client.rpc("record_invitation_auth_identity", { target_invitation_id: invitationId, target_auth_user_id: result.authUserId });
     if (identity.error) return false;
   }
-  const delivery = await client.rpc("record_invitation_delivery", {
-    target_invitation_id: invitationId,
-    target_auth_user_id: result.authUserId,
-    succeeded: result.success,
-    failure_category: result.success ? null : result.category,
-  });
+  const delivery = authorization === "campus_lead"
+    ? await client.rpc("record_campus_lead_invitation_delivery", {
+      target_invitation_id: invitationId,
+      target_auth_user_id: result.authUserId,
+      succeeded: result.success,
+      failure_category: result.success ? null : result.category,
+    })
+    : await client.rpc("record_invitation_delivery", {
+      target_invitation_id: invitationId,
+      target_auth_user_id: result.authUserId,
+      succeeded: result.success,
+      failure_category: result.success ? null : result.category,
+    });
   return !delivery.error;
 }
 

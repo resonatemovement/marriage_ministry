@@ -44,7 +44,7 @@ describe("Campus Lead pending invitation resend authorization", () => {
     mocks.createAuthIdentityAndSendActivation.mockResolvedValue({ success: true, authUserId: "auth-user" });
   });
 
-  it.each(["couple", "coach", "counselor"] as const)("allows an existing pending %s invite through scoped delivery and audit RPCs", async (role) => {
+  it.each(["couple", "coach", "counselor"] as const)("recovers a pending zero-attempt %s invite through scoped activation delivery and audit RPCs", async (role) => {
     mocks.rpc.mockImplementation(async (name: string) => name === "get_campus_lead_invitation_for_resend"
       ? { data: [invitation(role)], error: null }
       : { error: null });
@@ -56,8 +56,18 @@ describe("Campus Lead pending invitation resend authorization", () => {
       "record_campus_lead_invitation_delivery",
       "record_campus_lead_invitation_resend",
     ]);
+    expect(mocks.createAuthIdentityAndSendActivation).toHaveBeenCalledWith(`${role}@example.test`);
     expect(mocks.deleteAuthIdentity).not.toHaveBeenCalled();
     expect(mocks.rpc).not.toHaveBeenCalledWith("create_invitations", expect.anything());
+  });
+
+  it.each(["accepted", "expired", "revoked"] as const)("does not resend a %s invitation", async (status) => {
+    mocks.rpc.mockResolvedValueOnce({ data: [{ ...invitation("couple"), status }], error: null });
+
+    await expect(resendPeopleInvitation("invite-couple")).resolves.toMatchObject({ error: expect.any(String) });
+    expect(mocks.createAuthIdentityAndSendActivation).not.toHaveBeenCalled();
+    expect(mocks.sendActivationForExistingAuthIdentity).not.toHaveBeenCalled();
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
   });
 
   it("fails closed for a cross-campus or otherwise unauthorized invitation before delivery", async () => {

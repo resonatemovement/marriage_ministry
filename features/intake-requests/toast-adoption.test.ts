@@ -18,18 +18,23 @@ describe("Intake Request toast feedback", () => {
     expect(manager).not.toContain("setMessage");
     expect(manager).not.toContain('role="status"');
     expect(manager).not.toContain('role="alert"');
-    expect(statusActions).toContain('requireWorkspace("admin", "/intake-requests")');
+    expect(statusActions).toContain('requireOneOfWorkspaces(["admin", "campus_lead"], "/intake-requests")');
     expect(statusActions).toContain("isIntakeRequestAction(action)");
   });
 
   it("keeps invitation creation and email delivery outcomes distinct and honest", () => {
-    expect(invitationsSection).toContain("result.delivery === \"partial\"");
-    expect(invitationsSection).toContain("Couple invitations were created, but one or more email deliveries need a retry in People.");
-    expect(invitationsSection).toContain("Couple invitations were created and email delivery was initiated.");
-    expect(invitationsSection).toContain("Couple invitations already exist. Their current status will be refreshed.");
+    expect(manager).toContain("result.delivery === \"partial\"");
+    expect(manager).toContain("Couple invitations were created, but delivery could not be completed for one or more partners. Review or retry delivery in People.");
+    expect(manager).toContain("Couple invitations were created and email delivery was initiated.");
+    expect(manager).toContain("Couple invitations already exist. Their current status will be refreshed.");
+    expect(manager).toContain("setConfirmInvite(false)");
+    expect(manager).toContain("router.refresh()");
+    expect(statusActions).toContain('delivery: outcomes.every(Boolean) ? "complete" : "partial"');
+    expect(statusActions).toContain('return { success: true, delivery: "partial" }');
+    expect(statusActions).toContain('"get_campus_lead_pending_group_invitations"');
+    expect(invitationsSection).toContain("Initial invitations are available in Manage Request.");
     expect(invitationsSection).not.toContain("created and sent");
     expect(invitationsSection).not.toContain("delivered");
-    expect(statusActions).toContain('delivery: outcomes.every(Boolean) ? "complete" : "partial"');
   });
 
   it("preserves close-reason validation, form values, and pending duplicate protection", () => {

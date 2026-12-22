@@ -18,7 +18,6 @@ type Props = {
   requestId: string;
   coupleName: string;
   recipients: IntakeEmailRecipient[];
-  status: string;
   hasInvitedCouple: boolean;
   people: Pick<IntakePerson, "id" | "firstName" | "lastName">[];
   invitations: IntakeCoupleInvitationStatus[] | null;
@@ -54,7 +53,7 @@ export function EmailsInvitationsPanel(props: Props) {
             <TabsListViewport className="w-full"><TabsList aria-label="Email and invitation management" className="w-full min-w-max justify-start"><TabsTrigger value="receipts" className="flex-1">Couple Receipts</TabsTrigger><TabsTrigger value="staff" className="flex-1">Staff Notifications</TabsTrigger><TabsTrigger value="invitations" className="flex-1">Invitations</TabsTrigger></TabsList></TabsListViewport>
             <TabsContent value="receipts"><IntakeEmailNotificationsSection requestId={props.requestId} recipients={props.recipients} group="couple" /></TabsContent>
             <TabsContent value="staff"><IntakeEmailNotificationsSection requestId={props.requestId} recipients={props.recipients} group="staff" /></TabsContent>
-            <TabsContent value="invitations">{props.canInvite ? <CoupleAccountInvitationsSection requestId={props.requestId} status={props.status} hasInvitedCouple={props.hasInvitedCouple} people={props.people} invitations={props.invitations} /> : <p className="text-sm text-text-muted">Couple invitation details and actions are managed by Admin users.</p>}</TabsContent>
+            <TabsContent value="invitations">{props.canInvite ? <CoupleAccountInvitationsSection hasInvitedCouple={props.hasInvitedCouple} people={props.people} invitations={props.invitations} /> : <p className="text-sm text-text-muted">Couple invitation details and actions are managed by Admin users.</p>}</TabsContent>
           </Tabs>
         </div>
       </SheetContent>

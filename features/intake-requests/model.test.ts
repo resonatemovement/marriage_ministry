@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { belongsToIntakeRequestView, CONNECTION_LABEL, coupleDisplayName, formatIntakeDate, formatIntakePhone, intakeLabels, intakeStatusesForView, INTAKE_STATUS_LABEL, intakeViewHref, isDeleteConfirmation, isIntakeDeleteEligible, isIntakeStatusFilterVisible, notProvided, REFERRAL_LABEL, SUPPORT_LABEL, yesNo } from "./model";
-import { intakeActionForStatus, intakeRequestActions, normalizeIntakeReferralReason } from "./action-model";
+import { intakeActionForStatus, intakeActionLabel, intakeRequestActions, normalizeIntakeReferralReason } from "./action-model";
 
 describe("Intake Request status model", () => {
   it("defaults to the open view and classifies the work queue without hiding history", () => {
@@ -37,10 +37,13 @@ describe("Intake Request status model", () => {
     expect(isIntakeStatusFilterVisible("all")).toBe(true);
   });
   it("keeps referral distinct from closure and allows reopening only through review", () => {
+    expect(intakeActionLabel("send_invite")).toBe("Invite Couple");
     expect(INTAKE_STATUS_LABEL.ready_to_invite).toBe("Ready to Invite");
     expect(INTAKE_STATUS_LABEL.referred_elsewhere).toBe("Referred Elsewhere");
     expect(intakeRequestActions("ready_for_review")).toEqual(["start_review", "refer_elsewhere", "close"]);
     expect(intakeRequestActions("under_review")).toEqual(["send_invite", "refer_elsewhere", "close"]);
+    expect(intakeRequestActions("under_review", true)).toEqual(["send_invite", "return_to_ready_for_review", "refer_elsewhere", "close"]);
+    expect(intakeRequestActions("under_review", false)).not.toContain("return_to_ready_for_review");
     expect(intakeRequestActions("referred_elsewhere")).toEqual(["reopen"]);
     expect(intakeRequestActions("invited")).toEqual([]);
   });
@@ -50,6 +53,9 @@ describe("Intake Request status model", () => {
     expect(intakeActionForStatus("under_review", "refer_elsewhere")).toBe("refer_elsewhere");
     expect(intakeActionForStatus("under_review", "send_invite", false)).toBe("");
     expect(intakeActionForStatus("under_review", "close")).toBe("close");
+    expect(intakeActionForStatus("under_review", "return_to_ready_for_review")).toBe("");
+    expect(intakeActionForStatus("under_review", "return_to_ready_for_review", true, true)).toBe("return_to_ready_for_review");
+    expect(intakeActionForStatus("ready_for_review", "return_to_ready_for_review", true, true)).toBe("");
   });
   it("formats a couple from the two prospective people", () => { expect(coupleDisplayName([{ personPosition: "partner", firstName: "Stacy", lastName: "Miller" }, { personPosition: "requester", firstName: "John", lastName: "Smith" }])).toBe("John Smith & Stacy Miller"); });
   it("formats submitted intake values for human review", () => {
