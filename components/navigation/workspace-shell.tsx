@@ -13,16 +13,19 @@ import { inAppNotificationTopics } from "@/features/notifications/in-app-notific
 import { InAppNotificationRealtime } from "@/features/notifications/in-app-notification-realtime";
 import { getCampusLeadCampusIds } from "@/features/campus-lead/oversight-queries";
 import { ViewAsBanner } from "@/components/auth/view-as-banner";
+import { APPLICATION_CONTENT_SPACING_CLASS_NAME } from "@/components/layout/application-layout";
 
 export async function WorkspaceShell({
   workspace,
   activeHref,
   identity,
+  header,
   children,
 }: {
   workspace: WorkspaceId;
   activeHref: string;
   identity: AuthenticatedIdentity;
+  header?: ReactNode;
   children: ReactNode;
 }) {
   const items = workspaceNavigation[workspace];
@@ -69,10 +72,11 @@ export async function WorkspaceShell({
     <div className="min-h-screen bg-background">
       {identity.isImpersonating ? <ViewAsBanner actorDisplayName={identity.actorDisplayName} subjectDisplayName={identity.displayName} /> : null}
       <AppSidebar activeHref={activeHref} items={items} displayName={identity.displayName} workspaceLabel={getWorkspaceDefinition(workspace).label} workspaces={identity.workspaces} activeWorkspace={workspace} isSuperAdmin={identity.roles.includes("super_admin")} isImpersonating={identity.isImpersonating} />
-      <div className="lg:pl-64">
+      <div className="min-w-0 lg:pl-64">
         <MobileAppHeader activeHref={activeHref} workspace={workspace} displayName={identity.displayName} workspaceLabel={getWorkspaceDefinition(workspace).label} workspaces={identity.workspaces} activeWorkspace={workspace} isSuperAdmin={identity.roles.includes("super_admin")} />
         {subscribeToNotifications ? <InAppNotificationRealtime profileId={identity.id} topics={notificationTopics} homeworkChanges={workspace === "couple"} /> : null}
-        {children}
+        {header}
+        <div className={`min-w-0 ${APPLICATION_CONTENT_SPACING_CLASS_NAME}`}>{children}</div>
       </div>
     </div>
     </InAppNotificationProvider>

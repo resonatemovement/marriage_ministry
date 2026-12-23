@@ -48,12 +48,12 @@ function CompletedJourneyCard() {
 }
 
 export function CoupleWorkspace({ data, prepareEnrich, prepareEnrichUnavailable = false, readOnly = false }: { data: CoupleWorkspaceData | null; prepareEnrich: PrepareEnrichDocument | null; prepareEnrichUnavailable?: boolean; readOnly?: boolean }) {
-  if (!data) return <PageContainer width="standard"><CoupleBreadcrumb parent="Workspace" current="Couple Workspace" /><WelcomeEmptyState title="Your journey is getting ready" message="Your counseling workspace will fill in when a case is available. If you already have an assignment, your team can help you find it." /></PageContainer>;
+  if (!data) return <PageContainer width="wide"><CoupleBreadcrumb parent="Workspace" current="Couple Workspace" /><WelcomeEmptyState title="Your journey is getting ready" message="Your counseling workspace will fill in when a case is available. If you already have an assignment, your team can help you find it." /></PageContainer>;
   const status = counselingStatusLabel(data.status, Boolean(data.team.counselor), false) ?? data.status;
   const progress = data.currentSession ? `Session ${data.currentSession.actualSequence} of ${data.totalSessions}` : `Session 0 of ${data.totalSessions}`;
   const progressValue = data.totalSessions ? Math.min(100, ((data.currentSession?.actualSequence ?? 0) / data.totalSessions) * 100) : 0;
   const currentSession = data.completed ? "Counseling journey complete" : data.currentSession ? `Session ${data.currentSession.number}: ${data.currentSession.title}` : "Initial Meeting";
-  return <PageContainer width="standard">
+  return <PageContainer width="wide">
     {readOnly ? null : <><MeetingRealtime caseId={data.caseId} /><CaseLifecycleRealtime caseId={data.caseId} />{data.homeworkRevisionId ? <HomeworkProgressRealtime assignmentRevisionId={data.homeworkRevisionId} /> : null}</>}
     <CoupleBreadcrumb parent="Workspace" current="Couple Workspace" />
     <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]"><div className="min-w-0 space-y-4">

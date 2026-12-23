@@ -24,7 +24,7 @@ export default async function ProfileRoute() {
   const photoUrl = await getProfilePhotoUrl(profile.photo_path);
 
   return <WorkspaceShell workspace={workspace} activeHref="/profile" identity={identity}>
-    <PageContainer className="max-w-6xl">
+    <PageContainer>
       <h1 className="font-heading text-3xl font-bold text-text-primary">My profile</h1>
       <p className="mt-2 text-sm text-text-muted">
         {identity.isImpersonating ? "Profile details are shown in read-only impersonation mode." : "Update your name, phone, and required photo. Email and campus are managed by Resonate."}

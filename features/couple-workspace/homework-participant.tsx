@@ -296,5 +296,5 @@ export function ParticipantHomeworkContent({ homework, emptyTitle = "Your Homewo
 }
 
 export function HomeworkParticipantPage({ homework, readOnly = false }: { homework: ParticipantHomework | null; readOnly?: boolean }) {
-  return <PageContainer id="homework-response" className="w-full" width="standard">{homework && !readOnly ? <HomeworkProgressRealtime assignmentRevisionId={homework.revisionId} /> : null}<ParticipantHomeworkContent homework={homework} readOnly={readOnly} /></PageContainer>;
+  return <PageContainer id="homework-response" className="w-full" width="wide">{homework && !readOnly ? <HomeworkProgressRealtime assignmentRevisionId={homework.revisionId} /> : null}<ParticipantHomeworkContent homework={homework} readOnly={readOnly} /></PageContainer>;
 }

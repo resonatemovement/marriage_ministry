@@ -1,6 +1,5 @@
 import { AttentionPanel } from "@/components/dashboard/attention-panel";
 import { TeamAvailabilityCarousel } from "@/components/dashboard/team-availability-carousel";
-import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { WorkflowPanel } from "@/components/dashboard/workflow-panel";
 import { dashboardMetrics } from "@/features/dashboard/data";
@@ -31,9 +30,7 @@ export async function DashboardPage({ identity }: { identity: AuthenticatedIdent
   const metrics = dashboardMetrics(counts);
   const coupleCount = new Set((campusOversightResult?.rows ?? []).map(({ couple_group_id }) => couple_group_id)).size;
 
-  return <>
-    <DashboardHeader scope={isAdmin ? "ministry" : "campus"} />
-    <PageContainer width="wide">
+  return <PageContainer width="wide">
       <p className="sr-only" aria-label={isAdmin ? "Ministry-wide Dashboard" : "Dashboard scoped to your assigned campuses"} />
       {welcome ? <div className="mb-6"><WelcomeExperience firstName={welcome.firstName} role={welcome.role} /></div> : null}
       <section aria-label="Dashboard metrics" className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -61,6 +58,5 @@ export async function DashboardPage({ identity }: { identity: AuthenticatedIdent
       </div>
 
       {!isAdmin ? <p className="mt-4 text-xs text-text-muted">Campus-wide staff and current Case oversight across your assigned campuses. Confidential counseling content remains available only through authorized personal workspaces.</p> : null}
-    </PageContainer>
-  </>;
+    </PageContainer>;
 }

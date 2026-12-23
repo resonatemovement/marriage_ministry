@@ -112,7 +112,7 @@ describe("Couple Assessment presentation", () => {
     expect(html).toContain("First option");
     expect(html).toContain("Second option");
     expect(html).toContain('aria-valuenow="50"');
-    expect(html).toContain('class="mr-0 ml-[max(0px,calc((100%_-_1500px)/2))] p-5 sm:p-8 lg:p-10 max-w-[1100px]"');
+    expect(html).toContain('<main class="w-full min-w-0"><div class="mx-auto w-full min-w-0 max-w-[1100px]">');
     expect(html).toContain('href="/workspace/assessments"');
     expect(html).toMatch(/<button type="button" disabled=""[^>]*>Next/);
     expect(html).not.toContain("Back to Review");
@@ -224,7 +224,7 @@ describe("Couple Assessment presentation", () => {
       history: [{ attemptNumber: 1, submittedAt: "2026-10-28T21:00:00.000Z", results: [{ label: "Care", score: 9, rank: 1, isPrimary: true }] }],
       activeRetakeId: "unfinished-retake", activeRetakeAnswers: { q1: "a" },
     } }));
-    expect(html).toContain('class="mr-0 ml-[max(0px,calc((100%_-_1500px)/2))] p-5 sm:p-8 lg:p-10 max-w-[1100px]"');
+    expect(html).toContain('<main class="w-full min-w-0"><div class="mx-auto w-full min-w-0 max-w-[1100px]">');
     expect(html).toContain("Continue Retake");
     expect(html).toContain("Care");
     expect(html).toContain("Partner results are shared after both partners complete their initial Assessment.");

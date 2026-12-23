@@ -40,7 +40,7 @@ export function CoupleSessionView({ session, initialTab = "material", readOnly =
     setCurrentMaterialPageKey(pageKey);
   }
 
-  return <PageContainer width="standard">
+  return <PageContainer width="wide">
     {readOnly ? null : <><CaseLifecycleRealtime caseId={session.caseId} />{session.homeworkRevisionId ? <HomeworkProgressRealtime assignmentRevisionId={session.homeworkRevisionId} /> : null}</>}
     <CoupleBreadcrumb parent="Workspace" current={`Session ${session.number}`} sessionsHref={session.caseCompleted ? "/workspace/sessions" : undefined} />
     <header className="mb-6">

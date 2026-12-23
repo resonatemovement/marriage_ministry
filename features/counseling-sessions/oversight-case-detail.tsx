@@ -15,7 +15,7 @@ export function OversightCaseDetail({ item, identity }: { item: CounselingOversi
   const progress = counselingProgressPercent(item.sessionProgress, item.caseStatus === "finished");
   const status = counselingStatusLabel(item.caseStatus, true, false) ?? item.caseStatus;
   const coupleName = identity?.coupleName ?? item.coupleName;
-  return <PageContainer width="standard">
+  return <PageContainer width="wide">
     <Breadcrumb className="mb-5"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/workspace">Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{coupleName}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
     <CounselingCaseOverview
       coupleName={coupleName}

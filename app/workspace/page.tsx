@@ -22,7 +22,7 @@ export default async function WorkspaceRoute({ searchParams }: { searchParams?: 
   const { identity, workspace } = await requireActiveWorkspace("/workspace");
 
   const welcome = await getFirstLoginWelcome(workspace);
-  const welcomeBlock = welcome ? <div className={pageContainerClassName({ className: "w-full max-w-6xl pb-0" })}><WelcomeExperience firstName={welcome.firstName} role={welcome.role} /></div> : null;
+  const welcomeBlock = welcome ? <div className={pageContainerClassName({ className: "pb-0" })}><WelcomeExperience firstName={welcome.firstName} role={welcome.role} /></div> : null;
 
   if (workspace === "campus_lead" || workspace === "coach" || workspace === "counselor") {
     if (workspace === "campus_lead") {

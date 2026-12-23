@@ -10,7 +10,7 @@ import type { CoupleSessionReviewData } from "./queries";
 import { PageContainer } from "@/components/layout/page-container";
 
 export function CoupleSessionReview({ data }: { data: CoupleSessionReviewData }) {
-  return <PageContainer width="standard">
+  return <PageContainer width="wide">
     <CoupleBreadcrumb parent="Workspace" current="Sessions" />
     <header className="mb-6"><p className="text-xs font-semibold uppercase tracking-wide text-brand-secondary">Your Sessions</p><h1 className="font-heading mt-2 text-3xl font-bold text-text-primary">Review Session Material</h1><p className="mt-2 text-sm text-text-muted">Revisit released Session Material and your completed Homework.</p></header>
     <Card className="divide-y divide-border overflow-hidden">

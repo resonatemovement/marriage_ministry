@@ -52,7 +52,7 @@ export function SessionsWorkspace({ cards, workspaceRail, className, isCoachWork
   const railLayout = Boolean(workspaceRail);
   const sessionCards = cards.map((card) => <SessionCard key={card.caseId} card={card} />);
   const emptyState = !cards.length ? <div><WelcomeEmptyState title={isCoachWorkspace ? "Your team is ready to serve" : "Your case list is clear"} message={noCasesGuidance(isCoachWorkspace ? "coach" : isCampusLeadWorkspace ? "campus_lead" : "counselor", availability?.acceptingNewCouples)} /></div> : null;
-  return <PageContainer className={cn("max-w-[1400px]", className)}>
+  return <PageContainer className={className}>
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
         <p className="font-heading text-xs font-extrabold uppercase tracking-widest text-brand-secondary">Counseling workspace</p>

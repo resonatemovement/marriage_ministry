@@ -64,7 +64,7 @@ export function SubmittedHomeworkReviewPage({ review, partnerName }: { review: S
   }).format(new Date(review.submittedAt));
   const caseHref = `/workspace/cases/${review.caseId}`;
 
-  return <PageContainer width="standard">
+  return <PageContainer width="wide">
     <Breadcrumb className="mb-3"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/workspace">Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href={caseHref}>Counseling Case</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Homework Answers</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
     <header className="mb-5">
       <p className="text-xs font-semibold uppercase tracking-wide text-brand-secondary">Submitted Homework</p>

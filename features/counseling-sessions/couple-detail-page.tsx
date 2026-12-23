@@ -118,7 +118,7 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
         : <CounselorAssessmentSchedulingSettings caseId={card.caseId} assessments={assessmentManagement.assessments} sessions={assessmentManagement.sessions} preferences={assessmentManagement.preferences} canManageSchedule={canManageAssessmentSchedule} canManagePreference={canManageAssessmentPreference} completedSessionIds={card.materialSessions.filter(({ status }) => status === "completed").map(({ sessionId }) => sessionId)} />;
   const counselorMaterialTab = counselorMaterialSnapshot === undefined ? undefined : <CounselorMaterialTabContent caseSessionId={card.state.caseSession?.id ?? null} pages={counselorMaterialSnapshot?.pages ?? null} />;
 
-  return <PageContainer width="standard">
+  return <PageContainer width="wide">
     <MeetingRealtime caseId={card.caseId} />
     <CaseLifecycleRealtime caseId={card.caseId} />
     {activeHomeworkRevisionId ? <HomeworkProgressRealtime assignmentRevisionId={activeHomeworkRevisionId} /> : null}

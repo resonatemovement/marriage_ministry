@@ -42,7 +42,7 @@ export function IntakeRequestReview({ request, breadcrumbs = [{ label: "Intake R
   const name = coupleDisplayName(request.people);
 
   return (
-    <PageContainer className="max-w-[1200px]">
+    <PageContainer>
       <PeopleBreadcrumbs items={breadcrumbs} />
       <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
         <div>

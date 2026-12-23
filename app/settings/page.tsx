@@ -22,7 +22,7 @@ export default async function SettingsPage() {
   const [campuses, reminderSettings, intakeAlertSettings] = await Promise.all([getCampusList(), getReminderSettings(), getIntakeAlertSettings()]);
   const emailPreviews = getEmailPreviewCatalog();
   return <WorkspaceShell workspace="admin" activeHref="/settings" identity={identity}>
-    <PageContainer className="max-w-6xl">
+    <PageContainer>
       <div className="flex items-start gap-4">
         <div className="grid size-12 place-items-center rounded-lg bg-sidebar-accent text-sidebar-active"><Settings className="size-6" aria-hidden="true" /></div>
         <div><p className="font-heading text-xs font-extrabold uppercase tracking-widest text-brand-secondary">{getWorkspaceDefinition("admin").label}</p><h1 className="font-heading mt-1 text-3xl font-bold text-text-primary">Settings</h1><p className="mt-2 text-sm text-text-muted">Manage global configuration and workspace lookups used across Resonate.</p></div>
