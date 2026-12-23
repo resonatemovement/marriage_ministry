@@ -11,12 +11,15 @@ import { CONNECTION_LABEL, coupleDisplayName, formatIntakeDate, formatIntakePhon
 import { IntakeStatusFilter } from "./status-filter";
 import { ClearableSearchInput } from "@/components/ui/clearable-search-input";
 import { IntakeStatusManager } from "./status-manager";
+import { IntakeDetailsDialog } from "./intake-details-dialog";
 import type { IntakePerson, IntakeRequestDetail, IntakeRequestSummary } from "./types";
 import { EmailsInvitationsPanel } from "./emails-invitations-panel";
 import type { IntakeCoupleInvitationStatus } from "./couple-invitation-data";
 import type { IntakeEmailRecipient } from "./email-notification-data";
 
 import { PageContainer } from "@/components/layout/page-container";
+import { InternalNotesCard } from "./internal-notes-card";
+import type { IntakeInternalNotePage } from "./internal-notes-model";
 
 export function StatusBadge({ status }: { status: IntakeRequestSummary["status"] }) { const tone = status === "ready_to_invite" ? "bg-success-soft text-success-strong" : status === "closed" || status === "referred_elsewhere" ? "bg-surface-muted text-text-muted" : status === "under_review" ? "bg-info-soft text-info-strong" : "bg-warning-soft text-warning-strong"; return <Badge className={tone}>{INTAKE_STATUS_LABEL[status]}</Badge>; }
 function date(value: string) { return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(value)); }
@@ -34,4 +37,90 @@ export function IntakeRequestQueue({ requests, search, status, view = "open", er
 
 function Person({ person, heading }: { person: IntakePerson; heading: string }) { return <div className="rounded-md bg-surface-muted p-4"><h3 className="font-bold">{heading}</h3><dl className="mt-3 grid gap-3 text-sm"><div><dt className="text-text-muted">First Name</dt><dd className="font-medium">{notProvided(person.firstName)}</dd></div><div><dt className="text-text-muted">Last Name</dt><dd className="font-medium">{notProvided(person.lastName)}</dd></div><div><dt className="text-text-muted">Phone</dt><dd className="font-medium">{formatIntakePhone(person.phone)}</dd></div><div><dt className="text-text-muted">Email</dt><dd className="break-all font-medium">{notProvided(person.email)}</dd></div><div><dt className="text-text-muted">City</dt><dd className="font-medium">{notProvided(person.city)}</dd></div></dl></div>; }
 function Section({ title, children }: { title: string; children: React.ReactNode }) { return <Card className="p-5"><h2 className="text-lg font-bold">{title}</h2><div className="mt-4">{children}</div></Card>; }
-export function IntakeRequestReview({ request, breadcrumbs = [{ label: "Intake Requests", href: "/intake-requests" }, { label: coupleDisplayName(request.people), current: true }], emailRecipients = [], coupleInvitations = null, canManageIntake = true, canDeleteIntake = false, canInvite = false, canCorrectStatus = false }: { request: IntakeRequestDetail; breadcrumbs?: PeopleBreadcrumb[]; emailRecipients?: IntakeEmailRecipient[]; coupleInvitations?: IntakeCoupleInvitationStatus[] | null; canManageIntake?: boolean; canDeleteIntake?: boolean; canInvite?: boolean; canCorrectStatus?: boolean }) { const orderedPeople = orderCouplePartners(request.people); return <PageContainer className="max-w-[1200px]"><PeopleBreadcrumbs items={breadcrumbs} /><div className="mt-5 flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-extrabold uppercase tracking-widest text-brand-secondary">Counseling Request</p><h1 className="mt-2 text-3xl font-bold">{coupleDisplayName(request.people)}</h1><p className="mt-2 text-sm text-text-muted">Submitted {date(request.submittedAt)}</p></div><StatusBadge status={request.status} /></div><div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"><div className="grid gap-6"><Section title="Couple Information"><div className="grid gap-4 sm:grid-cols-2">{orderedPeople.map((person, index) => <Person key={person.id} person={person} heading={`Person ${index + 1}`} />)}</div></Section><Section title="Relationship"><dl className="grid gap-3 text-sm"><div><dt className="text-text-muted">Relationship Status</dt><dd className="font-medium">{RELATIONSHIP_LABEL[request.relationshipStatus]}</dd></div><div><dt className="text-text-muted">Wedding Date</dt><dd className="font-medium">{formatIntakeDate(request.weddingDate)}</dd></div></dl></Section><Section title="Connection to Resonate"><div className="grid gap-4 sm:grid-cols-2">{orderedPeople.map((person) => <div key={person.id}><p className="font-medium">{person.firstName}</p><p className="mt-1 text-sm text-text-muted">{connections(person.resonateConnections)}</p></div>)}</div><dl className="mt-4 grid gap-3 text-sm"><div><dt className="text-text-muted">Campus</dt><dd className="font-medium">{notProvided(request.campusName)}</dd></div>{request.campusOther ? <div><dt className="text-text-muted">Other Campus</dt><dd className="font-medium">{notProvided(request.campusOther)}</dd></div> : null}</dl></Section><Section title="Counseling Needs"><dl className="grid gap-4 text-sm"><div><dt className="text-text-muted">Currently working with a Counselor/Therapist</dt><dd className="font-medium">{yesNo(request.currentlyWorkingWithCounselor)}</dd></div><div><dt className="text-text-muted">Requested Support</dt><dd className="font-medium">{support(request.requestedSupport)}</dd></div><div><dt className="text-text-muted">Goals / Outcomes</dt><dd className="mt-1 whitespace-pre-wrap">{notProvided(request.goals)}</dd></div><div><dt className="text-text-muted">Questions about the program</dt><dd className="mt-1 whitespace-pre-wrap">{notProvided(request.questions) || "Not provided"}</dd></div></dl></Section><Section title="Referral"><dl className="grid gap-3 text-sm"><div><dt className="text-text-muted">How did you find out about us?</dt><dd className="font-medium">{REFERRAL_LABEL[request.referralSource] ?? "Not provided"}</dd></div>{request.referralSourceOther ? <div><dt className="text-text-muted">Other detail</dt><dd className="font-medium">{notProvided(request.referralSourceOther)}</dd></div> : null}</dl></Section><Section title="Status History / Activity"><ol className="space-y-4">{request.history.map((item) => <li key={item.id} className="border-l-2 border-sidebar-border pl-4"><p className="font-medium">{INTAKE_STATUS_LABEL[item.toStatus]}</p><p className="text-sm text-text-muted">{date(item.changedAt)}{item.changedByName ? ` · ${item.changedByName}` : " · Initial submission"}</p>{item.toStatus === "referred_elsewhere" && item.note ? <p className="mt-1 whitespace-pre-wrap text-sm text-text-muted"><span className="font-semibold text-text-primary">Referral reason:</span> {item.note}</p> : null}</li>)}</ol></Section></div><aside className="space-y-5">{canManageIntake ? <IntakeStatusManager requestId={request.id} status={request.status} isSuperAdmin={canDeleteIntake} coupleName={coupleDisplayName(request.people)} deleteEligible={request.deleteEligible} canCorrectStatus={canCorrectStatus} canInvite={canInvite} /> : null}{canManageIntake ? <EmailsInvitationsPanel requestId={request.id} coupleName={coupleDisplayName(request.people)} recipients={emailRecipients} hasInvitedCouple={request.hasInvitedCouple} people={orderedPeople} invitations={coupleInvitations} canInvite={canInvite} /> : null}{request.status === "ready_to_invite" ? <section className="rounded-lg border border-success/25 bg-success-soft p-5"><h2 className="font-bold text-success-strong">Ready to Invite</h2><p className="mt-2 text-sm leading-6 text-success-strong">This request has been reviewed and approved for the next step. Couple invitation will be available in the dedicated invitation workflow.</p></section> : null}</aside></div></PageContainer>; }
+export function IntakeRequestReview({ request, breadcrumbs = [{ label: "Intake Requests", href: "/intake-requests" }, { label: coupleDisplayName(request.people), current: true }], emailRecipients = [], coupleInvitations = null, internalNotes = null, canManageIntake = true, canDeleteIntake = false, canInvite = false, canCorrectStatus = false }: { request: IntakeRequestDetail; breadcrumbs?: PeopleBreadcrumb[]; emailRecipients?: IntakeEmailRecipient[]; coupleInvitations?: IntakeCoupleInvitationStatus[] | null; internalNotes?: IntakeInternalNotePage | null; canManageIntake?: boolean; canDeleteIntake?: boolean; canInvite?: boolean; canCorrectStatus?: boolean }) {
+  const orderedPeople = orderCouplePartners(request.people);
+  const name = coupleDisplayName(request.people);
+
+  return (
+    <PageContainer className="max-w-[1200px]">
+      <PeopleBreadcrumbs items={breadcrumbs} />
+      <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-extrabold uppercase tracking-widest text-brand-secondary">Counseling Request</p>
+          <h1 className="mt-2 text-3xl font-bold">{name}</h1>
+          <p className="mt-2 text-sm text-text-muted">Submitted {date(request.submittedAt)}</p>
+        </div>
+        <StatusBadge status={request.status} />
+      </div>
+      <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid gap-6">
+          <Section title="Couple Information">
+            <div className="grid gap-4 sm:grid-cols-2">
+              {orderedPeople.map((person, index) => <Person key={person.id} person={person} heading={`Person ${index + 1}`} />)}
+            </div>
+          </Section>
+          <Section title="Intake Details">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <dl className="grid min-w-0 flex-1 gap-4 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-text-muted">Relationship</dt>
+                  <dd className="font-medium">{RELATIONSHIP_LABEL[request.relationshipStatus]}</dd>
+                </div>
+                <div>
+                  <dt className="text-text-muted">Campus</dt>
+                  <dd className="font-medium">{notProvided(request.campusName)}</dd>
+                </div>
+              </dl>
+              <IntakeDetailsDialog coupleName={name}>
+                <Section title="Relationship">
+                  <dl className="grid gap-3 text-sm">
+                    <div><dt className="text-text-muted">Relationship Status</dt><dd className="font-medium">{RELATIONSHIP_LABEL[request.relationshipStatus]}</dd></div>
+                    <div><dt className="text-text-muted">Wedding Date</dt><dd className="font-medium">{formatIntakeDate(request.weddingDate)}</dd></div>
+                  </dl>
+                </Section>
+                <Section title="Connection to Resonate">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {orderedPeople.map((person) => <div key={person.id}><p className="font-medium">{person.firstName}</p><p className="mt-1 text-sm text-text-muted">{connections(person.resonateConnections)}</p></div>)}
+                  </div>
+                  <dl className="mt-4 grid gap-3 text-sm">
+                    <div><dt className="text-text-muted">Campus</dt><dd className="font-medium">{notProvided(request.campusName)}</dd></div>
+                    {request.campusOther ? <div><dt className="text-text-muted">Other Campus</dt><dd className="font-medium">{notProvided(request.campusOther)}</dd></div> : null}
+                  </dl>
+                </Section>
+                <Section title="Counseling Needs">
+                  <dl className="grid gap-4 text-sm">
+                    <div><dt className="text-text-muted">Currently working with a Counselor/Therapist</dt><dd className="font-medium">{yesNo(request.currentlyWorkingWithCounselor)}</dd></div>
+                    <div><dt className="text-text-muted">Requested Support</dt><dd className="font-medium">{support(request.requestedSupport)}</dd></div>
+                    <div><dt className="text-text-muted">Goals / Outcomes</dt><dd className="mt-1 whitespace-pre-wrap">{notProvided(request.goals)}</dd></div>
+                    <div><dt className="text-text-muted">Questions about the program</dt><dd className="mt-1 whitespace-pre-wrap">{notProvided(request.questions) || "Not provided"}</dd></div>
+                  </dl>
+                </Section>
+                <Section title="Referral">
+                  <dl className="grid gap-3 text-sm">
+                    <div><dt className="text-text-muted">How did you find out about us?</dt><dd className="font-medium">{REFERRAL_LABEL[request.referralSource] ?? "Not provided"}</dd></div>
+                    {request.referralSourceOther ? <div><dt className="text-text-muted">Other detail</dt><dd className="font-medium">{notProvided(request.referralSourceOther)}</dd></div> : null}
+                  </dl>
+                </Section>
+                <Section title="Status History / Activity">
+                  <ol className="space-y-4">
+                    {request.history.map((item) => <li key={item.id} className="border-l-2 border-sidebar-border pl-4">
+                      <p className="font-medium">{INTAKE_STATUS_LABEL[item.toStatus]}</p>
+                      <p className="text-sm text-text-muted">{date(item.changedAt)}{item.changedByName ? ` · ${item.changedByName}` : " · Initial submission"}</p>
+                      {item.toStatus === "referred_elsewhere" && item.note ? <p className="mt-1 whitespace-pre-wrap text-sm text-text-muted"><span className="font-semibold text-text-primary">Referral reason:</span> {item.note}</p> : null}
+                    </li>)}
+                  </ol>
+                </Section>
+              </IntakeDetailsDialog>
+            </div>
+          </Section>
+          <InternalNotesCard requestId={request.id} initialPage={internalNotes} />
+        </div>
+        <aside className="space-y-5">
+          {canManageIntake ? <IntakeStatusManager requestId={request.id} status={request.status} isSuperAdmin={canDeleteIntake} coupleName={name} deleteEligible={request.deleteEligible} canCorrectStatus={canCorrectStatus} canInvite={canInvite} /> : null}
+          {canManageIntake ? <EmailsInvitationsPanel requestId={request.id} coupleName={name} recipients={emailRecipients} hasInvitedCouple={request.hasInvitedCouple} people={orderedPeople} invitations={coupleInvitations} canInvite={canInvite} /> : null}
+          {request.status === "ready_to_invite" ? <section className="rounded-lg border border-success/25 bg-success-soft p-5"><h2 className="font-bold text-success-strong">Ready to Invite</h2><p className="mt-2 text-sm leading-6 text-success-strong">This request has been reviewed and approved for the next step. Couple invitation will be available in the dedicated invitation workflow.</p></section> : null}
+        </aside>
+      </div>
+    </PageContainer>
+  );
+}

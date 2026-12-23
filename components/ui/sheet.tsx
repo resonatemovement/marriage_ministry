@@ -53,7 +53,7 @@ function SheetContent({
   onOpenAutoFocus,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
-  side?: "top" | "right" | "bottom" | "left";
+  side?: "top" | "right" | "bottom" | "left" | "center";
   showCloseButton?: boolean;
 }) {
   return (
@@ -71,6 +71,8 @@ function SheetContent({
             "inset-x-0 top-0 h-auto border-b data-[state=closed]:-translate-y-full data-[state=open]:translate-y-0",
           side === "bottom" &&
             "inset-x-0 bottom-0 h-auto border-t data-[state=closed]:translate-y-full data-[state=open]:translate-y-0",
+          side === "center" &&
+            "inset-x-4 top-1/2 h-[min(90dvh,60rem)] max-h-[calc(100dvh-2rem)] -translate-y-1/2 rounded-xl border sm:left-1/2 sm:right-auto sm:w-[min(64rem,calc(100vw-4rem))] sm:-translate-x-1/2",
           className,
         )}
         {...props}

@@ -1,20 +1,36 @@
-import { createElement, type ComponentProps } from "react";
+import { createElement, type ComponentProps, type ReactNode } from "react";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("./internal-note-actions", () => ({
+  createIntakeInternalNote: vi.fn(),
+  deleteIntakeInternalNote: vi.fn(),
+  loadMoreIntakeInternalNotes: vi.fn(),
+  updateIntakeInternalNote: vi.fn(),
+}));
+vi.mock("next/image", () => ({ default: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("./status-manager", () => ({
-  IntakeStatusManager: ({ isSuperAdmin, canCorrectStatus, status }: { isSuperAdmin: boolean; canCorrectStatus?: boolean; status?: string }) => createElement("section", null, status === "under_review" ? "Current Status: Under Review" : "Current Status: Ready for Review", "Select an action", "Start Review", "Close Request", "Reopen for Review", canCorrectStatus && status === "under_review" ? "Return to Ready for Review" : null, isSuperAdmin ? "Delete" : null),
+  IntakeStatusManager: ({ isSuperAdmin, canCorrectStatus, status }: { isSuperAdmin: boolean; canCorrectStatus?: boolean; status?: string }) => createElement("section", null, "Manage Request", status === "under_review" ? "Current Status: Under Review" : "Current Status: Ready for Review", "Select an action", "Start Review", "Close Request", "Reopen for Review", canCorrectStatus && status === "under_review" ? "Return to Ready for Review" : null, isSuperAdmin ? "Delete" : null),
 }));
 vi.mock("@/features/people/resend-invitation-button", () => ({ ResendInvitationButton: ({ label }: { label: string }) => createElement("button", null, label) }));
+vi.mock("@/components/ui/sheet", () => ({
+  Sheet: ({ children }: { children?: ReactNode }) => createElement("div", { "data-sheet": "" }, children),
+  SheetTrigger: ({ children }: { children?: ReactNode }) => createElement("div", { "data-sheet-trigger": "" }, children),
+  SheetContent: ({ children, side }: { children?: ReactNode; side?: string }) => createElement("div", { role: "dialog", "data-side": side }, children),
+  SheetDescription: ({ children }: { children?: ReactNode }) => createElement("p", null, children),
+  SheetHeader: ({ children }: { children?: ReactNode }) => createElement("header", null, children),
+  SheetTitle: ({ children }: { children?: ReactNode }) => createElement("h2", null, children),
+  SheetClose: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
+}));
 
 import { IntakeRequestQueue, IntakeRequestReview } from "./intake-pages";
 import type { IntakeRequestDetail } from "./types";
 
 const request: IntakeRequestDetail = {
-  id: "request-a", status: "ready_for_review", hasInvitedCouple: false, invitedGroupId: null, relationshipStatus: "engaged", campusName: "Campus A", requestedSupport: ["lay_counselor"], submittedAt: "2026-09-10T00:00:00.000Z",
+  id: "request-a", status: "ready_for_review", hasInvitedCouple: false, invitedGroupId: null, relationshipStatus: "engaged", campusName: "Campus A", campusId: "campus-a", requestedSupport: ["lay_counselor"], submittedAt: "2026-09-10T00:00:00.000Z",
   people: [
     { id: "person-a", personPosition: "requester", firstName: "Avery", lastName: "Rivera", email: "avery@example.com", phone: "4155550101", city: "Oakland", resonateConnections: ["member"] },
     { id: "person-b", personPosition: "partner", firstName: "Jordan", lastName: "Rivera", email: "jordan@example.com", phone: "4155550102", city: "Oakland", resonateConnections: ["mc"] },
@@ -24,7 +40,7 @@ const request: IntakeRequestDetail = {
   deleteEligible: true,
 };
 
-function render(capabilities: Pick<ComponentProps<typeof IntakeRequestReview>, "canManageIntake" | "canDeleteIntake" | "canCorrectStatus">, value = request) {
+function render(capabilities: Pick<ComponentProps<typeof IntakeRequestReview>, "canManageIntake" | "canDeleteIntake" | "canInvite" | "canCorrectStatus">, value = request) {
   return renderToStaticMarkup(createElement(IntakeRequestReview, { request: value, ...capabilities }));
 }
 
@@ -61,6 +77,10 @@ describe("Intake request presentation capabilities", () => {
     const page = render({ canManageIntake: true, canDeleteIntake: false });
 
     expect(page).toContain("Couple Information");
+    expect(page).toContain("Intake Details");
+    expect(page).toContain("View Details");
+    expect(page).toContain("Relationship Status");
+    expect(page).toContain("Campus");
     expect(page).toContain("Connection to Resonate");
     expect(page).toContain("Counseling Needs");
     expect(page).toContain("Status History / Activity");
@@ -76,6 +96,63 @@ describe("Intake request presentation capabilities", () => {
 
     expect(page).toContain("Start Review");
     expect(page).not.toContain("Delete</section>");
+  });
+
+  it("renders the full original Intake information in the centered details modal for Admin and Campus Lead", () => {
+    const detailedRequest: IntakeRequestDetail = {
+      ...request,
+      campusOther: "Community Campus",
+      history: [...request.history, {
+        id: 2,
+        fromStatus: "under_review",
+        toStatus: "referred_elsewhere",
+        changedAt: "2026-09-11T00:00:00.000Z",
+        changedByName: "Morgan Lead",
+        note: "The request needs a different program.",
+        reasonCode: "other",
+        reasonDetail: "The request needs a different program.",
+      }],
+    };
+    for (const page of [
+      render({ canManageIntake: true, canDeleteIntake: false, canInvite: true, canCorrectStatus: true }, detailedRequest),
+      render({ canManageIntake: true, canDeleteIntake: false, canInvite: true, canCorrectStatus: true }, detailedRequest),
+      render({ canManageIntake: true, canDeleteIntake: true, canInvite: true, canCorrectStatus: true }, detailedRequest),
+    ]) {
+      expect(page).toContain('role="dialog" data-side="center"');
+      expect(page).toContain("Wedding Date");
+      expect(page).toContain("Other Campus");
+      expect(page).toContain("Currently working with a Counselor/Therapist");
+      expect(page).toContain("Requested Support");
+      expect(page).toContain("Grow together");
+      expect(page).toContain("What happens next?");
+      expect(page).toContain("How did you find out about us?");
+      expect(page).toContain("Status History / Activity");
+      expect(page).toContain("Referral reason:");
+      expect(page).toContain("Manage Request");
+      expect(page).toContain("Emails &amp; Invitations");
+    }
+  });
+
+  it("uses a centered responsive modal with a scrollable body and fixed header and footer", () => {
+    const dialog = readFileSync("features/intake-requests/intake-details-dialog.tsx", "utf8");
+    const sheet = readFileSync("components/ui/sheet.tsx", "utf8");
+
+    expect(dialog).toContain("<SheetContent");
+    expect(dialog).toContain('side="center"');
+    expect(dialog).toContain("shrink-0 border-b");
+    expect(dialog).toContain("min-h-0 flex-1 overflow-y-auto");
+    expect(dialog).toContain("shrink-0 border-t");
+    expect(dialog).toContain("<SheetClose asChild>");
+    expect(sheet).toContain('"inset-x-4 top-1/2');
+    expect(sheet).toContain("sm:left-1/2 sm:right-auto");
+  });
+
+  it("places shared Internal Notes directly after Intake Details and leaves the right rail intact", () => {
+    const page = render({ canManageIntake: true, canDeleteIntake: false, canInvite: true, canCorrectStatus: true });
+    expect(page.indexOf("Intake Details")).toBeLessThan(page.indexOf("Internal Notes"));
+    expect(page.indexOf("Internal Notes")).toBeLessThan(page.indexOf("Manage Request"));
+    expect(page).toContain("Emails &amp; Invitations");
+    expect(page).toContain("Staff only");
   });
 
   it("keeps correction in the action menu for authorized roles and hides it for Campus Leads without scope", () => {
