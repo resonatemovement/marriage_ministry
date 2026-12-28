@@ -69,7 +69,7 @@ describe("onboarding reminder DEV email safety", () => {
     const provider = createOnboardingReminderEmailProvider({ send }, verifiedDev);
 
     await expect(provider.send({ to: "person@resonatemovement.org", subject: "Reminder", text: "Setup", html: "<p>Setup</p>" }))
-      .resolves.toEqual({ success: false, errorCategory: "invalid_recipient", errorMessage: "Onboarding reminder recipient is not allowed." });
+      .resolves.toMatchObject({ success: false, errorCategory: "routing_blocked", deliveryCertainty: "rejected" });
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -78,7 +78,7 @@ describe("onboarding reminder DEV email safety", () => {
     const provider = createOnboardingReminderEmailProvider({ send }, { ...verifiedDev, safetyMode: undefined });
 
     await expect(provider.send({ to: "synthetic.partner@mailinator.com", subject: "Reminder", text: "Setup", html: "<p>Setup</p>" }))
-      .resolves.toMatchObject({ success: false, errorCategory: "configuration" });
+      .resolves.toMatchObject({ success: false, errorCategory: "routing_blocked", deliveryCertainty: "rejected" });
     expect(send).not.toHaveBeenCalled();
   });
 

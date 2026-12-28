@@ -1,34 +1,34 @@
 import { describe, expect, it } from "vitest";
 
 import { counselingDateOnly, counselingDateTimeInstant } from "./meeting-date-time";
-import { formatMeetingTime, meetingTimeDefaults, minimumMeetingDate, normalizeMeetingTime, validateCanonicalMeetingStart, validateMeetingSchedule } from "./scheduling-validation";
+import { formatMeetingTime, formatMeetingTimeInputOnBlur, MEETING_TIME_INPUT_PATTERN, meetingTimeDefaults, minimumMeetingDate, normalizeMeetingTime, validateCanonicalMeetingStart, validateMeetingSchedule } from "./scheduling-validation";
 
 describe("lifecycle meeting-time validation", () => {
   it("normalizes editable hh:mm and AM/PM to canonical HH:mm", () => {
-    expect(normalizeMeetingTime("3:00", "PM")).toEqual({ time: "15:00", displayTime: "03:00", error: null });
+    expect(normalizeMeetingTime("3:00", "PM")).toEqual({ time: "15:00", displayTime: "3:00", error: null });
     expect(normalizeMeetingTime("03:00", "PM").time).toBe("15:00");
-    expect(normalizeMeetingTime("9:30", "AM")).toEqual({ time: "09:30", displayTime: "09:30", error: null });
+    expect(normalizeMeetingTime("9:30", "AM")).toEqual({ time: "09:30", displayTime: "9:30", error: null });
     expect(normalizeMeetingTime("09:30", "AM").time).toBe("09:30");
     expect(normalizeMeetingTime("12:00", "AM").time).toBe("00:00");
     expect(normalizeMeetingTime("12:00", "PM").time).toBe("12:00");
-    expect(formatMeetingTime("15:00")).toEqual({ time: "03:00", period: "PM" });
+    expect(formatMeetingTime("15:00")).toEqual({ time: "3:00", period: "PM" });
     expect(formatMeetingTime("00:00")).toEqual({ time: "12:00", period: "AM" });
-    expect(validateMeetingSchedule("2026-10-15", "3:00", "PM", new Date("2026-10-15T20:00:00.000Z"))).toEqual({ date: "2026-10-15", time: "15:00", displayTime: "03:00", dateError: null, timeError: null });
+    expect(validateMeetingSchedule("2026-10-15", "3:00", "PM", new Date("2026-10-15T20:00:00.000Z"))).toEqual({ date: "2026-10-15", time: "15:00", displayTime: "3:00", dateError: null, timeError: null });
   });
 
   it("formats digit-only entry on validation and submits canonical HH:mm", () => {
-    expect(normalizeMeetingTime("300", "PM")).toEqual({ time: "15:00", displayTime: "03:00", error: null });
-    expect(normalizeMeetingTime("0300", "PM")).toEqual({ time: "15:00", displayTime: "03:00", error: null });
-    expect(normalizeMeetingTime("930", "AM")).toEqual({ time: "09:30", displayTime: "09:30", error: null });
-    expect(normalizeMeetingTime("0930", "AM")).toEqual({ time: "09:30", displayTime: "09:30", error: null });
+    expect(normalizeMeetingTime("300", "PM")).toEqual({ time: "15:00", displayTime: "3:00", error: null });
+    expect(normalizeMeetingTime("0300", "PM")).toEqual({ time: "15:00", displayTime: "3:00", error: null });
+    expect(normalizeMeetingTime("930", "AM")).toEqual({ time: "09:30", displayTime: "9:30", error: null });
+    expect(normalizeMeetingTime("0930", "AM")).toEqual({ time: "09:30", displayTime: "9:30", error: null });
     expect(normalizeMeetingTime("1230", "PM")).toEqual({ time: "12:30", displayTime: "12:30", error: null });
-    expect(validateMeetingSchedule("2026-10-15", "300", "PM", new Date("2026-10-15T20:00:00.000Z"))).toMatchObject({ time: "15:00", displayTime: "03:00", timeError: null });
+    expect(validateMeetingSchedule("2026-10-15", "300", "PM", new Date("2026-10-15T20:00:00.000Z"))).toMatchObject({ time: "15:00", displayTime: "3:00", timeError: null });
   });
 
   it("defaults new scheduling to PM and preserves the saved period for rescheduling", () => {
     expect(meetingTimeDefaults("new")).toEqual({ time: "", period: "PM" });
-    expect(meetingTimeDefaults("reschedule", "15:00")).toEqual({ time: "03:00", period: "PM" });
-    expect(meetingTimeDefaults("reschedule", "09:30")).toEqual({ time: "09:30", period: "AM" });
+    expect(meetingTimeDefaults("reschedule", "15:00")).toEqual({ time: "3:00", period: "PM" });
+    expect(meetingTimeDefaults("reschedule", "09:30")).toEqual({ time: "9:30", period: "AM" });
     expect(meetingTimeDefaults("reschedule", "00:00")).toEqual({ time: "12:00", period: "AM" });
     expect(validateMeetingSchedule("2026-10-15", "3:00", meetingTimeDefaults("new").period, new Date("2026-10-15T20:00:00.000Z"))).toMatchObject({ time: "15:00", timeError: null });
   });
@@ -39,17 +39,43 @@ describe("lifecycle meeting-time validation", () => {
     expect(normalizeMeetingTime("25:61", "PM").error).toBe("Enter a valid time in hh:mm format.");
     expect(normalizeMeetingTime("13:00", "PM").error).toBe("Enter a valid time in hh:mm format.");
     expect(normalizeMeetingTime("not-a-time", "AM").error).toBe("Enter a valid time in hh:mm format.");
+    for (const value of ["0:30", "13:00", "6:60", " 6:30", "6:30 ", "6@30", "12345"]) {
+      expect(normalizeMeetingTime(value, "AM").error).toBe("Enter a valid time in hh:mm format.");
+    }
   });
 
   it("pads a valid partial time but rejects missing AM/PM until selection", () => {
-    expect(normalizeMeetingTime("3:00", "")).toEqual({ time: null, displayTime: "03:00", error: "Choose AM or PM." });
+    expect(normalizeMeetingTime("3:00", "")).toEqual({ time: null, displayTime: "3:00", error: "Choose AM or PM." });
     expect(normalizeMeetingTime("9:30", null).error).toBe("Choose AM or PM.");
     expect(validateMeetingSchedule("2026-10-15", "3:00", "", new Date("2026-10-15T20:00:00.000Z")).timeError).toBe("Choose AM or PM.");
   });
 
   it("retains the valid date or time when the other field is invalid", () => {
-    expect(validateMeetingSchedule(null, "03:00", "PM", new Date("2026-10-15T20:00:00.000Z"))).toEqual({ date: "", time: "15:00", displayTime: "03:00", dateError: "Meeting date is required.", timeError: null });
+    expect(validateMeetingSchedule(null, "03:00", "PM", new Date("2026-10-15T20:00:00.000Z"))).toEqual({ date: "", time: "15:00", displayTime: "3:00", dateError: "Meeting date is required.", timeError: null });
     expect(validateMeetingSchedule("2026-10-15", null, "AM", new Date("2026-10-15T20:00:00.000Z"))).toEqual({ date: "2026-10-15", time: null, displayTime: "", dateError: null, timeError: "Meeting time is required." });
+  });
+
+  it("uses the 12-hour input pattern and formats short digit and hour-only entries", () => {
+    expect(MEETING_TIME_INPUT_PATTERN.source).toBe("^(0?[1-9]|1[0-2]):[0-5][0-9]$");
+    expect(MEETING_TIME_INPUT_PATTERN.test("1:00")).toBe(true);
+    expect(MEETING_TIME_INPUT_PATTERN.test("12:59")).toBe(true);
+    expect(MEETING_TIME_INPUT_PATTERN.test("0:30")).toBe(false);
+    expect(MEETING_TIME_INPUT_PATTERN.test("13:00")).toBe(false);
+    expect(MEETING_TIME_INPUT_PATTERN.test("6:60")).toBe(false);
+    expect(formatMeetingTimeInputOnBlur("6")).toBe("6:00");
+    expect(formatMeetingTimeInputOnBlur("12")).toBe("12:00");
+    expect(formatMeetingTimeInputOnBlur("630")).toBe("6:30");
+    expect(formatMeetingTimeInputOnBlur("1230")).toBe("12:30");
+    expect(formatMeetingTimeInputOnBlur("13")).toBe("13");
+  });
+
+  it("rejects non-canonical raw values at the server action boundary", () => {
+    const now = new Date("2026-10-15T20:00:00.000Z");
+    for (const value of [" 15:00", "15:00 ", "letters", "15:60", "24:00"]) {
+      expect(validateCanonicalMeetingStart("2026-10-16", value, now).timeError).toBe("Enter a valid meeting time.");
+    }
+    expect(validateCanonicalMeetingStart("2026-10-16", "00:00", now).timeError).toBeNull();
+    expect(validateCanonicalMeetingStart("2026-10-16", "12:00", now).timeError).toBeNull();
   });
 
   it("compares full Los Angeles date and time while accepting future schedule times", () => {

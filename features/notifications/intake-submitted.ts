@@ -71,9 +71,10 @@ async function safeDelivery(attemptName: string, attempt: () => Promise<unknown>
   try {
     const result = await attempt();
     if (typeof result === "object" && result !== null && "success" in result && result.success === false) {
-      console.error("Intake notification provider rejected a delivery.", {
+      const errorCategory = "errorCategory" in result ? result.errorCategory : "provider_unavailable";
+      console.error(errorCategory === "routing_blocked" ? "Intake notification delivery was blocked by routing policy." : "Intake notification provider rejected a delivery.", {
         attempt: attemptName,
-        errorCategory: "errorCategory" in result ? result.errorCategory : "provider_unavailable",
+        errorCategory,
       });
     }
   } catch (error) {

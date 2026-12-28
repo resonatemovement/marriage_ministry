@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hooks = vi.hoisted(() => ({
   id: 0,
-  ref: { current: null as { formatted: string; digits: string } | null },
+  refIndex: 0,
+  refs: [] as Array<{ current: unknown }>,
 }));
 
 vi.mock("react", async (importOriginal) => {
@@ -10,7 +11,13 @@ vi.mock("react", async (importOriginal) => {
   return {
     ...react,
     useId: () => `time-input-${++hooks.id}`,
-    useRef: () => hooks.ref,
+    useRef: (initialValue: unknown) => {
+      const index = hooks.refIndex++;
+      hooks.refs[index] ??= { current: initialValue };
+      return hooks.refs[index];
+    },
+    useState: (initialValue: number) => [initialValue, () => undefined],
+    useLayoutEffect: () => undefined,
   };
 });
 
@@ -26,6 +33,7 @@ vi.mock("@/components/ui/select", () => ({
 import { TimeInput } from "./time-input";
 
 function inputProps(value: string, onChange: (next: string) => void, error: string | null = null) {
+  hooks.refIndex = 0;
   const tree = TimeInput({
     value,
     period: "PM",
@@ -37,6 +45,7 @@ function inputProps(value: string, onChange: (next: string) => void, error: stri
   return input.props as {
     value: string;
     onChange: (event: { currentTarget: { value: string; selectionStart: number }; nativeEvent: { inputType: string } }) => void;
+    onPaste: (event: { currentTarget: { selectionStart: number; selectionEnd: number }; clipboardData: { getData: (type: string) => string }; preventDefault: () => void }) => void;
   };
 }
 
@@ -60,7 +69,8 @@ function typeDigits(digits: string) {
 describe("shared TimeInput live formatting", () => {
   beforeEach(() => {
     hooks.id = 0;
-    hooks.ref.current = null;
+    hooks.refIndex = 0;
+    hooks.refs = [];
   });
 
   it("inserts the colon as the third digit is typed", () => {
@@ -68,7 +78,7 @@ describe("shared TimeInput live formatting", () => {
     typeCharacter(value, "3", (next) => { value = next; });
     expect(value).toBe("3");
     typeCharacter(value, "0", (next) => { value = next; });
-    expect(value).toBe("30");
+    expect(value).toBe("3:0");
     typeCharacter(value, "0", (next) => { value = next; });
     expect(value).toBe("3:00");
     expect(inputProps(value, () => undefined).value).toBe("3:00");
@@ -88,6 +98,46 @@ describe("shared TimeInput live formatting", () => {
       typeCharacter(value, character, (next) => { value = next; }, "");
     }
     expect(value).toBe("03:00");
+  });
+
+  it("filters unsupported change payloads and caps typed digits in the TimeInput handler", () => {
+    let value = "";
+    inputProps(value, (next) => { value = next; }).onChange({
+      currentTarget: { value: "letters 6@3#0!", selectionStart: 14 },
+      nativeEvent: { inputType: "insertText" },
+    });
+    expect(value).toBe("6:30");
+
+    inputProps(value, (next) => { value = next; }).onChange({
+      currentTarget: { value: "13:00", selectionStart: 5 },
+      nativeEvent: { inputType: "insertFromPaste" },
+    });
+    expect(value).toBe("6:30");
+
+    inputProps(value, (next) => { value = next; }).onChange({
+      currentTarget: { value: "12345", selectionStart: 5 },
+      nativeEvent: { inputType: "insertFromPaste" },
+    });
+    expect(value).toBe("6:30");
+  });
+
+  it("allows valid paste and prevents invalid or out-of-range paste before input changes", () => {
+    const onChange = vi.fn();
+    const pasteEvent = (text: string) => ({
+      currentTarget: { selectionStart: 0, selectionEnd: 4 },
+      clipboardData: { getData: () => text },
+      preventDefault: vi.fn(),
+    });
+    const validPaste = pasteEvent("12:59");
+    inputProps("6:30", onChange).onPaste(validPaste);
+    expect(validPaste.preventDefault).not.toHaveBeenCalled();
+
+    for (const text of ["56:66", "13:00", "6:60", "00:30", "12345"]) {
+      const invalidPaste = pasteEvent(text);
+      inputProps("6:30", onChange).onPaste(invalidPaste);
+      expect(invalidPaste.preventDefault).toHaveBeenCalledOnce();
+    }
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("keeps deletion and mid-field editing usable", () => {
@@ -114,7 +164,7 @@ describe("shared TimeInput live formatting", () => {
     typeCharacter(value, "3", update);
     expect(inputProps(value, update, error).value).toBe("3");
     typeCharacter(value, "0", update);
-    expect(inputProps(value, update, error).value).toBe("30");
+    expect(inputProps(value, update, error).value).toBe("3:0");
     expect(error).toBeNull();
   });
 });

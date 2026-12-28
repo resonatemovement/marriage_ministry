@@ -15,11 +15,13 @@ type State = { error?: string; success?: boolean; deliveryStatus?: string; deliv
 const eventLabels: Record<string, string> = {
   "meeting.scheduled": "Scheduled",
   "meeting.rescheduled": "Rescheduled",
+  "meeting.cancelled": "Cancellation",
   "homework.reminder.72h": "72-hour Homework reminder",
   "meeting.reminder.24h": "24-hour Meeting reminder",
 };
 const resendBlockedStatuses = ["bounced", "complained", "suppressed", "no_email"];
 const isDevSink = (delivery: MeetingNotificationDelivery) => delivery.template_key.endsWith("_dev_sink");
+const deliveryStatusLabel = (delivery: MeetingNotificationDelivery) => delivery.error_category === "routing_blocked" ? "Blocked" : delivery.status.replaceAll("_", " ");
 const partnerFirstName = (partner: MeetingNotificationPartner) => partner.firstName?.trim() || partner.name?.trim().split(/\s+/)[0] || "Partner";
 
 function safeResendError(error: string) {
@@ -42,10 +44,11 @@ function latestPartnerDeliveries(partnerId: string, deliveries: MeetingNotificat
     .sort((left, right) => Date.parse(right.created_at) - Date.parse(left.created_at) || right.attempt_number - left.attempt_number);
 }
 
-export function resendableMeetingNotificationPartners(partners: MeetingNotificationPartner[], deliveries: MeetingNotificationDelivery[]) {
+export function resendableMeetingNotificationPartners(partners: MeetingNotificationPartner[], deliveries: MeetingNotificationDelivery[], cancelled = false) {
   return partners.filter((partner) => {
     const latest = latestPartnerDeliveries(partner.id, deliveries)[0];
-    return Boolean(latest && !resendBlockedStatuses.includes(latest.status));
+    const isCancellation = latest?.event_type === "meeting.cancelled";
+    return Boolean(latest && isCancellation === cancelled && !resendBlockedStatuses.includes(latest.status));
   });
 }
 
@@ -67,14 +70,14 @@ function ResendMenuItem({ caseId, meetingId, partner, delivery }: { caseId: stri
       <input type="hidden" name="profileId" value={partner.id} />
     </form>
     <DropdownMenuItem onSelect={(event) => { event.preventDefault(); formRef.current?.requestSubmit(); }} disabled={pending} className="h-auto min-h-10 whitespace-normal py-2">
-      <span>Resend meeting invite to {firstName}</span>
+      <span>{delivery.event_type === "meeting.cancelled" ? "Resend cancellation notice" : "Resend meeting notification"} to {firstName}</span>
     </DropdownMenuItem>
   </>;
 }
 
-export function MeetingNotificationResendMenuItems({ caseId, meetingId, partners, deliveries }: { caseId: string; meetingId: string; partners: MeetingNotificationPartner[]; deliveries: MeetingNotificationDelivery[] }) {
+export function MeetingNotificationResendMenuItems({ caseId, meetingId, partners, deliveries, cancelled = false }: { caseId: string; meetingId: string; partners: MeetingNotificationPartner[]; deliveries: MeetingNotificationDelivery[]; cancelled?: boolean }) {
   return <>
-    {resendableMeetingNotificationPartners(partners, deliveries).map((partner) => {
+    {resendableMeetingNotificationPartners(partners, deliveries, cancelled).map((partner) => {
       const latest = latestPartnerDeliveries(partner.id, deliveries)[0]!;
       return <ResendMenuItem key={partner.id} caseId={caseId} meetingId={meetingId} partner={partner} delivery={latest} />;
     })}
@@ -92,7 +95,7 @@ export function MeetingNotificationStatus({ partners, deliveries, compact = fals
         const latest = attempts[0];
         return <li key={partner.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2 first:pt-1 last:pb-0">
           <span className="truncate text-sm font-medium text-text-primary">{partnerFirstName(partner)}</span>
-          {latest ? <span className="text-right text-xs font-semibold capitalize text-text-primary">{latest.status.replaceAll("_", " ")}</span> : <span className="text-right text-xs text-text-muted">Not sent</span>}
+          {latest ? <span className="text-right text-xs font-semibold capitalize text-text-primary">{deliveryStatusLabel(latest)}</span> : <span className="text-right text-xs text-text-muted">Not sent</span>}
           <span className="min-w-0 truncate text-xs text-text-muted">{latest ? `${eventLabels[latest.event_type] ?? latest.event_type} ${deliveryTime(latest)}` : "No invite history"}</span>
           {latest ? <button type="button" onClick={() => setHistoryPartner(partner)} className="cursor-pointer text-right text-xs font-semibold text-brand-secondary underline underline-offset-2">View history</button> : <span />}
         </li>;
@@ -108,7 +111,7 @@ export function MeetingNotificationStatus({ partners, deliveries, compact = fals
           {history.some(isDevSink) ? <p className="rounded-md bg-surface-muted p-3 text-xs text-text-muted">DEV: Meeting invites are routed to Resend&apos;s test recipient.</p> : null}
           {history.length ? <ol className="grid gap-3">{history.map((attempt) => <li key={attempt.id} className="grid gap-1 border-b border-border pb-3 text-sm last:border-0">
             <p className="font-semibold text-text-primary">{eventLabels[attempt.event_type] ?? attempt.event_type}</p>
-            <p className="text-text-muted">Attempt {attempt.attempt_number} · <span className="capitalize">{attempt.status.replaceAll("_", " ")}</span> · {deliveryTime(attempt)}</p>
+            <p className="text-text-muted">Attempt {attempt.attempt_number} · <span className="capitalize">{deliveryStatusLabel(attempt)}</span> · {deliveryTime(attempt)}</p>
             {attempt.error_message ? <p className="text-danger-strong">{attempt.error_message}</p> : null}
           </li>)}</ol> : <p className="text-sm text-text-muted">No notification attempts are recorded.</p>}
         </div>

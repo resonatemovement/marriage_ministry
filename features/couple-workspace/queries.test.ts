@@ -5,7 +5,7 @@ const state = vi.hoisted(() => ({ failed: null as "caseResult" | "meetingsResult
 const createServerSupabaseClient = vi.hoisted(() => vi.fn());
 const getCurrentCoupleCounselor = vi.hoisted(() => vi.fn());
 const getCounselingContactDetail = vi.hoisted(() => vi.fn());
-const selection = vi.hoisted(() => ({ homework: "", ownProgressFilter: "", activeCaseSession: true, assessmentError: false, meetings: [] as Array<Record<string, string | null>> }));
+const selection = vi.hoisted(() => ({ homework: "", ownProgressFilter: "", activeCaseSession: true, assessmentError: false, meetingsColumns: "", meetings: [] as Array<Record<string, string | null>> }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient }));
@@ -32,14 +32,15 @@ beforeEach(() => {
   selection.ownProgressFilter = "";
   selection.activeCaseSession = true;
   selection.assessmentError = false;
-  selection.meetings = [{ case_session_id: "case-session-id", session_id: "session-id", starts_at: "2026-10-10T18:00:00.000Z", location: "Fremont", completed_at: null, created_at: "2026-10-09T10:00:00.000Z" }];
+  selection.meetingsColumns = "";
+  selection.meetings = [{ case_session_id: "case-session-id", session_id: "session-id", starts_at: "2027-01-02T18:00:00.000Z", location: "Fremont", completed_at: null, cancelled_at: null, created_at: "2026-12-29T10:00:00.000Z" }];
   getCurrentCoupleCounselor.mockResolvedValue({ caseId: "case-id", id: "counselor-team", name: "Counselor Team" });
   getCounselingContactDetail.mockResolvedValue(null);
   createServerSupabaseClient.mockResolvedValue({
     rpc: vi.fn(() => Promise.resolve({ data: [{ counseling_case_id: "case-id", campus_lead_name: null, coach_name: null, counselor_name: null, published_session_count: 3 }], error: null })),
     from: vi.fn((table: string) => {
       if (table === "counseling_cases") return { select: () => ({ eq: () => ({ maybeSingle: () => result("caseResult", caseData) }) }) };
-      if (table === "case_session_meetings") return { select: () => ({ eq: () => ({ order: () => result("meetingsResult", selection.meetings) }) }) };
+      if (table === "case_session_meetings") return { select: (columns: string) => { selection.meetingsColumns = columns; return { eq: () => ({ order: () => result("meetingsResult", selection.meetings) }) }; } };
       if (table === "case_sessions") return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: () => result("caseSessionResult", selection.activeCaseSession ? { id: "case-session-id", session_id: "session-id", actual_sequence: 1, template_sequence_number: 2, title: "Connection", status: "active", homework_assignment_revision_id: "revision-id" } : null) }) }) }) };
       if (table === "assessment_participant_assignments") return { select: () => ({ eq: () => ({ eq: () => ({ order: () => Promise.resolve({ data: [], error: selection.assessmentError ? failure : null }) }) }) }) };
       return { select: (columns: string) => {
@@ -110,21 +111,39 @@ describe("Couple Workspace query diagnostics", () => {
 
   it("shows the latest uncompleted follow-up Meeting for the Couple", async () => {
     selection.meetings = [
-      { case_session_id: "case-session-id", session_id: "session-id", starts_at: "2026-10-10T18:00:00.000Z", location: "Fremont", completed_at: "2026-10-10T19:00:00.000Z", created_at: "2026-10-09T10:00:00.000Z" },
-      { case_session_id: "case-session-id", session_id: "session-id", starts_at: "2026-10-15T18:00:00.000Z", location: "Fremont", completed_at: null, created_at: "2026-10-11T10:00:00.000Z" },
+      { case_session_id: "case-session-id", session_id: "session-id", starts_at: "2027-01-02T18:00:00.000Z", location: "Fremont", completed_at: "2027-01-02T19:00:00.000Z", cancelled_at: null, created_at: "2026-12-29T10:00:00.000Z" },
+      { case_session_id: "case-session-id", session_id: "session-id", starts_at: "2027-01-05T18:00:00.000Z", location: "Fremont", completed_at: null, cancelled_at: null, created_at: "2026-12-31T10:00:00.000Z" },
     ];
     const data = await getCoupleWorkspaceData("partner-one");
-    expect(data?.nextMeeting).toEqual({ startsAt: "2026-10-15T18:00:00.000Z", location: "Fremont" });
-    expect(data?.nextMeeting?.startsAt).not.toBe("2026-10-10T18:00:00.000Z");
+    expect(data?.nextMeeting).toEqual({ startsAt: "2027-01-05T18:00:00.000Z", location: "Fremont" });
+    expect(selection.meetingsColumns).toContain("cancelled_at");
   });
 
   it("shows the scheduled Initial Meeting until completed, then omits it as upcoming", async () => {
     selection.activeCaseSession = false;
-    selection.meetings = [{ case_session_id: null, session_id: null, starts_at: "2026-10-10T18:00:00.000Z", location: "Fremont", completed_at: null, created_at: "2026-10-09T10:00:00.000Z" }];
-    expect((await getCoupleWorkspaceData("partner-one"))?.nextMeeting?.startsAt).toBe("2026-10-10T18:00:00.000Z");
+    selection.meetings = [{ case_session_id: null, session_id: null, starts_at: "2027-01-02T18:00:00.000Z", location: "Fremont", completed_at: null, cancelled_at: null, created_at: "2026-12-29T10:00:00.000Z" }];
+    expect((await getCoupleWorkspaceData("partner-one"))?.nextMeeting?.startsAt).toBe("2027-01-02T18:00:00.000Z");
 
-    selection.meetings[0].completed_at = "2026-10-10T19:00:00.000Z";
+    selection.meetings[0].completed_at = "2027-01-02T19:00:00.000Z";
     expect((await getCoupleWorkspaceData("partner-one"))?.nextMeeting).toBeNull();
+  });
+
+  it("hides a cancelled Initial Meeting from the upcoming header but retains its details for the current-session card", async () => {
+    selection.activeCaseSession = false;
+    selection.meetings = [{ case_session_id: null, session_id: null, starts_at: "2027-01-02T18:00:00.000Z", location: "Fremont", completed_at: null, cancelled_at: "2026-12-28T19:37:30.000Z", created_at: "2026-12-28T19:37:30.000Z" }];
+    const data = await getCoupleWorkspaceData("partner-one");
+
+    expect(data?.nextMeeting).toBeNull();
+    expect(data?.initialMeeting).toEqual({ startsAt: "2027-01-02T18:00:00.000Z", location: "Fremont" });
+  });
+
+  it("chooses the nearest future meeting and ignores cancelled meetings even when they were created later", async () => {
+    selection.meetings = [
+      { case_session_id: "case-session-id", session_id: "session-id", starts_at: "2027-01-04T18:00:00.000Z", location: "Fremont", completed_at: null, cancelled_at: null, created_at: "2026-12-30T10:00:00.000Z" },
+      { case_session_id: "case-session-id", session_id: "session-id", starts_at: "2027-01-02T18:00:00.000Z", location: "Fremont", completed_at: null, cancelled_at: "2026-12-28T19:37:30.000000Z", created_at: "2026-12-31T10:00:00.000Z" },
+      { case_session_id: "case-session-id", session_id: "session-id", starts_at: "2027-01-03T18:00:00.000Z", location: "Fremont", completed_at: null, cancelled_at: null, created_at: "2026-12-29T10:00:00.000Z" },
+    ];
+    expect((await getCoupleWorkspaceData("partner-one"))?.nextMeeting?.startsAt).toBe("2027-01-03T18:00:00.000Z");
   });
 
   it("returns a Session overview without fetching Material blocks", async () => {

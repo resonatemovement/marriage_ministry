@@ -77,7 +77,7 @@ describe("MeetingNotificationStatus", () => {
     expect(source).toContain("<Sheet open={Boolean(historyPartner)}");
     expect(source).toContain("history.map((attempt)");
     expect(source).toContain("Attempt {attempt.attempt_number}");
-    expect(source).toContain("attempt.status");
+    expect(source).toContain("deliveryStatusLabel(attempt)");
     expect(source).toContain("deliveryTime(attempt)");
     expect(source).toContain("{attempt.error_message}");
     expect(source).toContain("history.some(isDevSink)");
@@ -90,12 +90,13 @@ describe("MeetingNotificationStatus", () => {
 
   it("offers one current-meeting resend action per eligible partner using their newest relevant delivery", () => {
     expect(source).toContain("export function MeetingNotificationResendMenuItems");
-    expect(source).toContain("resendableMeetingNotificationPartners(partners, deliveries)");
+    expect(source).toContain("resendableMeetingNotificationPartners(partners, deliveries, cancelled)");
     expect(source).toContain('name="meetingId" value={meetingId}');
     expect(source).toContain('name="deliveryId" value={delivery.id}');
     expect(source).toContain('name="profileId" value={partner.id}');
     expect(source).toContain("const latest = latestPartnerDeliveries(partner.id, deliveries)[0]");
-    expect(source).toContain("Resend meeting invite to {firstName}");
+    expect(source).toContain("Resend cancellation notice");
+    expect(source).toContain("Resend meeting notification");
     expect(actions.slice(actions.indexOf("export async function resendMeetingNotification"), actions.indexOf("export async function resetCounselingJourney"))).toContain("revalidateCase(caseId)");
   });
 
@@ -118,5 +119,17 @@ describe("MeetingNotificationStatus", () => {
       delivery({ id: "gina-blocked", recipient_profile_id: "gina", event_type: "meeting.scheduled", status: "bounced", created_at: "2026-10-11T10:00:00Z", attempt_number: 1 }),
     ]);
     expect(eligible.map(({ id, firstName }) => [id, firstName])).toEqual([["james", "James"]]);
+  });
+
+  it("offers only cancellation notice resends after cancellation and hides stale meeting reminders", () => {
+    const partners = [partner("james", "James"), partner("gina", "Gina")];
+    const attempts = [
+      delivery({ id: "james-meeting", recipient_profile_id: "james", event_type: "meeting.scheduled", status: "sent", created_at: "2026-10-10T10:00:00Z", attempt_number: 1 }),
+      delivery({ id: "james-cancel", recipient_profile_id: "james", event_type: "meeting.cancelled", status: "failed", created_at: "2026-10-11T10:00:00Z", attempt_number: 2 }),
+      delivery({ id: "gina-reminder", recipient_profile_id: "gina", event_type: "meeting.reminder.24h", status: "failed", created_at: "2026-10-11T10:00:00Z", attempt_number: 1 }),
+      delivery({ id: "gina-cancel", recipient_profile_id: "gina", event_type: "meeting.cancelled", status: "sent", created_at: "2026-10-11T10:01:00Z", attempt_number: 2 }),
+    ];
+    expect(resendableMeetingNotificationPartners(partners, attempts, true).map(({ id }) => id)).toEqual(["james", "gina"]);
+    expect(resendableMeetingNotificationPartners(partners, attempts, false)).toEqual([]);
   });
 });

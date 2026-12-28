@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ getUser: vi.fn(), updateUser: vi.fn(), generateLink: vi.fn(), viewAs: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/features/auth/view-as-context", () => ({ assertViewAsWritesAllowed: mocks.viewAs }));
+vi.mock("@/features/auth/auth-email-routing", () => ({ authEmailRecipientAllowed: () => true }));
 vi.mock("@/lib/supabase/env", () => ({ getSupabaseEnvironment: () => ({ url: "https://example.supabase.co", publishableKey: "test" }) }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { admin: { getUserById: mocks.getUser, updateUserById: mocks.updateUser, generateLink: mocks.generateLink } } }) }));
 

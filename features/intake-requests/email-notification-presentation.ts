@@ -2,6 +2,7 @@ import type { IntakeEmailRecipient } from "./email-notification-data";
 import type { IntakeCoupleInvitationStatus } from "./couple-invitation-data";
 
 export function intakeDeliveryStatusLabel(status: string, errorCategory: string | null) {
+  if (status === "failed" && errorCategory === "routing_blocked") return "Blocked by email routing policy";
   if (status === "sent") return "Accepted by provider · delivery not confirmed";
   if (status === "pending" && errorCategory === "provider_outcome_unknown") return "Provider outcome unknown · check before retrying";
   if (status === "pending") return "In progress · awaiting provider response";

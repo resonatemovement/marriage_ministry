@@ -15,7 +15,7 @@
     "verify:test-users": "node --experimental-strip-types --env-file=.env.local scripts/test-users.ts verify",
     "verify:invitations": "node --experimental-strip-types --env-file=.env.local scripts/verify-invitations.ts",
     "verify:couple-invitation": "node --experimental-strip-types --env-file=.env.local scripts/verify-couple-invitation-lifecycle.ts",
-    "verify:invitation-delivery": "node --experimental-strip-types --env-file=.env.local scripts/verify-invitation-delivery.ts",
+    "verify:invitation-delivery": "node --conditions=react-server --experimental-strip-types --env-file=.env.local scripts/verify-invitation-delivery.ts",
     "verify:resend-invitations": "node --experimental-strip-types --env-file=.env.local scripts/verify-resend-invitations.ts",
     "verify:invitation-acceptance": "node --experimental-strip-types --env-file=.env.local scripts/verify-invitation-acceptance.ts",
     "verify:onboarding": "node --experimental-strip-types --env-file=.env.local scripts/verify-onboarding.ts",

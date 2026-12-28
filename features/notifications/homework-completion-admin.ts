@@ -51,6 +51,7 @@ export async function getHomeworkCompletionNotificationAlerts(roles: readonly st
 export function homeworkNotificationStatusMessage(status: HomeworkNotificationAlert["status"], statusCode: string | null) {
   if (status === "uncertain") return "Resend's acceptance is unresolved. This notice cannot be manually retried until provider evidence is reconciled.";
   if (status === "blocked") return "No eligible assigned Counselor was available when both partners submitted. No email was queued.";
+  if (statusCode === "routing_blocked") return "Email delivery was blocked by the environment routing policy. No email was sent.";
   if (statusCode === "recipient_email_missing" || statusCode === "recipient_email_invalid") return "The Counselor's email address needs correction before the one-time recovery can be requested.";
   if (statusCode === "provider_idempotency_window_expired") return "The safe provider retry window expired. This delivery cannot be retried automatically.";
   return "This Counselor's delivery failed. Admins may request the one-time recovery; the database verifies eligibility and confirmed non-acceptance.";

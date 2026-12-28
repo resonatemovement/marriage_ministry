@@ -26,7 +26,7 @@ import type { CounselingSessionCard } from "./queries";
 const card: CounselingSessionCard = {
   caseId: "case-1", coupleId: "couple-1", coupleName: "Anthony Jones & Amy Lee", status: "active",
   partners: [{ id: "anthony", firstName: "Anthony", name: "Anthony Jones", photoUrl: "https://example.test/anthony.avif" }, { id: "amy", firstName: "Amy", name: "Amy Lee", photoUrl: null }],
-  state: { kind: "session", label: "SESSION 2", detail: "Communication", action: "complete-session", canReschedule: true, session: { id: "session-2", number: 2, title: "Communication", isFinal: false }, caseSession: { id: "case-session", sessionId: "session-2", actualSequence: 2, templateSequence: 2, title: "Communication", status: "active", isFinal: false, homeworkAssignmentRevisionId: "homework-revision", materialReleasedAt: "2026-10-10T00:00:00Z", homeworkReleasedAt: "2026-10-10T00:00:00Z" }, nextSession: { id: "session-3", number: 3, title: "Trust", isFinal: false }, meeting: { id: "meeting", sessionId: "session-2", caseSessionId: "case-session", startsAt: "2026-10-12T19:00:00Z", endsAt: "2026-10-12T20:00:00Z", location: "Church", completedAt: null, createdAt: "2026-10-11T10:00:00Z" }, pastMeetings: [{ id: "meeting-one", sessionId: "session-2", caseSessionId: "case-session", startsAt: "2026-10-05T19:00:00Z", endsAt: "2026-10-05T20:00:00Z", location: "Church", completedAt: "2026-10-05T20:00:00Z", createdAt: "2026-10-04T10:00:00Z" }], previousMeeting: null, progress: "Session 2 of 6" },
+  state: { kind: "session", label: "SESSION 2", detail: "Communication", action: "complete-session", canReschedule: true, session: { id: "session-2", number: 2, title: "Communication", isFinal: false }, caseSession: { id: "case-session", sessionId: "session-2", actualSequence: 2, templateSequence: 2, title: "Communication", status: "active", isFinal: false, homeworkAssignmentRevisionId: "homework-revision", materialReleasedAt: "2026-10-10T00:00:00Z", homeworkReleasedAt: "2026-10-10T00:00:00Z" }, nextSession: { id: "session-3", number: 3, title: "Trust", isFinal: false }, meeting: { id: "meeting", sessionId: "session-2", caseSessionId: "case-session", startsAt: "2026-10-12T19:00:00Z", endsAt: "2026-10-12T20:00:00Z", location: "Church", completedAt: null, createdAt: "2026-10-11T10:00:00Z" }, nextMeeting: { id: "meeting", sessionId: "session-2", caseSessionId: "case-session", startsAt: "2026-10-12T19:00:00Z", endsAt: "2026-10-12T20:00:00Z", location: "Church", completedAt: null, createdAt: "2026-10-11T10:00:00Z" }, pastMeetings: [{ id: "meeting-one", sessionId: "session-2", caseSessionId: "case-session", startsAt: "2026-10-05T19:00:00Z", endsAt: "2026-10-05T20:00:00Z", location: "Church", completedAt: "2026-10-05T20:00:00Z", createdAt: "2026-10-04T10:00:00Z" }], previousMeeting: null, progress: "Session 2 of 6" },
   publishedSessions: [{ id: "session-1", number: 1, title: "Foundations", isFinal: false }, { id: "session-2", number: 2, title: "Communication", isFinal: false }],
   team: { campusLead: { id: "lead-team", name: "Davis & Morgan" }, coach: { id: "coach-team", name: "James & Gina Jacobs" }, counselor: { id: "counselor-team", name: "Taylor & Jordan Reed" } },
   homework: { title: "Session 2 Homework", complete: false, partners: [{ progressId: "progress-anthony", profileId: "anthony", name: "Anthony Jones", status: "submitted" }, { progressId: "progress-amy", profileId: "amy", name: "Amy Lee", status: "in_progress" }] },
@@ -38,6 +38,21 @@ const card: CounselingSessionCard = {
 };
 
 describe("Counseling couple detail foundation", () => {
+  it("keeps a cancelled meeting visible in the current Session while the overview header says Not scheduled", () => {
+    const cancelledCard: CounselingSessionCard = {
+      ...card,
+      state: {
+        ...card.state,
+        meeting: { ...card.state.meeting!, cancelledAt: "2026-12-28T19:37:30Z" },
+        nextMeeting: null,
+      },
+    };
+    const markup = renderToStaticMarkup(createElement(CounselingCoupleDetailPage, { card: cancelledCard }));
+
+    expect(markup).toContain("Not scheduled");
+    expect(markup.match(/Cancelled Meeting/g)?.length).toBeGreaterThan(0);
+  });
+
   it("keeps assigned Coach case identity visible but omits an inaccessible Couple contact link", () => {
     const markup = renderToStaticMarkup(createElement(CounselingCoupleDetailPage, { card, showCoupleContactLink: false }));
     expect(markup).toContain("Anthony Jones &amp; Amy Lee");

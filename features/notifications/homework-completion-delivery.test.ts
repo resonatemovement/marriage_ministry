@@ -66,10 +66,14 @@ function configureMocks(options: { claims?: typeof deliveries; emails?: Record<s
 }
 
 function allowDevDelivery() {
+  Reflect.set(process.env, "NODE_ENV", "production");
   process.env.VERCEL = "1";
   process.env.VERCEL_ENV = "production";
   process.env.VERCEL_PROJECT_ID = "prj_J5QbuVHBVRyQeq78Qd6G9HmJFbVt";
+  process.env.VERCEL_GIT_COMMIT_REF = "main";
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://lctkqjjkhpyootwvttvj.supabase.co";
+  process.env.DEV_EMAIL_TEST_MODE = "true";
+  process.env.ONBOARDING_REMINDER_DEV_ALLOWED_RECIPIENTS = "counselor-a@mailinator.com,counselor-b@mailinator.com";
   process.env.RESEND_API_KEY = "mock-only";
   process.env.NOTIFICATION_FROM_EMAIL = "notifications@example.test";
   process.env.NOTIFICATION_REPLY_TO_EMAIL = "help@example.test";
@@ -78,14 +82,14 @@ function allowDevDelivery() {
 describe("Homework completion recipient delivery", () => {
   afterEach(() => {
     vi.clearAllMocks();
-    for (const key of ["ONBOARDING_REMINDER_DEV_SAFETY_MODE", "ONBOARDING_REMINDER_DEV_ALLOWED_RECIPIENTS", "VERCEL", "VERCEL_ENV", "VERCEL_PROJECT_ID", "VERCEL_GIT_COMMIT_REF", "NEXT_PUBLIC_SUPABASE_URL", "TEST_COUNSELOR_EMAIL", "TEST_COUNSELOR_2_EMAIL", "RESEND_API_KEY", "NOTIFICATION_FROM_EMAIL", "NOTIFICATION_REPLY_TO_EMAIL", "HOMEWORK_NOTIFICATION_DEV_TEST_MODE", "HOMEWORK_NOTIFICATION_DEV_TEST_LOCAL", "HOMEWORK_NOTIFICATION_DEV_TEST_SECRET", "HOMEWORK_NOTIFICATION_DEV_TEST_NOTIFICATION_ID", "HOMEWORK_NOTIFICATION_DEV_TEST_CASE_SESSION_ID", "HOMEWORK_NOTIFICATION_DEV_TEST_COUPLE_GROUP_ID", "HOMEWORK_NOTIFICATION_DEV_TEST_ALLOWED_RECIPIENTS", "HOMEWORK_NOTIFICATION_DEV_TEST_RESEND_API_KEY", "HOMEWORK_NOTIFICATION_DEV_TEST_FROM_EMAIL", "HOMEWORK_NOTIFICATION_DEV_TEST_REPLY_TO_EMAIL"]) delete process.env[key];
+    for (const key of ["DEV_EMAIL_TEST_MODE", "ONBOARDING_REMINDER_DEV_SAFETY_MODE", "ONBOARDING_REMINDER_DEV_ALLOWED_RECIPIENTS", "VERCEL", "VERCEL_ENV", "VERCEL_PROJECT_ID", "VERCEL_GIT_COMMIT_REF", "NEXT_PUBLIC_SUPABASE_URL", "TEST_COUNSELOR_EMAIL", "TEST_COUNSELOR_2_EMAIL", "RESEND_API_KEY", "NOTIFICATION_FROM_EMAIL", "NOTIFICATION_REPLY_TO_EMAIL", "HOMEWORK_NOTIFICATION_DEV_TEST_MODE", "HOMEWORK_NOTIFICATION_DEV_TEST_LOCAL", "HOMEWORK_NOTIFICATION_DEV_TEST_SECRET", "HOMEWORK_NOTIFICATION_DEV_TEST_NOTIFICATION_ID", "HOMEWORK_NOTIFICATION_DEV_TEST_CASE_SESSION_ID", "HOMEWORK_NOTIFICATION_DEV_TEST_COUPLE_GROUP_ID", "HOMEWORK_NOTIFICATION_DEV_TEST_ALLOWED_RECIPIENTS", "HOMEWORK_NOTIFICATION_DEV_TEST_RESEND_API_KEY", "HOMEWORK_NOTIFICATION_DEV_TEST_FROM_EMAIL", "HOMEWORK_NOTIFICATION_DEV_TEST_REPLY_TO_EMAIL"]) delete process.env[key];
     if (initialNodeEnv) Reflect.set(process.env, "NODE_ENV", initialNodeEnv);
   });
 
   it("sends one independent message to every eligible Counselor in the dedicated DEV environment", async () => {
     configureMocks({ emails: {
-      [deliveries[0]!.delivery_id]: "first.counselor@example.org",
-      [deliveries[1]!.delivery_id]: "second.counselor@example.org",
+      [deliveries[0]!.delivery_id]: "counselor-a@mailinator.com",
+      [deliveries[1]!.delivery_id]: "counselor-b@mailinator.com",
     } });
     allowDevDelivery();
     const sent: EmailMessage[] = [];
@@ -94,7 +98,7 @@ describe("Homework completion recipient delivery", () => {
 
     expect(result).toMatchObject({ claimed: 2, accepted: 2 });
     expect(sent).toHaveLength(2);
-    expect(sent.map(({ to }) => to)).toEqual([["first.counselor@example.org"], ["second.counselor@example.org"]]);
+    expect(sent.map(({ to }) => to)).toEqual([["counselor-a@mailinator.com"], ["counselor-b@mailinator.com"]]);
     expect(sent[0]?.idempotencyKey).not.toBe(sent[1]?.idempotencyKey);
     expect(sent[0]?.tags).toContainEqual({ name: "notification_delivery_id", value: deliveries[0]!.delivery_id });
     expect(sent[1]?.tags).toContainEqual({ name: "notification_delivery_id", value: deliveries[1]!.delivery_id });

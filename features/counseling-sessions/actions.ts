@@ -5,7 +5,7 @@ import { requireOneOfRoles } from "@/lib/auth/session";
 import { assertViewAsWritesAllowed, viewAsWriteBlockMessage } from "@/features/auth/view-as-context";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isDevCounselingProject } from "./dev-reset";
-import { dispatchMeetingNotifications, resendMeetingNotification as resendMeetingEmail } from "@/features/notifications/meeting-notifications";
+import { dispatchMeetingCancellationNotifications, dispatchMeetingNotifications, meetingNotificationEventMatchesState, resendMeetingNotification as resendMeetingEmail } from "@/features/notifications/meeting-notifications";
 import { validateCanonicalMeetingStart } from "./scheduling-validation";
 
 const CARE_ROLES = ["campus_lead", "coach", "counselor"] as const;
@@ -14,7 +14,8 @@ function selectedMaterialBlockIds(formData: FormData) { return formData.getAll("
 
 function meetingTimes(formData: FormData) {
   const date = required(formData, "date");
-  const time = required(formData, "time");
+  const rawTime = formData.get("time");
+  const time = typeof rawTime === "string" && rawTime.length ? rawTime : null;
   if (!date || !time) return { error: "Meeting date and time are required." } as const;
   const validation = validateCanonicalMeetingStart(date, time);
   if (validation.dateError || validation.timeError || !validation.instant) return { error: validation.dateError ?? validation.timeError ?? "Enter a valid meeting date and time." } as const;
@@ -175,6 +176,23 @@ export async function rescheduleSessionMeeting(formData: FormData) {
   return { success: true };
 }
 
+export async function cancelScheduledMeeting(formData: FormData) {
+  await requireOneOfRoles([...CARE_ROLES, "super_admin"] as const, "/workspace");
+  const writeBlock = await viewAsWriteBlockMessage();
+  if (writeBlock) return { error: writeBlock };
+  const caseId = required(formData, "caseId");
+  const meetingId = required(formData, "meetingId");
+  if (!caseId || !meetingId) return { error: "Scheduled Meeting is unavailable." };
+  const supabase = await createServerSupabaseClient();
+  const cancelRpc = supabase.rpc.bind(supabase) as unknown as (name: "cancel_case_session_meeting", args: { target_meeting_id: string }) => Promise<{ data: string | null; error: { message: string } | null }>;
+  const { data: cancelledMeetingId, error } = await cancelRpc("cancel_case_session_meeting", { target_meeting_id: meetingId });
+  if (error || cancelledMeetingId !== meetingId) return { error: error?.message ?? "Scheduled Meeting is unavailable." };
+  revalidateCase(caseId);
+  const notifications = await dispatchMeetingCancellationNotifications(meetingId);
+  revalidateCase(caseId);
+  return { success: true, notifications };
+}
+
 export async function resendMeetingNotification(formData: FormData) {
   await requireOneOfRoles([...CARE_ROLES, "admin", "super_admin"] as const, "/workspace");
   const caseId = required(formData, "caseId");
@@ -183,10 +201,13 @@ export async function resendMeetingNotification(formData: FormData) {
   const profileId = required(formData, "profileId");
   if (!caseId || !meetingId || !deliveryId || !profileId) return { error: "Meeting notification is unavailable." };
   const supabase = await createServerSupabaseClient();
-  const { data: meeting } = await supabase.from("case_session_meetings").select("id,counseling_case_id,completed_at").eq("id", meetingId).eq("counseling_case_id", caseId).maybeSingle();
+  const { data: meetingData } = await supabase.from("case_session_meetings").select("id,counseling_case_id,completed_at,cancelled_at").eq("id", meetingId).eq("counseling_case_id", caseId).maybeSingle();
+  const meeting = meetingData as unknown as { id: string; counseling_case_id: string; completed_at: string | null; cancelled_at: string | null } | null;
   if (!meeting || meeting.completed_at) return { error: "Only a current scheduled Meeting can be resent." };
-  const { data: delivery } = await supabase.from("notification_deliveries").select("id,recipient_profile_id,status,counseling_case_id,meeting_id").eq("id", deliveryId).eq("counseling_case_id", caseId).eq("meeting_id", meetingId).maybeSingle();
+  const { data: deliveryData } = await supabase.from("notification_deliveries").select("id,event_type,recipient_profile_id,status,counseling_case_id,meeting_id").eq("id", deliveryId).eq("counseling_case_id", caseId).eq("meeting_id", meetingId).maybeSingle();
+  const delivery = deliveryData as unknown as { id: string; event_type: string; recipient_profile_id: string | null; status: string; counseling_case_id: string; meeting_id: string } | null;
   if (!delivery || delivery.recipient_profile_id !== profileId) return { error: "Meeting notification is unavailable." };
+  if (!meetingNotificationEventMatchesState(delivery.event_type, meeting.cancelled_at)) return { error: "This Meeting notification is no longer eligible to resend." };
   if (["bounced", "complained", "suppressed"].includes(delivery.status)) return { error: "Resend is blocked because this address is bounced, complained, or suppressed." };
   try {
     await assertViewAsWritesAllowed();

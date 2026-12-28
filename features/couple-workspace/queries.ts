@@ -14,6 +14,7 @@ import type { Database, Json } from "@/types/database.generated";
 import type { ParticipantHomework, ParticipantHomeworkAnswer } from "./homework-participant";
 import { CoupleAssessmentAuthorizationError, getCoupleAssessmentSummaries, type CoupleAssessmentSummary } from "@/features/assessments/couple-queries";
 import { getCoupleReadContext } from "./read-context";
+import { nextUpcomingMeeting } from "@/features/counseling-sessions/meeting-selection";
 
 type Row = Record<string, unknown>;
 const rows = (value: unknown): Row[] => Array.isArray(value) ? value as Row[] : [];
@@ -62,7 +63,7 @@ export async function getCoupleWorkspaceData(authenticatedProfileId: string): Pr
 
   const [caseResult, meetingsResult, caseSessionResult, counselor, publishedSessions] = await Promise.all([
     supabase.from("counseling_cases").select("id,status,closed_at,couple:groups!counseling_cases_couple_group_id_fkey(name,group_members(ended_at,profile:profiles(id,first_name,last_name,gender,email,photo_path)))").eq("id", caseId).maybeSingle(),
-    supabase.from("case_session_meetings").select("case_session_id,session_id,starts_at,location,completed_at,created_at").eq("counseling_case_id", caseId).order("created_at"),
+    supabase.from("case_session_meetings").select("case_session_id,session_id,starts_at,location,completed_at,cancelled_at,created_at").eq("counseling_case_id", caseId).order("created_at"),
     supabase.from("case_sessions").select("id,session_id,actual_sequence,template_sequence_number,title,status,homework_assignment_revision_id").eq("counseling_case_id", caseId).eq("status", "active").maybeSingle(),
     getCurrentCoupleCounselor(caseId, supabase),
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("status", "published"),
@@ -87,11 +88,13 @@ export async function getCoupleWorkspaceData(authenticatedProfileId: string): Pr
     const profile = member.profile as Row | null;
     return { firstName: string(profile, "first_name"), lastName: string(profile, "last_name"), email: string(profile, "email"), gender: string(profile, "gender") as "male" | "female" | null };
   }), []);
-  const meetings = (meetingsResult.data ?? []).map((item) => ({ caseSessionId: item.case_session_id, sessionId: item.session_id, startsAt: item.starts_at, location: item.location, completedAt: item.completed_at }));
+  const meetingRows = (meetingsResult.data ?? []) as unknown as { case_session_id: string | null; session_id: string | null; starts_at: string; location: string; completed_at: string | null; cancelled_at: string | null; created_at: string }[];
+  const meetings = meetingRows.map((item) => ({ caseSessionId: item.case_session_id, sessionId: item.session_id, startsAt: item.starts_at, location: item.location, completedAt: item.completed_at, cancelledAt: item.cancelled_at, createdAt: item.created_at }));
   const normalMeetings = meetings.filter((meeting) => meeting.sessionId !== null);
   const activeCaseSession = caseSessionResult.data as unknown as Row | null;
-  const currentMeeting = activeCaseSession ? [...normalMeetings].reverse().find((meeting) => meeting.caseSessionId === string(activeCaseSession, "id") && meeting.completedAt === null) ?? null : null;
-  const initialMeeting = meetings.find((meeting) => meeting.sessionId === null && meeting.completedAt === null) ?? null;
+  const currentMeetings = activeCaseSession ? normalMeetings.filter((meeting) => meeting.caseSessionId === string(activeCaseSession, "id")) : meetings.filter((meeting) => meeting.sessionId === null);
+  const initialMeeting = [...meetings].filter((meeting) => meeting.sessionId === null).sort((left, right) => left.createdAt.localeCompare(right.createdAt)).at(-1) ?? null;
+  const upcomingMeeting = nextUpcomingMeeting(currentMeetings);
   const currentSession = activeCaseSession ? { id: string(activeCaseSession, "session_id")!, caseSessionId: string(activeCaseSession, "id")!, number: Number(activeCaseSession.template_sequence_number), actualSequence: Number(activeCaseSession.actual_sequence), title: string(activeCaseSession, "title")! } : null;
   const homeworkRevisionId = string(activeCaseSession, "homework_assignment_revision_id");
   const homeworkStatusResult = homeworkRevisionId ? await supabase.from("homework_participant_progress").select("status").eq("assignment_revision_id", homeworkRevisionId).eq("profile_id", authenticatedProfileId).maybeSingle() : null;
@@ -120,7 +123,7 @@ export async function getCoupleWorkspaceData(authenticatedProfileId: string): Pr
     homeworkRequired: Boolean(homeworkRevisionId),
     homeworkRevisionId,
     initialMeeting: initialMeeting ? { startsAt: initialMeeting.startsAt, location: initialMeeting.location } : null,
-    nextMeeting: currentMeeting ? { startsAt: currentMeeting.startsAt, location: currentMeeting.location } : initialMeeting ? { startsAt: initialMeeting.startsAt, location: initialMeeting.location } : null,
+    nextMeeting: upcomingMeeting ? { startsAt: upcomingMeeting.startsAt, location: upcomingMeeting.location } : null,
     homework: homeworkStatusResult?.data?.status ? { status: homeworkStatusResult.data.status as HomeworkProgressStatus } : null,
     assessments,
     assessmentsUnavailable,

@@ -3,6 +3,7 @@ import "server-only";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role";
 import { orderCouplePartners } from "@/features/people/partner-order";
 import { createResendEmailProvider } from "./provider";
+import { currentEmailEnvironmentIdentity, deliverRoutedEmail, type EmailEnvironmentIdentity } from "./email-routing-policy";
 import { isHomeworkCompletionAutomaticDevRuntime } from "./homework-completion-automatic-dev-runtime";
 import { getHomeworkCompletionDevTestConfig } from "./homework-completion-dev-test";
 import type { HomeworkCompletionDevTestConfig } from "./homework-completion-dev-test";
@@ -152,6 +153,7 @@ async function processClaimedDeliveries(
   allowedRecipients: readonly string[] | undefined,
   provider: EmailProvider,
   sender?: { from: string; replyTo: string },
+  routingIdentity: EmailEnvironmentIdentity = currentEmailEnvironmentIdentity(),
 ) {
   const result = { claimed: claims.length, accepted: 0, delivered: 0, retryScheduled: 0, failed: 0, uncertain: 0, skipped: 0, blockedByDevAllowlist: 0 };
 
@@ -191,7 +193,15 @@ async function processClaimedDeliveries(
         continue;
       }
       const sendMessage: EmailMessage = { ...authorizedPayload, idempotencyKey: authorizedKey };
-      const sendResult = await provider.send(sendMessage);
+      const routed = await deliverRoutedEmail(sendMessage, provider, routingIdentity);
+      if (routed.decision.outcome === "blocked") {
+        const status = await finishAttempt(client, claim, "rejected_permanent", { target_error_category: "routing_blocked" });
+        if (status === "failed") result.failed++;
+        else if (status === "cancelled") result.skipped++;
+        continue;
+      }
+      const sendResult = routed.result;
+      if (!sendResult) throw new Error("Email routing did not return a delivery result.");
       if (sendResult.success) {
         const status = await finishAttempt(client, claim, "accepted", { target_provider_message_id: sendResult.providerMessageId });
         if (status === "sent" || status === "delivered") result.accepted++;
@@ -285,19 +295,18 @@ export async function processHomeworkCompletionDevTestNotification(
   if (claims.length !== 2 || claims.some((claim) => claim.notification_id !== config.notificationId)) {
     throw new Error("DEV test notification claim did not match the configured scope.");
   }
-  const guardedProvider: EmailProvider = {
-    async send(message) {
-      const recipients = Array.isArray(message.to) ? message.to : [message.to];
-      if (recipients.length !== 1 || !config.allowedRecipients.includes(recipients[0]!.trim().toLowerCase())) {
-        return { success: false, errorCategory: "configuration", errorMessage: "DEV test recipient is outside the allowlist." };
-      }
-      return provider.send(message);
-    },
+  const currentIdentity = currentEmailEnvironmentIdentity();
+  const routingIdentity: EmailEnvironmentIdentity = {
+    ...currentIdentity,
+    nodeEnv: config.executionMode === "local" ? "development" : "production",
+    devTestMode: config.executionMode === "local" ? "true" : currentIdentity.devTestMode,
+    previewTestMode: config.executionMode === "preview" ? "true" : currentIdentity.previewTestMode,
+    allowedRecipients: config.allowedRecipients.join(","),
   };
-  return processClaimedDeliveries(client, claims, config.allowedRecipients, guardedProvider, {
+  return processClaimedDeliveries(client, claims, config.allowedRecipients, provider, {
     from: providerConfiguration.from,
     replyTo: providerConfiguration.replyTo,
-  });
+  }, routingIdentity);
 }
 
 export const homeworkCompletionDeliveryInternals = { parseClaim, parsePayload, getMetadata, canonicalPayload, HOMEWORK_COMPLETION_APP_URL };

@@ -43,6 +43,15 @@ describe("SessionsWorkspace", () => {
     expect(markup).not.toContain("<button");
   });
 
+  it("shows Not scheduled in the Session card when the retained current meeting was cancelled", () => {
+    const cancelledMeeting = { id: "cancelled-initial", sessionId: null, caseSessionId: null, startsAt: "2027-01-02T18:00:00Z", endsAt: "2027-01-02T19:00:00Z", location: "Fremont", completedAt: null, cancelledAt: "2026-12-28T19:37:30Z", createdAt: "2026-12-28T19:37:30Z" };
+    const cancelledCard = { ...card, state: sessionCardState("matched", [], [cancelledMeeting], []) };
+    const markup = renderToStaticMarkup(createElement(SessionsWorkspace, { cards: [cancelledCard] }));
+
+    expect(markup).toContain("Not scheduled");
+    expect(markup).not.toContain("Jan 2, 2027");
+  });
+
   it("shows the saved team availability in the Workspace header only when authorized team data is available", () => {
     const markup = renderToStaticMarkup(createElement(SessionsWorkspace, {
       cards: [],

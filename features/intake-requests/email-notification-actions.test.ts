@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ requireWorkspace: vi.fn(), viewAsWriteBlockMessage: vi.fn(), serverClient: vi.fn(), serviceClient: vi.fn(), providerSend: vi.fn(), requestDetail: vi.fn(), revalidatePath: vi.fn() }));
+const mocks = vi.hoisted(() => ({ requireWorkspace: vi.fn(), viewAsWriteBlockMessage: vi.fn(), serverClient: vi.fn(), serviceClient: vi.fn(), providerSend: vi.fn(), deliverRoutedEmail: vi.fn(), requestDetail: vi.fn(), revalidatePath: vi.fn() }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/auth/session", () => ({ requireOneOfWorkspaces: mocks.requireWorkspace }));
@@ -8,6 +8,7 @@ vi.mock("@/features/auth/view-as-context", () => ({ viewAsWriteBlockMessage: moc
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: mocks.serverClient }));
 vi.mock("@/lib/supabase/service-role", () => ({ createServiceRoleSupabaseClient: mocks.serviceClient }));
 vi.mock("@/features/notifications/provider", () => ({ createResendEmailProvider: () => ({ send: mocks.providerSend }) }));
+vi.mock("@/features/notifications/email-routing-policy", () => ({ deliverRoutedEmail: mocks.deliverRoutedEmail }));
 vi.mock("./queries", () => ({ getIntakeRequestDetail: mocks.requestDetail }));
 
 import { sendIntakeEmailNotification } from "./email-notification-actions";
@@ -62,6 +63,10 @@ describe("sendIntakeEmailNotification", () => {
     mocks.viewAsWriteBlockMessage.mockResolvedValue(null);
     mocks.requestDetail.mockResolvedValue(request);
     mocks.providerSend.mockResolvedValue({ success: true, providerMessageId: "provider-message-id" });
+    mocks.deliverRoutedEmail.mockImplementation(async (message, provider) => ({
+      decision: { environment: "production", outcome: "production", intendedRecipients: [message.to], routedRecipients: [message.to], reason: null },
+      result: await provider.send(message),
+    }));
   });
   afterEach(() => {
     if (originalAppUrl === undefined) delete process.env.APP_URL;
@@ -123,6 +128,20 @@ describe("sendIntakeEmailNotification", () => {
 
     await expect(sendIntakeEmailNotification({ requestId, recipientKind: "requester" })).resolves.toEqual({ error: "The saved recipient email was rejected as invalid. No email was delivered." });
     expect(service.updates[0]).toMatchObject({ status: "failed", error_category: "invalid_recipient" });
+  });
+
+  it("records an unauthorized environment route as blocked and never invokes the provider", async () => {
+    mocks.serverClient.mockResolvedValue(authClient(createdClaim("avery@example.test", "Avery")));
+    const service = serviceClient();
+    mocks.serviceClient.mockReturnValue(service);
+    mocks.deliverRoutedEmail.mockResolvedValue({
+      decision: { environment: "unknown", outcome: "blocked", intendedRecipients: ["avery@example.test"], routedRecipients: [], reason: "environment_identity_unverified" },
+      result: { success: false, errorCategory: "routing_blocked", errorMessage: "Email delivery is blocked.", deliveryCertainty: "rejected" },
+    });
+
+    await expect(sendIntakeEmailNotification({ requestId, recipientKind: "requester" })).resolves.toEqual({ error: "No email was sent because this environment is not authorized to route the recipient." });
+    expect(mocks.providerSend).not.toHaveBeenCalled();
+    expect(service.updates[0]).toMatchObject({ status: "failed", error_category: "routing_blocked" });
   });
 
   it("keeps an unknown provider outcome pending to block unsafe retries", async () => {

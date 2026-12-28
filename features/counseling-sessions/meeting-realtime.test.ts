@@ -55,12 +55,12 @@ function harness() {
     client,
     channel,
     filters,
-    event: (event: "INSERT" | "UPDATE", caseId: string) => callbacks.get(event)?.({
+    event: (event: "INSERT" | "UPDATE", caseId: string, cancelledAt: string | null = null) => callbacks.get(event)?.({
       schema: "public",
       table: "case_session_meetings",
       commit_timestamp: "2026-10-20T12:00:00Z",
       eventType: event,
-      new: meetingRow(caseId),
+      new: { ...meetingRow(caseId), ...(cancelledAt ? { cancelled_at: cancelledAt } : {}) } as MeetingRow,
       old: event === "UPDATE" ? { id: "meeting-id" } : {},
       errors: [],
     } as MeetingPayload),
@@ -91,6 +91,17 @@ describe("Meeting Realtime invalidation", () => {
     subscribeToCaseMeetings({ caseId: "case-a", client: test.client, refresh });
 
     test.event(event, "case-a");
+    vi.runAllTimers();
+
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("refreshes the authorized case view after a cancellation update", () => {
+    const test = harness();
+    const refresh = vi.fn();
+    subscribeToCaseMeetings({ caseId: "case-a", client: test.client, refresh });
+
+    test.event("UPDATE", "case-a", "2026-12-28T19:37:30Z");
     vi.runAllTimers();
 
     expect(refresh).toHaveBeenCalledOnce();

@@ -54,12 +54,15 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
   const currentSessionTitle = activeAuthoredSession
     ? `Session ${currentSessionNumber ?? 1}: ${card.state.caseSession?.title ?? card.state.session?.title ?? "In Progress"}`
     : card.state.kind === "initial" ? "Initial Meeting" : "No active Session";
+  const upcomingMeeting = card.state.meeting;
   const sessionStatus = activeAuthoredSession
     ? "Current"
     : card.state.kind === "initial"
-      ? card.state.meeting ? "Upcoming Meeting" : "Not Scheduled"
+      ? card.state.meeting?.cancelledAt ? "Meeting Cancelled" : card.state.meeting ? "Upcoming Meeting" : "Not Scheduled"
       : card.state.kind === "completed" ? "Completed" : presentation.statusLabel;
-  const sessionStatusClass = card.state.kind === "completed"
+  const sessionStatusClass = upcomingMeeting?.cancelledAt
+    ? "bg-danger-soft text-danger-strong"
+    : card.state.kind === "completed"
     ? "bg-success-soft text-success-strong"
     : card.state.meeting ? "bg-info-soft text-info-strong" : "bg-surface-muted text-text-muted";
   const activeHomeworkRevisionId = card.state.caseSession?.status === "active"
@@ -78,7 +81,6 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
       }))),
     }))
     : assessmentManagement ? [] : null;
-  const upcomingMeeting = card.state.meeting;
   const sessionMaterialItems = [...card.materialSessions].sort((left, right) => {
     if (left.id === activeCaseSessionId) return -1;
     if (right.id === activeCaseSessionId) return 1;
@@ -90,7 +92,7 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
         <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Current Session</p><h2 className="font-heading mt-1 break-words text-xl font-bold text-text-primary">{currentSessionTitle}</h2>{activeAuthoredSession ? <p className="mt-1 text-sm text-text-muted">{presentation.progress}</p> : null}</div>
         <Badge className={sessionStatusClass}>{sessionStatus}</Badge>
       </div>
-      {upcomingMeeting ? <div className="mt-4 rounded-md bg-info-soft/70 p-3 sm:p-4"><p className="text-xs font-semibold uppercase tracking-wide text-info-strong">Upcoming Meeting</p><p className="mt-1 break-words text-sm font-semibold text-text-primary">{formatCounselingMeetingDateTime(upcomingMeeting.startsAt)} · {upcomingMeeting.location}</p></div> : <p className="mt-3 text-sm text-text-muted">No upcoming meeting is scheduled.</p>}
+      {upcomingMeeting ? <div className={`mt-4 rounded-md p-3 sm:p-4 ${upcomingMeeting.cancelledAt ? "bg-danger-soft/70" : "bg-info-soft/70"}`}><p className={`text-xs font-semibold uppercase tracking-wide ${upcomingMeeting.cancelledAt ? "text-danger-strong" : "text-info-strong"}`}>{upcomingMeeting.cancelledAt ? "Cancelled Meeting" : "Upcoming Meeting"}</p><p className="mt-1 break-words text-sm font-semibold text-text-primary">{formatCounselingMeetingDateTime(upcomingMeeting.startsAt)} · {upcomingMeeting.location}</p></div> : <p className="mt-3 text-sm text-text-muted">No upcoming meeting is scheduled.</p>}
     </Card>
     <Card className="p-5" aria-label="Session Materials">
       <h2 className="text-xs font-semibold uppercase tracking-wide text-brand-secondary">Session Materials</h2>
@@ -107,8 +109,8 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
   const meetingsTab = <div className="grid gap-4">
     <Card className="p-5">
       <h2 className="text-xs font-semibold uppercase tracking-wide text-brand-secondary">Meetings</h2>
-      {upcomingMeeting ? <div className="mt-3 rounded-md bg-info-soft/70 p-3 sm:p-4"><p className="text-xs font-semibold uppercase tracking-wide text-info-strong">Upcoming Meeting</p><p className="mt-1 break-words text-sm font-semibold text-text-primary">{formatCounselingMeetingDateTime(upcomingMeeting.startsAt)} · {upcomingMeeting.location}</p></div> : <p className="mt-2 text-sm text-text-muted">No upcoming meeting is scheduled.</p>}
-      {card.state.pastMeetings.length ? <div className="mt-4 border-t border-border pt-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Meeting History</h3><ol className="mt-2 divide-y divide-border">{card.state.pastMeetings.map((meeting, index) => <li key={meeting.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2 text-sm"><span className="font-medium text-text-primary">Meeting {index + 1} · {meeting.completedAt ? "Completed" : "Scheduled"}</span><span className="text-text-muted">{formatCounselingMeetingDateTime(meeting.startsAt)} · {meeting.location}</span></li>)}</ol></div> : <p className="mt-3 border-t border-border pt-3 text-sm text-text-muted">No previous meetings.</p>}
+      {upcomingMeeting ? <div className={`mt-3 rounded-md p-3 sm:p-4 ${upcomingMeeting.cancelledAt ? "bg-danger-soft/70" : "bg-info-soft/70"}`}><p className={`text-xs font-semibold uppercase tracking-wide ${upcomingMeeting.cancelledAt ? "text-danger-strong" : "text-info-strong"}`}>{upcomingMeeting.cancelledAt ? "Cancelled Meeting" : "Upcoming Meeting"}</p><p className="mt-1 break-words text-sm font-semibold text-text-primary">{formatCounselingMeetingDateTime(upcomingMeeting.startsAt)} · {upcomingMeeting.location}</p></div> : <p className="mt-2 text-sm text-text-muted">No upcoming meeting is scheduled.</p>}
+      {card.state.pastMeetings.length ? <div className="mt-4 border-t border-border pt-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Meeting History</h3><ol className="mt-2 divide-y divide-border">{card.state.pastMeetings.map((meeting, index) => <li key={meeting.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2 text-sm"><span className="font-medium text-text-primary">Meeting {index + 1} · {meeting.cancelledAt ? "Cancelled" : meeting.completedAt ? "Completed" : "Scheduled"}</span><span className="text-text-muted">{formatCounselingMeetingDateTime(meeting.startsAt)} · {meeting.location}</span></li>)}</ol></div> : <p className="mt-3 border-t border-border pt-3 text-sm text-text-muted">No previous meetings.</p>}
     </Card>
     {upcomingMeeting ? <Card className="p-5">{!readOnly ? <><MeetingNotificationRealtime meetingId={upcomingMeeting.id} /><MeetingNotificationStatus partners={card.partners.map(({ id, firstName, name }) => ({ id, firstName, name }))} deliveries={meetingNotifications} compact /></> : <><h2 className="text-xs font-semibold uppercase tracking-wide text-brand-secondary">Invitations &amp; Reminders</h2><p className="mt-2 text-sm text-text-muted">Notification delivery history is read-only.</p></>}</Card> : <Card className="p-5"><h2 className="text-xs font-semibold uppercase tracking-wide text-brand-secondary">Invitations &amp; Reminders</h2><p className="mt-2 text-sm text-text-muted">Delivery history is available when a Meeting has been scheduled.</p></Card>}
   </div>;
@@ -133,7 +135,7 @@ export function CounselingCoupleDetailPage({ card, prepareEnrich = null, assessm
           counselingStatus={caseStatus}
           currentSession={currentSessionTitle}
           currentSessionDetail={activeAuthoredSession ? presentation.progress : null}
-          upcomingMeeting={upcomingMeeting ? `${formatCounselingMeetingDateTime(upcomingMeeting.startsAt)} · ${upcomingMeeting.location}` : "Not scheduled"}
+          upcomingMeeting={card.state.nextMeeting ? `${formatCounselingMeetingDateTime(card.state.nextMeeting.startsAt)} · ${card.state.nextMeeting.location}` : "Not scheduled"}
           identityHref={showCoupleContactLink ? `/workspace/contacts/${card.caseId}/${card.coupleId}` : null}
         />
         <Card className="min-w-0 p-5"><CaseDetailTabs session={sessionTab} homework={<HomeworkSessionBrowser key={activeCaseSessionId ?? "no-active-session"} card={card} canReopenHomework={readOnly ? false : canReopenHomework} />} counselorMaterial={counselorMaterialTab} meetings={meetingsTab} settings={settingsTab} /></Card>

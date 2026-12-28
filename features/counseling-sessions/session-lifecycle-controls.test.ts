@@ -68,14 +68,15 @@ describe("lifecycle scheduling date control", () => {
     expect(controls).toContain("if (result?.error) {\n        const domainError = inlineDomainError(result.error);");
     expect(controls).toContain("if (domainError) setError(domainError);");
     expect(controls).toContain("showErrorToast(failureMessage(open!));");
-    expect(controls).toContain("showSuccessToast(successMessage(open!));");
+    expect(controls).toContain("showSuccessToast(successMessage(open!, Boolean(meeting?.cancelledAt)))");
     expect(controls).toContain('formData.set("time", validation.time)');
     expect(controls).toContain("setPreviousMeetingStartsAt(previousStartAt)");
   });
 
   it("shows field errors after blur and disables invalid schedule submissions", () => {
     expect(timeInput).toContain("onChange={handleChange}");
-    expect(timeInput).toContain("onBlur={onBlur}");
+    expect(timeInput).toContain("onBlur={handleBlur}");
+    expect(timeInput).toContain("formatMeetingTimeInputOnBlur(value)");
     expect(controls).toContain("onBlur={() => setDateTouched(true)}");
     expect(controls).toContain("onBlur={() => setTimeTouched(true)}");
     expect(controls).toContain("const dateError = dateTouched ? scheduleValidation?.dateError ?? null : null");
@@ -103,17 +104,18 @@ describe("lifecycle scheduling date control", () => {
     expect(controls).toContain('open !== "complete-program" && open !== "close-case"');
   });
 
-  it("uses concise scheduling helper copy and formats digit entry on blur or submit without per-keystroke validation", () => {
+  it("uses concise scheduling helper copy and reveals complete invalid times while preserving incomplete editing", () => {
     expect(controls).toContain("Schedule a one-hour, in-person meeting.");
     expect(controls).not.toContain("{card.coupleName} · meetings are scheduled");
     expect(controls).toContain("setMeetingTime(validation.displayTime)");
     expect(timeInput).toContain("inputMode=\"numeric\"");
+    expect(timeInput).toContain("maxLength={5}");
     expect(timeInput).toContain("onChange={handleChange}");
-    expect(controls).toContain("onChange={(value) => { setMeetingTime(value); setError(null); }}");
+    expect(controls).toContain("setTimeTouched(/^\\d{1,2}:\\d{2}$/.test(value))");
   });
 
   it("admits Super Admin to all exposed schedule actions while preserving existing Admin and case-scoped staff paths", () => {
-    expect(actions.match(/requireOneOfRoles\(\[\.\.\.CARE_ROLES, "super_admin"\]/g)).toHaveLength(4);
+    expect(actions.match(/requireOneOfRoles\(\[\.\.\.CARE_ROLES, "super_admin"\]/g)).toHaveLength(5);
     const initialScheduleAction = actions.slice(actions.indexOf("export async function scheduleInitialMeeting"), actions.indexOf("export async function completeInitialMeeting"));
     const firstSessionAction = actions.slice(actions.indexOf("export async function completeInitialMeeting"), actions.indexOf("export async function completeSessionScheduleNext"));
     const nextSessionAction = actions.slice(actions.indexOf("export async function completeSessionScheduleNext"), actions.indexOf("export async function scheduleFollowupMeeting"));
@@ -135,8 +137,15 @@ describe("lifecycle scheduling date control", () => {
     expect(controls).toContain("Publish another Session before this Session can be completed.");
     expect(controls).toContain('((open === "complete-initial" || open === "complete-session") && (!sessionId || !hasAssignableSessionContent))');
     expect(controls).toContain('onClick={() => openMode(primaryMode)}');
-    expect(controls).toContain('const primaryMode: Mode | null = isInitial\n    ? meeting ? "complete-initial" : "schedule-initial"');
-    expect(controls).toContain('const primaryLabel = isInitial\n    ? meeting ? "Schedule Next Session" : "Schedule Initial Meeting"');
+    expect(controls).toContain('const primaryMode: Mode | null = meeting?.cancelledAt\n    ? isInitial ? "reschedule-initial" : "reschedule-meeting"');
+    expect(controls).toContain('const primaryLabel = meeting?.cancelledAt\n    ? isInitial ? "Schedule Initial Meeting" : "Schedule Meeting"');
+    expect(controls).toContain('const primaryLabel = meeting?.cancelledAt\n    ? isInitial ? "Schedule Initial Meeting" : "Schedule Meeting"\n    : isInitial ? meeting ? "Schedule Next Session" : "Schedule Initial Meeting"');
+    expect(controls).toContain('meeting?.cancelledAt\n    ? "This meeting was cancelled. Schedule a meeting to continue the counseling workflow."');
+    expect(controls).toContain('if (cancelled && mode === "reschedule-initial") return "Schedule Initial Meeting";');
+    expect(controls).toContain('if (cancelled && mode === "reschedule-meeting") return "Schedule Meeting";');
+    expect(controls).toContain('meeting.cancelledAt ? "Schedule Meeting" : "Reschedule Meeting"');
+    expect(controls).toContain('mode === "reschedule-meeting" && cancelled ? "Meeting scheduled successfully."');
+    expect(controls).toContain("whitespace-nowrap");
     expect(controls).not.toContain("Complete Initial Meeting &amp; Schedule First Session</button>");
     expect(controls).not.toContain("Complete Session &amp; Schedule Next</button>");
     expect(controls).toContain("Reschedule Meeting");
@@ -164,7 +173,7 @@ describe("lifecycle scheduling date control", () => {
     expect(controls).toContain('"OVERRIDE is only accepted when required Homework is incomplete."');
     expect(controls).toContain('"Choose a published next Session."');
     expect(controls).toContain('"Select a valid reason for closing this counseling case."');
-    expect(controls).toContain('else {\n        showSuccessToast(successMessage(open!));\n        close();');
+    expect(controls).toContain('else {\n        showSuccessToast(successMessage(open!, Boolean(meeting?.cancelledAt)));\n        close();');
   });
 
   it("does not toast when a sheet is canceled and retains validation and pending guards", () => {

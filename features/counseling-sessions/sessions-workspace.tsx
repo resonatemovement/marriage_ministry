@@ -40,7 +40,7 @@ function SessionCard({ card }: { card: CounselingSessionCard }) {
         <p className="mt-2 text-sm font-medium text-text-secondary">{presentation.sessionTitle}</p>
       <dl className="mt-3 grid gap-x-5 gap-y-2 border-t border-border/70 pt-3 text-sm sm:grid-cols-2">
         {homework ? <div className="flex justify-between gap-3"><dt className="text-text-muted">Homework</dt><dd className={homework === "Completed" ? "font-medium text-success-strong" : "font-medium text-amber-800"}>{homework}</dd></div> : null}
-        <div className="flex justify-between gap-3"><dt className="shrink-0 text-text-muted">Next Meeting</dt><dd className="text-right text-text-primary">{state.meeting ? <span className="inline-flex items-start justify-end gap-1"><CalendarDays className="mt-0.5 size-4 shrink-0 text-text-muted" />{dateTime(state.meeting.startsAt)} · {state.meeting.location}</span> : "—"}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="shrink-0 text-text-muted">Next Meeting</dt><dd className="text-right text-text-primary">{state.nextMeeting ? <span className="inline-flex items-start justify-end gap-1"><CalendarDays className="mt-0.5 size-4 shrink-0 text-text-muted" />{dateTime(state.nextMeeting.startsAt)} · {state.nextMeeting.location}</span> : "Not scheduled"}</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-text-muted">Progress</dt><dd className="text-right text-text-primary">{presentation.progress}</dd></div>
       </dl>
       </div>

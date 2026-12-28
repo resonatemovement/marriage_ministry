@@ -5,7 +5,7 @@ import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role";
 import { deliverMeetingReminder } from "./meeting-notifications";
 import { configuredReminderRules, reminderDeliveryKey, reminderIsDue, shouldSendReminder, type HomeworkState, type ReminderMeeting } from "./reminder-rules";
 
-type MeetingRow = { id: string; counseling_case_id: string; case_session_id: string | null; session_id: string | null; starts_at: string; updated_at: string; completed_at: string | null };
+type MeetingRow = { id: string; counseling_case_id: string; case_session_id: string | null; session_id: string | null; starts_at: string; updated_at: string; completed_at: string | null; cancelled_at: string | null };
 type PartnerRow = { id: string; first_name: string; email: string | null };
 
 function activeCaseStatus(status: string, closedAt: string | null) {
@@ -45,10 +45,10 @@ async function upcomingMeetings(client: ReturnType<typeof createServiceRoleSupab
   const meetings: MeetingRow[] = [];
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await client.from("case_session_meetings")
-      .select("id,counseling_case_id,case_session_id,session_id,starts_at,updated_at,completed_at")
-      .gt("starts_at", nowIso).lte("starts_at", latest).is("completed_at", null).order("starts_at").range(from, from + pageSize - 1);
+      .select("id,counseling_case_id,case_session_id,session_id,starts_at,updated_at,completed_at,cancelled_at")
+      .gt("starts_at", nowIso).lte("starts_at", latest).is("completed_at", null).is("cancelled_at", null).order("starts_at").range(from, from + pageSize - 1);
     if (error) throw new Error(error.message);
-    const page = (data ?? []) as MeetingRow[];
+    const page = (data ?? []) as unknown as MeetingRow[];
     meetings.push(...page);
     if (page.length < pageSize) return meetings;
   }
@@ -76,7 +76,7 @@ export async function processDueMeetingReminders(now = new Date()) {
   for (const meeting of meetings) {
     const context = await caseContext(client, meeting);
     if (!context) { skipped++; continue; }
-    const state: ReminderMeeting = { id: meeting.id, startsAt: meeting.starts_at, updatedAt: meeting.updated_at, completedAt: meeting.completed_at, caseActive: true, sessionActive: context.active, hasHomework: context.hasHomework };
+    const state: ReminderMeeting = { id: meeting.id, startsAt: meeting.starts_at, updatedAt: meeting.updated_at, completedAt: meeting.completed_at, cancelledAt: meeting.cancelled_at, caseActive: true, sessionActive: context.active, hasHomework: context.hasHomework };
     for (const { kind, timing } of activeRules) {
       if (kind === "homework.reminder.72h" && (!meeting.case_session_id || !context.hasHomework)) continue;
       if (!reminderIsDue(state, kind, now.getTime(), timing)) continue;

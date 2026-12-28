@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { getSupabaseEnvironment } from "@/lib/supabase/env";
 import { assertViewAsWritesAllowed } from "@/features/auth/view-as-context";
+import { authEmailRecipientAllowed } from "@/features/auth/auth-email-routing";
 import { deliveryCategory, type InvitationDeliveryFailure } from "./invitation-delivery-model";
 
 export type { InvitationDeliveryFailure } from "./invitation-delivery-model";
@@ -34,6 +35,7 @@ function internalPassword() {
 
 export async function createAuthIdentityAndSendActivation(email: string): Promise<ActivationDeliveryResult> {
   await assertViewAsWritesAllowed();
+  if (!authEmailRecipientAllowed(email)) return { success: false, category: "routing_blocked", authUserId: null };
   let redirectTo: string;
   try {
     redirectTo = activationRedirectUrl();
@@ -63,6 +65,7 @@ export async function createAuthIdentityAndSendActivation(email: string): Promis
 
 export async function sendActivationForExistingAuthIdentity(email: string): Promise<{ success: true } | { success: false; category: InvitationDeliveryFailure }> {
   await assertViewAsWritesAllowed();
+  if (!authEmailRecipientAllowed(email)) return { success: false, category: "routing_blocked" };
   let redirectTo: string;
   try {
     redirectTo = activationRedirectUrl();
@@ -91,6 +94,7 @@ export async function authIdentityMatchesInvitation(authUserId: string, email: s
 /** Keep the pending identity ID; rotate its password and recovery token before the new address is published. */
 export async function correctPendingInvitationAuthIdentity(authUserId: string, oldEmail: string, newEmail: string) {
   await assertViewAsWritesAllowed();
+  if (!authEmailRecipientAllowed(newEmail)) return { success: false as const, changed: false, reason: "routing_blocked" as const };
   const { url } = getSupabaseEnvironment();
   const admin = createClient(url, requiredSecretKey(), { auth: { autoRefreshToken: false, persistSession: false } });
   const current = await admin.auth.admin.getUserById(authUserId);

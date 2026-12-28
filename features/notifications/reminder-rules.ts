@@ -29,6 +29,7 @@ export type ReminderMeeting = {
   startsAt: string;
   updatedAt: string;
   completedAt: string | null;
+  cancelledAt?: string | null;
   caseActive: boolean;
   sessionActive: boolean;
   hasHomework: boolean;
@@ -45,7 +46,7 @@ function reminderDueAt(meeting: ReminderMeeting, kind: ReminderKind, timing?: Re
 export function reminderIsDue(meeting: ReminderMeeting, kind: ReminderKind, now: number, timing?: ReminderTiming) {
   const target = reminderDueAt(meeting, kind, timing);
   const settingsEffectiveAt = timing ? Date.parse(timing.effectiveAt) : Number.NEGATIVE_INFINITY;
-  return meeting.caseActive && meeting.sessionActive && !meeting.completedAt && Number.isFinite(target)
+  return meeting.caseActive && meeting.sessionActive && !meeting.completedAt && !meeting.cancelledAt && Number.isFinite(target)
     && (!timing || Number.isFinite(settingsEffectiveAt)) && now >= target && now < Date.parse(meeting.startsAt)
     && Date.parse(meeting.updatedAt) <= target && settingsEffectiveAt <= target;
 }

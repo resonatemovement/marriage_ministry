@@ -39,6 +39,7 @@ type ResendClient = InvitationRpcClient & {
 };
 
 function deliveryError(category: InvitationDeliveryFailure) {
+  if (category === "routing_blocked") return "Email delivery is blocked by the current environment recipient policy.";
   return category === "rate_limited"
     ? "Delivery could not be attempted right now. Please try again shortly."
     : "The invitation remains pending, but delivery could not be completed.";

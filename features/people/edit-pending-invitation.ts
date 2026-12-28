@@ -64,6 +64,7 @@ export async function editPendingInvitation(formData: FormData): Promise<{ succe
         const canceled = await client.rpc("cancel_pending_invitation_edit", { target_claim_id: claim.claim_id });
         if (canceled.error) return { error: "Auth correction could not be confirmed. This invitation is locked for recovery assistance." };
       }
+      if ("reason" in auth && auth.reason === "routing_blocked") return { error: "Email delivery is blocked by the current environment recipient policy. No invitation details changed." };
       return { error: auth.changed ? "The Auth address changed, but link rotation failed. This invitation is locked for recovery assistance." : "The Auth identity could not be updated. No invitation details changed." };
     }
   }

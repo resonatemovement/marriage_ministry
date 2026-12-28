@@ -28,6 +28,7 @@ describe("Homework recipient delivery Admin alerts", () => {
     ]);
     expect(result.alerts[0]).not.toHaveProperty("recipientEmail");
     expect(homeworkNotificationStatusMessage("uncertain", "provider_timeout")).toContain("cannot be manually retried");
+    expect(homeworkNotificationStatusMessage("failed", "routing_blocked")).toContain("No email was sent");
   });
 
   it("does not query recipient alert data for unauthorized workspaces", async () => {

@@ -1,6 +1,7 @@
 import type { DeliveryInput, DeliveryStore, EmailProvider } from "./types";
+import { deliverRoutedEmail, type EmailEnvironmentIdentity } from "./email-routing-policy";
 
-export async function sendDeliveryAttempt(input: DeliveryInput, store: DeliveryStore, provider: EmailProvider) {
+export async function sendDeliveryAttempt(input: DeliveryInput, store: DeliveryStore, provider: EmailProvider, identity?: EmailEnvironmentIdentity) {
   const deliveryId = await store.create({
     eventType: input.eventType,
     relatedEntityType: input.relatedEntityType,
@@ -21,12 +22,14 @@ export async function sendDeliveryAttempt(input: DeliveryInput, store: DeliveryS
       ],
     }
     : input.message;
-  const result = await provider.send(message);
+  const { decision, result } = await deliverRoutedEmail(message, provider, identity);
+  if (!result) throw new Error("Email routing did not return a delivery result.");
   if (result.success) {
     await store.markSent(deliveryId, result.providerMessageId);
     return result;
   }
-  await store.markFailed(deliveryId, result.errorCategory, result.errorMessage);
+  await store.markFailed(deliveryId, decision.outcome === "blocked" ? "routing_blocked" : result.errorCategory,
+    decision.outcome === "blocked" ? `Email delivery blocked by routing policy (${decision.reason ?? "unknown"}).` : result.errorMessage);
   return result;
 }
 

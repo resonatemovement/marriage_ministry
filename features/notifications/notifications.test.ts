@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
 
 import { sendDeliveryAttempt } from "./delivery";
 import { mapResendFailure } from "./provider-errors";
@@ -8,6 +10,7 @@ import type { DeliveryStore, EmailMessage, EmailProvider } from "./types";
 
 const message = { to: "person@example.test", subject: "Subject", text: "Text", html: "<p>Text</p>" };
 const input = { eventType: "intake.submitted" as const, relatedEntityType: "intake_request" as const, relatedEntityId: "e5a8c860-253c-4afc-a6dd-208c987e3e09", templateKey: "intake_submitted_couple_email" as const, channel: "email" as const, recipientProfileId: null, recipientEmail: message.to, message };
+const productionIdentity = { nodeEnv: "production", vercel: "1", vercelEnv: "production", vercelProjectId: "production-project", supabaseUrl: "https://productionref.supabase.co", productionVercelProjectId: "production-project", productionSupabaseProjectRef: "productionref" };
 
 function store(): DeliveryStore & { sent: string[]; failed: string[] } {
   const sent: string[] = []; const failed: string[] = [];
@@ -82,7 +85,7 @@ describe("intake notifications", () => {
     const failedStore = store(); const sentStore = store();
     const failure: EmailProvider = { send: async () => ({ success: false, errorCategory: "provider_unavailable", errorMessage: "Unavailable" }) };
     const success: EmailProvider = { send: async () => ({ success: true, providerMessageId: "message-id" }) };
-    await Promise.all([sendDeliveryAttempt(input, failedStore, failure), sendDeliveryAttempt(input, sentStore, success)]);
+    await Promise.all([sendDeliveryAttempt(input, failedStore, failure, productionIdentity), sendDeliveryAttempt(input, sentStore, success, productionIdentity)]);
     expect(failedStore.failed).toEqual(["delivery-id"]);
     expect(sentStore.sent).toEqual(["delivery-id"]);
   });
@@ -90,12 +93,25 @@ describe("intake notifications", () => {
   it("adds delivery correlation tags to Intake mail for signed provider webhook tracking", async () => {
     let sentMessage: EmailMessage | null = null;
     const provider: EmailProvider = { send: async (sent) => { sentMessage = sent; return { success: true, providerMessageId: "message-id" }; } };
-    await sendDeliveryAttempt(input, store(), provider);
+    await sendDeliveryAttempt(input, store(), provider, productionIdentity);
     expect(sentMessage).toMatchObject({ tags: [
       { name: "notification_id", value: "delivery-id" },
       { name: "notification_delivery_id", value: "delivery-id" },
       { name: "notification_type", value: "intake_notification" },
     ] });
+  });
+
+  it("records blocked routing without invoking Resend or marking delivery as sent", async () => {
+    const failed: { id: string; category: string; message: string }[] = [];
+    const blockedStore: DeliveryStore = {
+      create: async () => "delivery-blocked",
+      markSent: async () => { throw new Error("blocked routes cannot be marked sent"); },
+      markFailed: async (id, category, errorMessage) => { failed.push({ id, category, message: errorMessage }); },
+    };
+    const send = vi.fn(async () => ({ success: true as const, providerMessageId: "must-not-send" }));
+    await sendDeliveryAttempt(input, blockedStore, { send }, { nodeEnv: "test", supabaseUrl: "https://unknown.supabase.co" });
+    expect(send).not.toHaveBeenCalled();
+    expect(failed).toEqual([{ id: "delivery-blocked", category: "routing_blocked", message: expect.stringContaining("environment_identity_unverified") }]);
   });
 
   it("maps provider errors to a safe category", () => {

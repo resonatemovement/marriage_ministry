@@ -13,6 +13,7 @@ vi.mock("@/lib/auth/session", () => ({ requireOneOfRoles: mocks.requireRoles }))
 vi.mock("@/features/auth/view-as-context", () => ({ assertViewAsWritesAllowed: mocks.assertWritesAllowed }));
 vi.mock("@/features/notifications/meeting-notifications", () => ({
   dispatchMeetingNotifications: mocks.dispatch,
+  meetingNotificationEventMatchesState: (eventType: string, cancelledAt: string | null) => eventType === "meeting.cancelled" ? Boolean(cancelledAt) : !cancelledAt,
   resendMeetingNotification: mocks.resend,
 }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: vi.fn(async () => ({ from: mocks.from })) }));

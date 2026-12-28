@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
   send: vi.fn(),
+  deliverRoutedEmail: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/service-role", () => ({ createServiceRoleSupabaseClient: mocks.createClient }));
 vi.mock("./provider", () => ({ createResendEmailProvider: () => ({ send: mocks.send }) }));
+vi.mock("./email-routing-policy", () => ({ deliverRoutedEmail: mocks.deliverRoutedEmail }));
 
 import { dispatchIntakeSubmittedNotifications } from "./intake-submitted";
 
@@ -74,6 +76,10 @@ describe("dispatchIntakeSubmittedNotifications", () => {
     vi.clearAllMocks();
     process.env.APP_URL = "https://dev.example.test";
     mocks.send.mockResolvedValue({ success: true, providerMessageId: "provider-message" });
+    mocks.deliverRoutedEmail.mockImplementation(async (message, provider) => ({
+      decision: { environment: "production", outcome: "production", intendedRecipients: [message.to], routedRecipients: [message.to], reason: null },
+      result: await provider.send(message),
+    }));
   });
 
   afterEach(() => {
@@ -103,6 +109,7 @@ describe("dispatchIntakeSubmittedNotifications", () => {
     expect(fake.updateFilters.every((filters) => filters.some(({ column, value }) => column === "status" && value === "pending"))).toBe(true);
     expect(fake.updates.every((row) => row.status === "sent")).toBe(true);
     expect(fake.profileSelections).toContain("id,email,status,campus_lead_assignments!campus_lead_assignments_profile_id_fkey(campus_id,ended_at)");
+    expect(mocks.deliverRoutedEmail).toHaveBeenCalledTimes(3);
   });
 
   it("records provider rejections and logs only safe stage/category metadata", async () => {
@@ -118,6 +125,30 @@ describe("dispatchIntakeSubmittedNotifications", () => {
     expect(fake.updates.every((row) => row.status === "failed" && row.error_category === "configuration")).toBe(true);
     expect(log).toHaveBeenCalledTimes(3);
     expect(JSON.stringify(log.mock.calls)).not.toContain("private@example.test");
+  });
+
+  it("records routing blocks independently and never calls the provider for the blocked recipient", async () => {
+    const fake = makeServiceClient();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.createClient.mockReturnValue(fake.client);
+    mocks.deliverRoutedEmail.mockImplementation(async (message, provider) => {
+      if (message.to === "avery@example.test") return {
+        decision: { environment: "unknown", outcome: "blocked", intendedRecipients: [message.to], routedRecipients: [], reason: "environment_identity_unverified" },
+        result: { success: false, errorCategory: "routing_blocked", errorMessage: "Blocked by route policy.", deliveryCertainty: "rejected" },
+      };
+      return {
+        decision: { environment: "production", outcome: "production", intendedRecipients: [message.to], routedRecipients: [message.to], reason: null },
+        result: await provider.send(message),
+      };
+    });
+
+    await dispatchIntakeSubmittedNotifications("request-id");
+
+    expect(fake.inserts).toHaveLength(3);
+    expect(fake.updates).toHaveLength(3);
+    expect(fake.updates.filter((row) => row.error_category === "routing_blocked")).toHaveLength(1);
+    expect(mocks.send.mock.calls.map(([message]) => message.to)).not.toContain("avery@example.test");
+    expect(log.mock.calls.some(([message]) => message === "Intake notification delivery was blocked by routing policy.")).toBe(true);
   });
 
   it("logs database delivery-record failures without exposing raw error messages or recipients", async () => {

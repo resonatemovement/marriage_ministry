@@ -2,6 +2,7 @@ export type InvitationDeliveryFailure =
   | "user_exists"
   | "rate_limited"
   | "redirect_configuration"
+  | "routing_blocked"
   | "email_rejected"
   | "provider_unavailable";
 

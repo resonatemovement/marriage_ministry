@@ -6,6 +6,7 @@ import { showErrorToast, showSuccessToast } from "@/lib/toast";
 
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -17,7 +18,7 @@ import { homeworkProgressLabel } from "@/features/homework/presentation";
 import { useFormUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { MeetingNotificationResendMenuItems, resendableMeetingNotificationPartners, type MeetingNotificationDelivery, type MeetingNotificationPartner } from "./meeting-notification-status";
 
-import { closeCounselingCaseIncomplete, completeCounselingProgram, completeInitialMeeting, completeSessionScheduleNext, rescheduleSessionMeeting, scheduleFollowupMeeting, scheduleInitialMeeting } from "./actions";
+import { cancelScheduledMeeting, closeCounselingCaseIncomplete, completeCounselingProgram, completeInitialMeeting, completeSessionScheduleNext, rescheduleSessionMeeting, scheduleFollowupMeeting, scheduleInitialMeeting } from "./actions";
 import { COUNSELING_TIME_ZONE } from "./meeting-date-time";
 import { meetingTimeDefaults, minimumMeetingDate as getMinimumMeetingDate, validateMeetingSchedule, type MeetingPeriod } from "./scheduling-validation";
 import { hasAutomaticallyIncludedSessionResources, recommendedSessionContentIds, selectableSessionMaterialPages, sessionContentListNeedsScroll, toggleSessionContentId } from "./session-content-selection";
@@ -38,8 +39,16 @@ const title: Record<Mode, string> = {
   "reschedule-meeting": "Reschedule Meeting",
 };
 
-function successMessage(mode: Mode) {
+function lifecycleTitle(mode: Mode, cancelled = false) {
+  if (cancelled && mode === "reschedule-initial") return "Schedule Initial Meeting";
+  if (cancelled && mode === "reschedule-meeting") return "Schedule Meeting";
+  return title[mode];
+}
+
+function successMessage(mode: Mode, cancelled = false) {
   return mode === "schedule-initial" ? "Initial meeting scheduled successfully."
+    : mode === "reschedule-initial" && cancelled ? "Initial meeting scheduled successfully."
+    : mode === "reschedule-meeting" && cancelled ? "Meeting scheduled successfully."
     : mode === "reschedule-initial" || mode === "reschedule-meeting" ? "Meeting rescheduled successfully."
     : mode === "complete-initial" ? "Initial meeting completed and first Session scheduled successfully."
     : mode === "complete-session" ? "Session completed and next Session scheduled."
@@ -116,6 +125,7 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
   const [overrideOpen, setOverrideOpen] = useState(false);
   const [closureReason, setClosureReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [cancelConfirmation, setCancelConfirmation] = useState(false);
   const [pending, startTransition] = useTransition();
   const meeting = card.state.meeting;
   const open = mode;
@@ -143,17 +153,21 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
     : null;
   const dateError = dateTouched ? scheduleValidation?.dateError ?? null : null;
   const timeError = timeTouched ? scheduleValidation?.timeError ?? null : null;
-  const primaryMode: Mode | null = isInitial
-    ? meeting ? "complete-initial" : "schedule-initial"
+  const primaryMode: Mode | null = meeting?.cancelledAt
+    ? isInitial ? "reschedule-initial" : "reschedule-meeting"
+    : isInitial ? meeting ? "complete-initial" : "schedule-initial"
     : isAuthored ? isFinalSession ? "complete-program" : "complete-session" : null;
-  const primaryLabel = isInitial
-    ? meeting ? "Schedule Next Session" : "Schedule Initial Meeting"
+  const primaryLabel = meeting?.cancelledAt
+    ? isInitial ? "Schedule Initial Meeting" : "Schedule Meeting"
+    : isInitial ? meeting ? "Schedule Next Session" : "Schedule Initial Meeting"
     : isAuthored ? isFinalSession ? "Complete Program" : "Schedule Next Session" : null;
-  const primaryDescription = isInitial
+  const primaryDescription = meeting?.cancelledAt
+    ? "This meeting was cancelled. Schedule a meeting to continue the counseling workflow."
+    : isInitial
     ? meeting ? "Complete the initial meeting and schedule the couple’s first counseling session." : "Schedule the initial meeting before the couple’s first counseling session."
     : isAuthored && isFinalSession ? "Finish the counseling journey after the final Session."
     : isAuthored ? "Complete the current Session and schedule the couple’s next Session." : "No further action is available for this counseling case.";
-  const hasResendableNotification = Boolean(meeting && resendableMeetingNotificationPartners(partners, deliveries).length);
+  const hasResendableNotification = Boolean(meeting && resendableMeetingNotificationPartners(partners, deliveries, Boolean(meeting.cancelledAt)).length);
   const hasSecondaryActions = Boolean(meeting || isAuthored) && card.state.kind !== "completed" && card.state.kind !== "closed";
 
   const close = () => {
@@ -197,6 +211,23 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
     setError(null);
   };
 
+  const confirmCancellation = () => {
+    if (!meeting || meeting.cancelledAt) return;
+    const formData = new FormData();
+    formData.set("caseId", card.caseId);
+    formData.set("meetingId", meeting.id);
+    startTransition(async () => {
+      const result = await cancelScheduledMeeting(formData);
+      if (!result || "error" in result) {
+        showErrorToast("Unable to cancel Meeting. Please try again.");
+        return;
+      }
+      setCancelConfirmation(false);
+      if (result.notifications.failed > 0) showErrorToast("The Meeting was cancelled, but a cancellation email could not be sent to one or more partners. Review delivery history.");
+      else showSuccessToast("Meeting cancelled and partner notices initiated.");
+    });
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (nextSessionUnavailable) return;
@@ -237,7 +268,7 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
         if (domainError) setError(domainError);
         else showErrorToast(failureMessage(open!));
       } else {
-        showSuccessToast(successMessage(open!));
+        showSuccessToast(successMessage(open!, Boolean(meeting?.cancelledAt)));
         close();
       }
     });
@@ -249,14 +280,15 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
       {primaryLabel && primaryMode ? <>
         <p className="mt-2 text-sm text-text-muted">{primaryDescription}</p>
         <div className="mt-4 flex w-full">
-          <button type="button" onClick={() => openMode(primaryMode)} className={`min-h-11 min-w-0 flex-1 ${hasSecondaryActions ? "rounded-l-md text-left" : "rounded-md text-center inline-flex items-center justify-center"} bg-brand-primary px-3 text-sm font-bold text-white hover:bg-brand-primary/90 focus-visible:brightness-90 cursor-pointer disabled:cursor-not-allowed`}>{primaryLabel}</button>
+          <button type="button" onClick={() => openMode(primaryMode)} className={`min-h-11 min-w-0 flex-1 whitespace-nowrap ${hasSecondaryActions ? "rounded-l-md text-left" : "rounded-md text-center inline-flex items-center justify-center"} bg-brand-primary px-3 text-sm font-bold text-white hover:bg-brand-primary/90 focus-visible:brightness-90 cursor-pointer disabled:cursor-not-allowed`}>{primaryLabel}</button>
           {hasSecondaryActions ? <DropdownMenu>
             <DropdownMenuTrigger asChild><button type="button" aria-label="More counseling actions" className="grid min-h-11 w-11 shrink-0 place-items-center rounded-r-md border-l border-white/25 bg-brand-primary text-white hover:bg-brand-primary/90 focus-visible:brightness-90 cursor-pointer disabled:cursor-not-allowed"><ChevronDown className="size-4" aria-hidden="true" /></button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-[min(20rem,calc(100vw-2rem))]">
-              {meeting ? <DropdownMenuItem onSelect={() => openMode(card.state.kind === "initial" ? "reschedule-initial" : "reschedule-meeting")} className="h-auto items-start whitespace-normal py-2"><span className="grid gap-0.5"><span>Reschedule Meeting</span><span className="text-xs font-normal text-text-muted">Change the date or time of the upcoming meeting.</span></span></DropdownMenuItem> : null}
+              {meeting ? <DropdownMenuItem onSelect={() => openMode(card.state.kind === "initial" ? "reschedule-initial" : "reschedule-meeting")} className="h-auto items-start whitespace-normal py-2"><span className="grid gap-0.5"><span>{meeting.cancelledAt ? "Schedule Meeting" : "Reschedule Meeting"}</span><span className="text-xs font-normal text-text-muted">{meeting.cancelledAt ? "This meeting was cancelled. Schedule a meeting to continue the counseling workflow." : "Change the date or time of the upcoming meeting."}</span></span></DropdownMenuItem> : null}
+              {meeting && !meeting.cancelledAt ? <DropdownMenuItem onSelect={() => setCancelConfirmation(true)} variant="destructive" className="h-auto items-start whitespace-normal py-2"><span className="grid gap-0.5"><span>Cancel Meeting</span><span className="text-xs font-normal">Cancel the scheduled meeting and notify both partners.</span></span></DropdownMenuItem> : null}
               {isAuthored ? <DropdownMenuItem onSelect={() => openMode("schedule-followup")} className="h-auto items-start whitespace-normal py-2"><span className="grid gap-0.5"><span>Schedule Follow-up Meeting</span><span className="text-xs font-normal text-text-muted">Continue the current Session with another meeting.</span></span></DropdownMenuItem> : null}
               {(meeting || isAuthored) && hasResendableNotification ? <DropdownMenuSeparator /> : null}
-              {meeting ? <MeetingNotificationResendMenuItems caseId={card.caseId} meetingId={meeting.id} partners={partners} deliveries={deliveries} /> : null}
+              {meeting ? <MeetingNotificationResendMenuItems caseId={card.caseId} meetingId={meeting.id} partners={partners} deliveries={deliveries} cancelled={Boolean(meeting.cancelledAt)} /> : null}
               {isAuthored ? <><DropdownMenuSeparator /><DropdownMenuItem onSelect={() => openMode("close-case")} variant="destructive" className="h-auto items-start whitespace-normal py-2"><span className="grid gap-0.5"><span>Close Counseling Case</span><span className="text-xs font-normal text-danger-strong">End counseling before the program is completed.</span></span></DropdownMenuItem></> : null}
             </DropdownMenuContent>
           </DropdownMenu> : null}
@@ -266,7 +298,7 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
     <Sheet open={Boolean(open)} onOpenChange={(nextOpen) => { if (!nextOpen) requestDiscard(close, dirty); }}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>{open ? title[open] : "Meeting"}</SheetTitle>
+          <SheetTitle>{open ? lifecycleTitle(open, Boolean(meeting?.cancelledAt)) : "Meeting"}</SheetTitle>
           {open && open !== "complete-program" && open !== "close-case" ? <SheetDescription>Schedule a one-hour, in-person meeting.</SheetDescription> : null}
         </SheetHeader>
         {open ? <form ref={lifecycleFormRef} noValidate className="grid gap-4 px-6 pb-6" onSubmit={submit}>
@@ -326,7 +358,7 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
               value={meetingTime}
               period={meetingPeriod}
               error={timeError}
-              onChange={(value) => { setMeetingTime(value); setError(null); }}
+              onChange={(value) => { setMeetingTime(value); setTimeTouched(/^\d{1,2}:\d{2}$/.test(value)); setError(null); }}
               onPeriodChange={(period) => { setMeetingPeriod(period); setTimeTouched(true); setError(null); }}
               onBlur={() => setTimeTouched(true)}
             />
@@ -334,9 +366,21 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
           {open === "close-case" ? <section className="grid gap-3 rounded-md border border-danger-strong/30 bg-danger-soft/40 p-3"><p className="text-sm font-semibold text-danger-strong">This ends counseling without normal program completion. Session history, meetings, materials, and Homework responses will be preserved.</p><div className="grid gap-1.5"><label htmlFor="closure-reason" className="text-sm font-medium">Reason{card.isAdmin ? " (optional for Admin)" : ""}</label><input type="hidden" name="closureReason" value={closureReason} /><Select value={closureReason} onValueChange={setClosureReason}><SelectTrigger id="closure-reason" className="w-full"><SelectValue placeholder="Select a reason" /></SelectTrigger><SelectContent>{["Couple withdrew", "Unable to contact couple", "Couple relocated", "Referred elsewhere", "Counseling relationship ended", "Other"].map((reason) => <SelectItem key={reason} value={reason}>{reason}</SelectItem>)}</SelectContent></Select></div>{closureReason === "Other" ? <label className="grid gap-1.5 text-sm font-medium">Notes<textarea required name="closureNotes" rows={3} className="rounded-md border border-border bg-white px-3 py-2" /></label> : <input type="hidden" name="closureNotes" value="" />}</section> : null}
           {open === "complete-initial" && !card.publishedSessions.length ? <p role="alert" className="text-sm text-danger-strong">A published Session with Material and Homework is required.</p> : null}
           {error && error !== "Meeting date is required." ? <p role="alert" className="text-sm text-danger-strong">{error}</p> : null}
-          {!nextSessionUnavailable ? <button disabled={pending || Boolean(scheduleValidation && (scheduleValidation.dateError || scheduleValidation.timeError || !scheduleValidation.time)) || ((open === "complete-initial" || open === "complete-session") && (!sessionId || !hasAssignableSessionContent)) || ((open === "complete-session" || open === "complete-program") && (assessmentBlocked || homeworkBlocked && (!card.isAdmin || !overrideValid))) || (open === "close-case" && !closureReason && !card.isAdmin)} className="min-h-11 rounded-md bg-brand-primary px-4 text-sm font-bold text-white disabled:opacity-60">{pending ? "Saving…" : title[open]}</button> : null}
+          {!nextSessionUnavailable ? <button disabled={pending || Boolean(scheduleValidation && (scheduleValidation.dateError || scheduleValidation.timeError || !scheduleValidation.time)) || ((open === "complete-initial" || open === "complete-session") && (!sessionId || !hasAssignableSessionContent)) || ((open === "complete-session" || open === "complete-program") && (assessmentBlocked || homeworkBlocked && (!card.isAdmin || !overrideValid))) || (open === "close-case" && !closureReason && !card.isAdmin)} className="min-h-11 rounded-md bg-brand-primary px-4 text-sm font-bold text-white disabled:opacity-60">{pending ? "Saving…" : lifecycleTitle(open, Boolean(meeting?.cancelledAt))}</button> : null}
         </form> : null}
       </SheetContent>
     </Sheet>
+    <AlertDialog open={cancelConfirmation} onOpenChange={(open) => { if (!pending) setCancelConfirmation(open); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Cancel this Meeting?</AlertDialogTitle>
+          <AlertDialogDescription>This will cancel the scheduled Meeting for {card.coupleName}. Both partners will receive a cancellation email with the original date and time. No email is sent unless cancellation succeeds.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={pending}>Keep Meeting</AlertDialogCancel>
+          <AlertDialogAction disabled={pending} onClick={(event) => { event.preventDefault(); confirmCancellation(); }}>{pending ? "Cancelling…" : "Cancel Meeting"}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </>;
 }

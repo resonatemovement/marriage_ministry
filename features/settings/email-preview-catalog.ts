@@ -1,7 +1,7 @@
 import { renderAdminIntakeSubmittedEmail, renderCoupleIntakeSubmittedEmail } from "@/features/notifications/templates";
 import { renderOnboardingReminderEmail } from "@/features/notifications/onboarding-reminder-template";
 import { renderHomeworkCompletionEmail } from "@/features/notifications/homework-completion-template";
-import { renderMeetingEmail } from "@/features/notifications/meeting-template";
+import { renderMeetingCancellationEmail, renderMeetingEmail } from "@/features/notifications/meeting-template";
 import { renderReminderEmail } from "@/features/notifications/reminder-rules";
 
 const appUrl = "https://example.test";
@@ -25,6 +25,7 @@ export function getEmailPreviewCatalog() {
     ["homework-ready", "Homework ready for review", renderHomeworkCompletionEmail(homework)],
     ["homework-update", "Homework update", renderHomeworkCompletionEmail({ ...homework, isUpdate: true })],
     ...(["initial", "authored", "followup"] as const).flatMap((type) => [false, true].map((rescheduled) => [`meeting-${type}-${rescheduled ? "updated" : "scheduled"}`, `${type} meeting · ${rescheduled ? "updated" : "scheduled"}`, renderMeetingEmail({ ...meetingBase, title: "Communication and Connection", type, rescheduled })] as const)),
+    ["meeting-cancellation", "Meeting cancellation", renderMeetingCancellationEmail({ id: meetingBase.id, firstName: "Taylor", coupleNames: ["Taylor Sample", "Morgan Sample"], to, title: "Initial Meeting", startsAt, endsAt, appUrl, notificationId: meetingBase.notificationId, calendarSequence: 2 })],
     ["homework-reminder", "Homework reminder", renderReminderEmail({ ...session, kind: "homework.reminder.72h", firstName: "Taylor", to, startsAt })],
     ["meeting-reminder-incomplete", "Meeting reminder · homework incomplete", renderReminderEmail({ ...session, kind: "meeting.reminder.24h", firstName: "Taylor", to, startsAt })],
     ["meeting-reminder-complete", "Meeting reminder · homework complete", renderReminderEmail({ ...session, kind: "meeting.reminder.24h", firstName: "Taylor", to, startsAt, homeworkStatus: "submitted" })],

@@ -11,7 +11,7 @@ describe("shared shadCN DatePicker", () => {
     expect(formatDateInput("2026-10-14")).toBe("10/14/2026");
   });
 
-  it("accepts a valid keyboard-entered date", () => {
+  it("keeps the public parser available for existing validated date payloads", () => {
     expect(parseDateInput("10/14/2026")).toEqual({ date: "2026-10-14", error: null });
   });
 
@@ -20,13 +20,34 @@ describe("shared shadCN DatePicker", () => {
     expect(parseDateInput("02/30/2026").error).toBe("Enter a valid calendar date.");
   });
 
-  it("connects keyboard entry and calendar selection to the same displayed text state", () => {
+  it("uses a read-only calendar field and keeps keyboard activation available", () => {
     expect(source).toContain('placeholder="MM/DD/YYYY"');
-    expect(source).toContain("onChange(parsed.date)");
+    expect(source).toContain("readOnly");
+    expect(source).toContain('aria-haspopup="dialog"');
+    expect(source).toContain('event.key === "Enter" || event.key === " "');
+    expect(source).toContain("onClick={() => setOpen(true)}");
+    expect(source).not.toContain("onChange={(event)");
+    expect(source).not.toContain("onPaste=");
     expect(source).toContain("onSelect={selectDate}");
-    expect(source).toContain("setInputValue(formatDateInput(nextValue))");
+    expect(source).toContain("value={formatDateInput(value)}");
     expect(source).toContain('type="text"');
     expect(source).toContain('aria-label={`Open ${label} calendar`}');
+  });
+
+  it("controls the popover and closes immediately after valid selection", () => {
+    expect(source).toContain("<Popover open={open} onOpenChange={setOpen}>");
+    expect(source).toContain("onChange(nextValue)");
+    expect(source).toContain("setOpen(false)");
+    expect(source).toContain("<PopoverContent");
+  });
+
+  it("preserves calendar range limits and optional date clearing", () => {
+    expect(source).toContain('parseDateOnly("1900-01-01")');
+    expect(source).toContain('parseDateOnly("2100-12-31")');
+    expect(source).toContain("endMonth={latestDate}");
+    expect(source).toContain("minimumDate && date < minimumDate");
+    expect(source).toContain('aria-label={`Open ${label} calendar`}');
+    expect(source).toContain('>Clear date</button>');
   });
 
   it("uses the shared inline form error treatment for invalid and required dates", () => {
@@ -37,15 +58,15 @@ describe("shared shadCN DatePicker", () => {
 
   it("supports an optional calendar minimum date without changing unrelated date pickers", () => {
     expect(source).toContain("minDate?: string");
-    expect(source).toContain("disabled={minimumDate ? { before: minimumDate } : undefined}");
-    expect(source).toContain("startMonth={minimumDate}");
-    expect(source).toContain("defaultMonth={calendarMonth}");
-    expect(source).toContain("(touched || externalError ? inputError : null)");
+    expect(source).toContain("disabled={{ before: minimumDate ?? earliestDate, after: latestDate }}");
+    expect(source).toContain("startMonth={minimumDate ?? earliestDate}");
+    expect(source).toContain("defaultMonth={calendarMonth ?? earliestDate}");
+    expect(source).toContain("required && touched && !value");
   });
 
   it("keeps future-date navigation at or after the supplied minimum month", () => {
-    expect(source).toContain("startMonth={minimumDate}");
-    expect(source).toContain("disabled={minimumDate ? { before: minimumDate } : undefined}");
+    expect(source).toContain("startMonth={minimumDate ?? earliestDate}");
+    expect(source).toContain("disabled={{ before: minimumDate ?? earliestDate, after: latestDate }}");
   });
 
   it("renders centered 40px navigation hit targets above the caption with disabled semantics", () => {

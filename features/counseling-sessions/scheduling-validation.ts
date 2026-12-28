@@ -1,7 +1,9 @@
 import { counselingDateOnly, counselingDateTimeInstant } from "./meeting-date-time";
+import { MEETING_TIME_INPUT_PATTERN } from "@/lib/meeting-time-input";
+
+export { MEETING_TIME_INPUT_PATTERN, formatMeetingTimeInputOnBlur } from "@/lib/meeting-time-input";
 
 const canonicalTimePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-const editableTimePattern = /^(\d{1,2}):([0-5]\d)$/;
 const digitTimePattern = /^(\d{1,2})(\d{2})$/;
 const dateOnlyPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -9,12 +11,15 @@ export type MeetingPeriod = "AM" | "PM" | "";
 
 export function normalizeMeetingTime(value: string | null, period: MeetingPeriod | null) {
   if (!value?.trim()) return { time: null, displayTime: value ?? "", error: "Meeting time is required." } as const;
-  const trimmedValue = value.trim();
-  const match = editableTimePattern.exec(trimmedValue) ?? digitTimePattern.exec(trimmedValue);
-  if (!match) return { time: null, displayTime: value, error: "Enter a valid time in hh:mm format." } as const;
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  const displayTime = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  const digitMatch = digitTimePattern.exec(value);
+  const editableValue = digitMatch
+    ? `${Number(digitMatch[1])}:${digitMatch[2]}`
+    : value;
+  if (!MEETING_TIME_INPUT_PATTERN.test(editableValue)) return { time: null, displayTime: value, error: "Enter a valid time in hh:mm format." } as const;
+  const [hourText, minuteText] = editableValue.split(":");
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const displayTime = `${hour}:${String(minute).padStart(2, "0")}`;
   if (hour < 1 || hour > 12) return { time: null, displayTime, error: "Enter a valid time in hh:mm format." } as const;
   if (period !== "AM" && period !== "PM") return { time: null, displayTime, error: "Choose AM or PM." } as const;
   const hour24 = (hour % 12) + (period === "PM" ? 12 : 0);
@@ -27,7 +32,7 @@ export function formatMeetingTime(value: string | null) {
   const hour24 = Number(hourText);
   const hour12 = hour24 % 12 || 12;
   const period = hour24 >= 12 ? "PM" : "AM";
-  return { time: `${String(hour12).padStart(2, "0")}:${minute}`, period } as const;
+  return { time: `${hour12}:${minute}`, period } as const;
 }
 
 export function meetingTimeDefaults(kind: "new" | "reschedule", savedTime: string | null = null) {

@@ -1,4 +1,4 @@
-type MeetingCalendarDetails = { id: string; title: string; startsAt: string; endsAt: string; appUrl: string };
+type MeetingCalendarDetails = { id: string; title: string; startsAt: string; endsAt: string; appUrl: string; calendarSequence?: number };
 
 function utcCalendarDate(value: string) {
   return new Date(value).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
@@ -37,8 +37,19 @@ export function meetingIcsContent(meeting: MeetingCalendarDetails) {
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Resonate Marriage Ministry//Meeting//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
     "BEGIN:VEVENT", `UID:${meeting.id}@resonatemovement.org`, `DTSTAMP:${utcCalendarDate(new Date().toISOString())}`,
     `DTSTART:${utcCalendarDate(meeting.startsAt)}`, `DTEND:${utcCalendarDate(meeting.endsAt)}`,
-    `SEQUENCE:${Math.floor(Date.now() / 1000)}`,
+    `SEQUENCE:${Math.max(0, Math.floor(meeting.calendarSequence ?? 0))}`,
     `SUMMARY:${escapeCalendarText(meeting.title)}`, `DESCRIPTION:${escapeCalendarText(`View your Couple Workspace: ${meeting.appUrl}`)}`,
+    "END:VEVENT", "END:VCALENDAR", "",
+  ].map(foldLine).join("\r\n");
+}
+
+export function meetingCancellationIcsContent(meeting: MeetingCalendarDetails) {
+  return [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Resonate Marriage Ministry//Meeting//EN", "CALSCALE:GREGORIAN", "METHOD:CANCEL",
+    "BEGIN:VEVENT", `UID:${meeting.id}@resonatemovement.org`, `DTSTAMP:${utcCalendarDate(new Date().toISOString())}`,
+    `DTSTART:${utcCalendarDate(meeting.startsAt)}`, `DTEND:${utcCalendarDate(meeting.endsAt)}`,
+    `SEQUENCE:${Math.max(0, Math.floor(meeting.calendarSequence ?? 0))}`, "STATUS:CANCELLED",
+    `SUMMARY:${escapeCalendarText(meeting.title)}`, `DESCRIPTION:${escapeCalendarText(`This meeting was cancelled. View your Couple Workspace: ${meeting.appUrl}`)}`,
     "END:VEVENT", "END:VCALENDAR", "",
   ].map(foldLine).join("\r\n");
 }

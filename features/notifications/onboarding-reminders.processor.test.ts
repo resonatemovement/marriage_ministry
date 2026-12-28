@@ -114,7 +114,7 @@ describe("onboarding reminder processor", () => {
     const send = vi.fn().mockResolvedValue({ success: true, providerMessageId: "should-not-send" });
     await expect(processOnboardingReminderEmails({ send })).resolves.toMatchObject({ failed: 1, sent: 0 });
     expect(send).not.toHaveBeenCalled();
-    expect(database.rpc.mock.calls.at(-1)?.[1]).toMatchObject({ next_state: "failed", next_error_category: "invalid_recipient" });
+    expect(database.rpc.mock.calls.at(-1)?.[1]).toMatchObject({ next_state: "failed", next_error_category: "routing_blocked" });
   });
 
   it("retries an explicit provider rejection but withholds retry for an uncertain result", async () => {

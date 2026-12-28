@@ -1,15 +1,11 @@
 "use client";
 
-import { useId, useRef, type ChangeEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-
-function formatDigitsWhileTyping(value: string) {
-  if (/^\d{3}$/.test(value)) return `${value.slice(0, 1)}:${value.slice(1)}`;
-  if (/^\d{4}$/.test(value)) return `${value.slice(0, 2)}:${value.slice(2)}`;
-  return value;
-}
+import { isFormattedDigitContinuation, sanitizeTimeInputText } from "./time-input-model";
+import { formatMeetingTimeInputOnBlur } from "@/lib/meeting-time-input";
 
 export function TimeInput({ value, period, onChange, onPeriodChange, onBlur, error, label = "Meeting time (required)", name = "time" }: {
   value: string;
@@ -24,33 +20,55 @@ export function TimeInput({ value, period, onChange, onPeriodChange, onBlur, err
   const inputId = useId();
   const periodId = useId();
   const errorId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const pendingCaret = useRef<number | null>(null);
+  const [caretRevision, setCaretRevision] = useState(0);
   const lastFormattedInput = useRef<{ formatted: string; digits: string } | null>(null);
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input || pendingCaret.current === null) return;
+    if (document.activeElement === input) input.setSelectionRange(pendingCaret.current, pendingCaret.current);
+    pendingCaret.current = null;
+  }, [value, caretRevision]);
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
-    const value = input.value;
-    const inputType = (event.nativeEvent as InputEvent).inputType;
+    let rawValue = input.value;
+    let rawCaret = input.selectionStart ?? rawValue.length;
+    const inputType = (event.nativeEvent as InputEvent).inputType ?? "";
     const previous = lastFormattedInput.current;
-    const isDeleting = inputType?.startsWith("delete")
-      || (!inputType && previous !== null && value.length < previous.formatted.length);
-    const isAtEnd = input.selectionStart === value.length;
-
-    if (isDeleting || !isAtEnd) {
-      lastFormattedInput.current = null;
-      onChange(value);
-      return;
+    if (previous?.formatted === value && isFormattedDigitContinuation(value, rawValue, inputType, input.selectionStart, input.selectionEnd)) {
+      rawValue = `${previous.digits}${rawValue.slice(value.length)}`;
+      rawCaret = rawValue.length;
     }
 
-    const isContinuingFormattedDigits = previous
-      && value.length === previous.formatted.length + 1
-      && value.startsWith(previous.formatted);
-    const digits = isContinuingFormattedDigits
-      ? `${previous.digits}${value.slice(previous.formatted.length)}`
-      : value;
-    const formatted = formatDigitsWhileTyping(digits);
+    const result = sanitizeTimeInputText(rawValue, rawCaret, value, inputType);
+    if (result.accepted) {
+      lastFormattedInput.current = !result.hasExplicitColon && result.value.includes(":")
+        ? { formatted: result.value, digits: result.digits }
+        : null;
+    }
+    pendingCaret.current = result.caret;
+    setCaretRevision((revision) => revision + 1);
+    onChange(result.value);
+  };
 
-    lastFormattedInput.current = formatted === digits ? null : { formatted, digits };
-    onChange(formatted);
+  const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const pastedText = event.clipboardData.getData("text");
+    const selectionStart = input.selectionStart ?? value.length;
+    const selectionEnd = input.selectionEnd ?? selectionStart;
+    const rawValue = `${value.slice(0, selectionStart)}${pastedText}${value.slice(selectionEnd)}`;
+    const result = sanitizeTimeInputText(rawValue, selectionStart + pastedText.length, value, "insertFromPaste");
+    if (!result.accepted) event.preventDefault();
+  };
+
+  const handleBlur = () => {
+    const normalized = formatMeetingTimeInputOnBlur(value);
+    if (normalized !== value) onChange(normalized);
+    lastFormattedInput.current = null;
+    onBlur?.();
   };
 
   return <div className="grid gap-1.5 text-sm font-medium">
@@ -58,13 +76,16 @@ export function TimeInput({ value, period, onChange, onPeriodChange, onBlur, err
     <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
       <Input
         id={inputId}
+        ref={inputRef}
         name={name}
         type="text"
         inputMode="numeric"
+        maxLength={5}
         autoComplete="off"
         placeholder="hh:mm"
         value={value}
-        onBlur={onBlur}
+        onPaste={handlePaste}
+        onBlur={handleBlur}
         aria-required="true"
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}

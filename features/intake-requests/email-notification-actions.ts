@@ -8,6 +8,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role";
 import { orderCouplePartners } from "@/features/people/partner-order";
 import { createResendEmailProvider } from "@/features/notifications/provider";
+import { deliverRoutedEmail } from "@/features/notifications/email-routing-policy";
 import { renderAdminIntakeSubmittedEmail, renderCoupleIntakeSubmittedEmail } from "@/features/notifications/templates";
 import type { EmailMessage, ProviderSendResult } from "@/features/notifications/types";
 
@@ -97,14 +98,21 @@ export async function sendIntakeEmailNotification(input: { requestId: string; re
   ];
 
   let result: ProviderSendResult;
+  let routingBlocked = false;
+  let routingReason: string | null = null;
   try {
-    result = await createResendEmailProvider().send(message);
+    const routed = await deliverRoutedEmail(message, createResendEmailProvider());
+    result = routed.result ?? { success: false, errorCategory: "routing_blocked", errorMessage: "Email routing did not return a delivery result.", deliveryCertainty: "rejected" };
+    routingBlocked = routed.decision.outcome === "blocked";
+    routingReason = routed.decision.reason;
   } catch {
     result = { success: false, errorCategory: "provider_unavailable", errorMessage: "Email provider request failed.", deliveryCertainty: "unknown" };
   }
   if (!result.success) {
     try {
-      if (result.deliveryCertainty !== "rejected" && result.errorCategory !== "configuration") {
+      if (routingBlocked) {
+        await mark({ status: "failed", error_category: "routing_blocked", error_message: `Email delivery blocked by routing policy (${routingReason ?? "unknown"}).`, failed_at: new Date().toISOString() });
+      } else if (result.deliveryCertainty !== "rejected" && result.errorCategory !== "configuration") {
         await mark({ error_category: "provider_outcome_unknown", error_message: "Provider outcome is unknown; retry is blocked pending review." });
       } else {
         await mark({ status: "failed", error_category: result.errorCategory, error_message: result.errorMessage.slice(0, 500), failed_at: new Date().toISOString() });
@@ -113,7 +121,9 @@ export async function sendIntakeEmailNotification(input: { requestId: string; re
       console.error("Intake resend status update failed.", { stage: "provider_failure", code: "delivery_status_persistence_failed" });
       return { error: "The provider response could not be recorded. Refresh the delivery history before retrying.", uncertain: true };
     }
-    return result.deliveryCertainty !== "rejected" && result.errorCategory !== "configuration"
+    return routingBlocked
+      ? { error: "No email was sent because this environment is not authorized to route the recipient." }
+      : result.deliveryCertainty !== "rejected" && result.errorCategory !== "configuration"
       ? { error: "The provider outcome is unknown. This recipient is temporarily blocked from another attempt while delivery is reviewed.", uncertain: true }
       : { error: safeProviderFailure(result) };
   }
@@ -131,6 +141,7 @@ export async function sendIntakeEmailNotification(input: { requestId: string; re
 }
 
 function safeProviderFailure(result: Extract<ProviderSendResult, { success: false }>) {
+  if (result.errorCategory === "routing_blocked") return "Email delivery was blocked by the environment safety policy. No email was sent.";
   if (result.errorCategory === "invalid_recipient") return "The saved recipient email was rejected as invalid. No email was delivered.";
   if (result.errorCategory === "configuration") return "Email configuration was rejected. No email was delivered.";
   return "The email provider rejected the send attempt. Review the delivery history before retrying.";

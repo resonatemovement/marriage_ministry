@@ -46,6 +46,7 @@ describe("meeting reminder rules", () => {
     expect(reminderIsDue({ ...meeting, updatedAt: new Date(due72 + 1).toISOString() }, "homework.reminder.72h", due72)).toBe(false);
     expect(reminderIsDue({ ...meeting, updatedAt: new Date(due24 + 1).toISOString() }, "meeting.reminder.24h", due24)).toBe(false);
     expect(reminderIsDue({ ...meeting, completedAt: new Date(due72 - 1).toISOString() }, "homework.reminder.72h", due72)).toBe(false);
+    expect(reminderIsDue({ ...meeting, cancelledAt: new Date(due72 - 1).toISOString() }, "homework.reminder.72h", due72)).toBe(false);
     expect(reminderIsDue({ ...meeting, caseActive: false }, "meeting.reminder.24h", due24)).toBe(false);
     expect(reminderIsDue({ ...meeting, sessionActive: false }, "meeting.reminder.24h", due24)).toBe(false);
     expect(reminderIsDue(meeting, "meeting.reminder.24h", Date.parse(startsAt))).toBe(false);

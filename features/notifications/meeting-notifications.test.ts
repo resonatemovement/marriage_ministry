@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Resend } from "resend";
 
+vi.mock("server-only", () => ({}));
+
 import { googleCalendarUrl, meetingIcsContent } from "./meeting-calendar";
-import { renderMeetingEmail } from "./meeting-template";
+import { renderMeetingCancellationEmail, renderMeetingEmail } from "./meeting-template";
 import { attemptIndependently } from "./meeting-delivery";
+import { deliverMeetingEmail, meetingCancellationDeliveryKey, meetingNotificationEventMatchesState } from "./meeting-notifications";
 
 const calendarEvent = {
   id: "meeting-123",
@@ -15,6 +18,29 @@ const calendarEvent = {
 };
 
 describe("meeting notifications and calendar", () => {
+  it("preserves meeting payload and calendar attachment through the canonical delivery wrapper", async () => {
+    const send = vi.fn(async () => ({ success: true as const, providerMessageId: "meeting-resend-id" }));
+    const message = { to: "couple@example.test", subject: "Meeting", text: "Details", html: "<p>Details</p>", attachments: [{ filename: "meeting.ics", content: "BEGIN:VCALENDAR", contentType: "text/calendar" }], idempotencyKey: "meeting-key" };
+    const routed = await deliverMeetingEmail(message, {
+      nodeEnv: "production", vercel: "1", vercelEnv: "production", vercelProjectId: "production-project",
+      supabaseUrl: "https://productionref.supabase.co", productionVercelProjectId: "production-project", productionSupabaseProjectRef: "productionref",
+    }, { send });
+
+    expect(routed.decision).toMatchObject({ outcome: "production", intendedRecipients: ["couple@example.test"], routedRecipients: ["couple@example.test"] });
+    expect(send).toHaveBeenCalledWith(message);
+    expect(routed.result).toMatchObject({ success: true, providerMessageId: "meeting-resend-id" });
+  });
+
+  it("blocks unapproved meeting recipients without invoking Resend", async () => {
+    const send = vi.fn();
+    const routed = await deliverMeetingEmail({ to: "real@example.org", subject: "Meeting", text: "Details", html: "<p>Details</p>" }, {
+      nodeEnv: "development", supabaseUrl: "https://lctkqjjkhpyootwvttvj.supabase.co", devTestMode: "true", allowedRecipients: "synthetic@mailinator.com",
+    }, { send });
+
+    expect(routed.decision).toMatchObject({ outcome: "blocked", reason: "recipient_not_allowlisted_for_dev", routedRecipients: [] });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("creates Google and ICS events from the current meeting with only safe details", () => {
     const google = new URL(googleCalendarUrl(calendarEvent));
     const ics = meetingIcsContent(calendarEvent);
@@ -46,6 +72,40 @@ describe("meeting notifications and calendar", () => {
     expect(updated.attachments?.[0].content).toContain("DTSTART:20261020T180000Z");
     expect(updated.tags).toEqual([{ name: "notification_id", value: "delivery-1" }]);
     expect(updated.text).not.toContain("counseling notes");
+  });
+
+  it("renders cancellation confirmations for Initial and subsequent Meetings with original details and timezone", () => {
+    const initial = renderMeetingCancellationEmail({ id: "meeting-123", firstName: "Taylor", coupleNames: ["Taylor Sample", "Morgan Sample"], to: "taylor@example.test", title: "Initial Meeting", startsAt: calendarEvent.startsAt, endsAt: calendarEvent.endsAt, appUrl: calendarEvent.appUrl, notificationId: "cancel-delivery", calendarSequence: 5 });
+    const followup = renderMeetingCancellationEmail({ id: "meeting-456", firstName: "Morgan", coupleNames: ["Taylor Sample", "Morgan Sample"], to: "morgan@example.test", title: "Communication and Connection follow-up Meeting", startsAt: calendarEvent.startsAt, endsAt: calendarEvent.endsAt, appUrl: calendarEvent.appUrl, notificationId: "cancel-delivery-2", calendarSequence: 3 });
+    expect(initial.subject).toBe("Meeting cancelled: Initial Meeting");
+    expect(initial.text).toContain("Taylor Sample & Morgan Sample");
+    expect(initial.text).toContain("Oct 20, 2026, 11:00 AM America/Los_Angeles");
+    expect(initial.text).toContain("This is confirmation that the meeting was cancelled.");
+    expect(initial.attachments?.[0].filename).toBe("resonate-meeting-cancellation.ics");
+    expect(initial.attachments?.[0].content).toContain("METHOD:CANCEL");
+    expect(initial.attachments?.[0].content).toContain("STATUS:CANCELLED");
+    expect(initial.attachments?.[0].content).toContain("UID:meeting-123@resonatemovement.org");
+    expect(initial.attachments?.[0].content).toContain("SEQUENCE:5");
+    expect(initial.attachments?.[0].content).toContain("DTSTART:20261020T180000Z");
+    expect(followup.subject).toContain("follow-up Meeting");
+    expect(followup.attachments?.[0].content).toContain("UID:meeting-456@resonatemovement.org");
+  });
+
+  it("keeps cancellation retry keys per partner and only resends events matching current Meeting state", () => {
+    expect(meetingCancellationDeliveryKey("meeting-1", 8, "partner-a")).toBe("meeting-1:meeting.cancelled:8:partner-a");
+    expect(meetingCancellationDeliveryKey("meeting-1", 8, "partner-a")).toBe(meetingCancellationDeliveryKey("meeting-1", 8, "partner-a"));
+    expect(meetingCancellationDeliveryKey("meeting-1", 8, "partner-a")).not.toBe(meetingCancellationDeliveryKey("meeting-1", 8, "partner-b"));
+    expect(meetingCancellationDeliveryKey("meeting-1", 9, "partner-a")).not.toBe(meetingCancellationDeliveryKey("meeting-1", 8, "partner-a"));
+    expect(meetingNotificationEventMatchesState("meeting.cancelled", "2026-10-20T10:00:00Z")).toBe(true);
+    expect(meetingNotificationEventMatchesState("meeting.scheduled", "2026-10-20T10:00:00Z")).toBe(false);
+    expect(meetingNotificationEventMatchesState("meeting.cancelled", null)).toBe(false);
+    expect(meetingNotificationEventMatchesState("meeting.rescheduled", null)).toBe(true);
+  });
+
+  it("uses one shared Email Preview renderer for cancellation notices", () => {
+    const catalog = readFileSync("features/settings/email-preview-catalog.ts", "utf8");
+    expect(catalog).toContain("renderMeetingCancellationEmail");
+    expect(catalog).toContain('["meeting-cancellation", "Meeting cancellation"');
   });
 
   it("records one partner per delivery attempt and deduplicates scheduled event keys", () => {

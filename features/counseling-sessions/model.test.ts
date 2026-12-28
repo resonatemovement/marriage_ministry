@@ -8,6 +8,10 @@ const one = { ...initial, id: "one-meeting", sessionId: "one", caseSessionId: ca
 describe("counseling Sessions card state", () => {
   it("represents Session 0 without a template and defaults to the first published Session", () => expect(sessionCardState("matched", sessions, [], [])).toMatchObject({ label: "SESSION 0", detail: "Initial Meeting · Not Scheduled", action: "schedule-initial", nextSession: sessions[0] }));
   it("offers completion and rescheduling after the Initial Meeting is scheduled", () => expect(sessionCardState("matched", sessions, [initial], [])).toMatchObject({ action: "complete-initial", canReschedule: true, meeting: initial }));
+  it("keeps a cancelled Initial Meeting available for rescheduling while excluding it from upcoming display", () => {
+    const cancelled = { ...initial, cancelledAt: "2026-12-28T19:37:30Z" };
+    expect(sessionCardState("matched", sessions, [cancelled], [])).toMatchObject({ action: "complete-initial", canReschedule: true, meeting: cancelled, nextMeeting: null });
+  });
   it("uses the assigned authored snapshot independently of the Couple-specific progress order", () => {
     const selectedOutOfOrder = { ...caseSession, sessionId: "two", templateSequence: 2, title: "Communication", actualSequence: 1 };
     expect(sessionCardState("active", sessions, [{ ...one, sessionId: "two" }], [], [selectedOutOfOrder])).toMatchObject({
@@ -44,6 +48,16 @@ describe("counseling Sessions card state", () => {
     expect(state.pastMeetings).toEqual([prior]);
     expect(state.caseSession).toBe(caseSession);
     expect(state.caseSession?.actualSequence).toBe(1);
+  });
+  it("selects the next scheduled follow-up while retaining cancelled meeting details in the current card and history", () => {
+    const cancelled = { ...one, id: "cancelled-meeting", startsAt: "2027-01-02T18:00:00Z", cancelledAt: "2026-12-28T19:37:30Z", createdAt: "2026-12-28T19:37:30Z" };
+    const later = { ...one, id: "later-meeting", startsAt: "2027-01-04T18:00:00Z", createdAt: "2026-12-29T10:00:00Z" };
+    const next = { ...one, id: "next-meeting", startsAt: "2027-01-03T18:00:00Z", createdAt: "2026-12-29T09:00:00Z" };
+    const state = sessionCardState("active", sessions, [cancelled, next, later], [], [caseSession]);
+
+    expect(state.meeting?.id).toBe(later.id);
+    expect(state.nextMeeting?.id).toBe(next.id);
+    expect(state.pastMeetings.map(({ id }) => id)).toContain(cancelled.id);
   });
   it("resolves the authoritative predecessor across Initial and earlier Session meetings", () => {
     const firstSession = { ...caseSession, id: "case-session-one", actualSequence: 1 };
