@@ -47,7 +47,7 @@ export default async function WorkspaceRoute({ searchParams }: { searchParams?: 
     const [data, prepareEnrich] = await Promise.all([getCoupleWorkspaceData(identity.id), getOptionalCouplePrepareEnrichDocument(identity.id)]);
     const params = await searchParams;
     const prepareEnrichError = params?.prepareEnrichError === "1";
-    return <WorkspaceShell workspace="couple" activeHref="/workspace" identity={identity}>{welcomeBlock}<CoupleWorkspace data={data} prepareEnrich={prepareEnrich.document} prepareEnrichUnavailable={prepareEnrich.unavailable || prepareEnrichError} readOnly={identity.isImpersonating} /></WorkspaceShell>;
+    return <WorkspaceShell workspace="couple" activeHref="/workspace" identity={identity}>{welcomeBlock}<CoupleWorkspace data={data} prepareEnrich={prepareEnrich.document} prepareEnrichUnavailable={prepareEnrich.unavailable || prepareEnrichError} readOnly={identity.isImpersonating} assessmentProfileId={identity.id} /></WorkspaceShell>;
   }
   if (workspace === "admin") redirect("/dashboard");
   return <WorkspaceShell workspace={workspace} activeHref="/workspace" identity={identity}>{welcomeBlock}<WorkspacePlaceholder workspace={workspace} identity={identity} /></WorkspaceShell>;

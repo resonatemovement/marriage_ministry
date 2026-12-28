@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { DatePicker } from "@/components/ui/date-picker";
 import { TimeInput } from "@/components/ui/time-input";
-import { homeworkProgressLabel } from "@/features/homework/presentation";
+import { homeworkProgressLabel, participantHomeworkIsComplete } from "@/features/homework/presentation";
 import { useFormUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { MeetingNotificationResendMenuItems, resendableMeetingNotificationPartners, type MeetingNotificationDelivery, type MeetingNotificationPartner } from "./meeting-notification-status";
 
@@ -334,7 +334,8 @@ export function SessionLifecycleControls({ card, partners = [], deliveries = [],
               {homeworkBlocked ? <div role="status" className="rounded-md bg-amber-50 px-3 py-2"><p className="text-sm font-semibold text-amber-900">Homework must be completed first</p><p className="mt-0.5 text-sm text-amber-900">Both partners need to submit their required Homework before you can complete this Session.</p></div> : null}
               {card.homework.partners.map((partner) => {
                 const firstName = partners.find((item) => item.id === partner.profileId)?.firstName?.trim() || partner.name.split(/\s+/)[0] || partner.name;
-                return <div key={partner.profileId} className="flex justify-between gap-3 text-sm"><span>{firstName}</span><span className={partner.status === "submitted" || partner.status === "reviewed" ? "font-medium text-success-strong" : "font-medium text-amber-800"}>{partner.status === "submitted" || partner.status === "reviewed" ? "Submitted" : homeworkProgressLabel(partner.status)}</span></div>;
+                const submitted = participantHomeworkIsComplete(partner.status);
+                return <div key={partner.profileId} className="flex justify-between gap-3 text-sm"><span>{firstName}</span><span className={submitted ? "font-medium text-success-strong" : "font-medium text-amber-800"}>{submitted ? "Submitted" : homeworkProgressLabel(partner.status)}</span></div>;
               })}
             </> : <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Homework status is unavailable, so this Session cannot be completed yet.</p>}
             {homeworkBlocked && card.isAdmin && !assessmentBlocked ? <Collapsible open={overrideOpen} onOpenChange={(expanded) => { setOverrideOpen(expanded); if (!expanded) setOverrideConfirmation(""); }} className="mt-1">

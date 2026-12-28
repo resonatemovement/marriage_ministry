@@ -20,6 +20,9 @@ import {
 type CaseSessionRow = Database["public"]["Tables"]["case_sessions"]["Row"];
 type CounselingCaseRow = Database["public"]["Tables"]["counseling_cases"]["Row"];
 type CaseAssignmentRow = Database["public"]["Tables"]["case_assignments"]["Row"];
+type AssessmentCaseScheduleRow = Database["public"]["Tables"]["assessment_case_schedules"]["Row"];
+type AssessmentParticipantAssignmentRow = Database["public"]["Tables"]["assessment_participant_assignments"]["Row"];
+type AssessmentAttemptRow = Database["public"]["Tables"]["assessment_attempts"]["Row"];
 type CaseLifecycleRealtimeClient = {
   channel(name: string): RealtimeChannel;
   removeChannel(channel: RealtimeChannel): Promise<unknown>;
@@ -32,11 +35,13 @@ export function subscribeToCaseLifecycle({
   client,
   refresh,
   refreshDelayMs = CASE_LIFECYCLE_REFRESH_DELAY_MS,
+  assessmentProfileId,
 }: {
   caseId: string;
   client: CaseLifecycleRealtimeClient;
   refresh: () => void;
   refreshDelayMs?: number;
+  assessmentProfileId?: string;
 }) {
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
@@ -60,6 +65,21 @@ export function subscribeToCaseLifecycle({
     payload: RealtimePostgresInsertPayload<CaseAssignmentRow> | RealtimePostgresUpdatePayload<CaseAssignmentRow>,
   ) => {
     if (payload.new.counseling_case_id === caseId && payload.new.assignment_type === "counselor") scheduleRefresh();
+  };
+  const refreshForAssessmentSchedule = (
+    payload: RealtimePostgresInsertPayload<AssessmentCaseScheduleRow> | RealtimePostgresUpdatePayload<AssessmentCaseScheduleRow>,
+  ) => {
+    if (payload.new.counseling_case_id === caseId) scheduleRefresh();
+  };
+  const refreshForAssessmentAssignment = (
+    payload: RealtimePostgresInsertPayload<AssessmentParticipantAssignmentRow> | RealtimePostgresUpdatePayload<AssessmentParticipantAssignmentRow>,
+  ) => {
+    if (payload.new.counseling_case_id === caseId && payload.new.profile_id === assessmentProfileId) scheduleRefresh();
+  };
+  const refreshForAssessmentAttempt = (
+    payload: RealtimePostgresInsertPayload<AssessmentAttemptRow> | RealtimePostgresUpdatePayload<AssessmentAttemptRow>,
+  ) => {
+    if (payload.new.profile_id === assessmentProfileId) scheduleRefresh();
   };
   const handleStatus = createRealtimeStatusHandler({ feature: "case_lifecycle", scheduleRefresh });
   const channel = client
@@ -93,8 +113,47 @@ export function subscribeToCaseLifecycle({
       schema: "public",
       table: "case_assignments",
       filter: `counseling_case_id=eq.${caseId}`,
-    }, refreshForAssignment)
-    .subscribe((status, error) => {
+    }, refreshForAssignment);
+  if (assessmentProfileId) {
+    channel
+      .on<AssessmentCaseScheduleRow>("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "assessment_case_schedules",
+        filter: `counseling_case_id=eq.${caseId}`,
+      }, refreshForAssessmentSchedule)
+      .on<AssessmentCaseScheduleRow>("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "assessment_case_schedules",
+        filter: `counseling_case_id=eq.${caseId}`,
+      }, refreshForAssessmentSchedule)
+      .on<AssessmentParticipantAssignmentRow>("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "assessment_participant_assignments",
+        filter: `counseling_case_id=eq.${caseId}`,
+      }, refreshForAssessmentAssignment)
+      .on<AssessmentParticipantAssignmentRow>("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "assessment_participant_assignments",
+        filter: `counseling_case_id=eq.${caseId}`,
+      }, refreshForAssessmentAssignment)
+      .on<AssessmentAttemptRow>("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "assessment_attempts",
+        filter: `profile_id=eq.${assessmentProfileId}`,
+      }, refreshForAssessmentAttempt)
+      .on<AssessmentAttemptRow>("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "assessment_attempts",
+        filter: `profile_id=eq.${assessmentProfileId}`,
+      }, refreshForAssessmentAttempt);
+  }
+  channel.subscribe((status, error) => {
       if (disposed) return;
       handleStatus(status, error);
     });
@@ -107,7 +166,7 @@ export function subscribeToCaseLifecycle({
   };
 }
 
-export function CaseLifecycleRealtime({ caseId }: { caseId: string }) {
+export function CaseLifecycleRealtime({ caseId, assessmentProfileId }: { caseId: string; assessmentProfileId?: string }) {
   const router = useRouter();
 
   useEffect(() => {
@@ -118,6 +177,7 @@ export function CaseLifecycleRealtime({ caseId }: { caseId: string }) {
         feature: "case_lifecycle",
         subscribe: () => subscribeToCaseLifecycle({
           caseId,
+          assessmentProfileId,
           client,
           refresh: () => router.refresh(),
         }),
@@ -125,7 +185,7 @@ export function CaseLifecycleRealtime({ caseId }: { caseId: string }) {
 
       return subscription.dispose;
     });
-  }, [caseId, router]);
+  }, [assessmentProfileId, caseId, router]);
 
   return null;
 }

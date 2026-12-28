@@ -13,6 +13,7 @@ vi.mock("@/features/notifications/in-app-actions", () => ({ markInAppNotificatio
 
 import { CoupleWorkspace } from "./workspace";
 import { homeworkProgressBadgeClass } from "@/features/homework/presentation";
+import type { CoupleWorkspaceData } from "./queries";
 
 const data = {
   caseId: "case-1",
@@ -30,6 +31,53 @@ const data = {
 const formattedMeeting = (startsAt: string) => new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(startsAt));
 
 describe("CoupleWorkspace", () => {
+  it("shows the compact readiness banner directly below the workspace header when this partner is ready", () => {
+    const html = renderToStaticMarkup(createElement(CoupleWorkspace, {
+      data: {
+        ...data,
+        homework: { status: "reviewed" },
+        assessments: [{ assignmentId: "required-assessment", title: "Assessment", description: null, sessionTitle: "Session 2", status: "completed", requiredForProgression: true, participantName: "Alex", primaryResults: [] }],
+      },
+      prepareEnrich: null,
+    }));
+    const header = html.indexOf("Follow your counseling journey");
+    const banner = html.indexOf("You&#x27;re ready for your next Session!");
+    const nextContent = html.indexOf(">Current Session</p>", banner);
+    expect(banner).toBeGreaterThan(header);
+    expect(banner).toBeLessThan(nextContent);
+    const statusStart = html.lastIndexOf('<div role="status"', banner);
+    const statusEnd = html.indexOf("</div>", banner) + "</div>".length;
+    const status = html.slice(statusStart, statusEnd);
+    expect(status).toContain("flex items-center gap-2");
+    expect(status).toContain("bg-success-soft");
+    expect(status).toContain("text-success-strong");
+    expect(status).not.toContain("href=");
+    expect(status).not.toContain("button");
+  });
+
+  it("does not show readiness for incomplete requirements, an established Session missing, completed counseling, or View As", () => {
+    const readyData: CoupleWorkspaceData = {
+      ...data,
+      homework: { status: "submitted" as const },
+      assessments: [{ assignmentId: "required-assessment", title: "Assessment", description: null, sessionTitle: "Session 2", status: "completed" as const, requiredForProgression: true, participantName: "Alex", primaryResults: [] }],
+    };
+    const rendersBanner = (workspaceData: CoupleWorkspaceData, readOnly = false) => renderToStaticMarkup(createElement(CoupleWorkspace, { data: workspaceData, prepareEnrich: null, readOnly })).includes("You&#x27;re ready for your next Session!");
+
+    expect(rendersBanner({ ...readyData, homework: { status: "in_progress" } })).toBe(false);
+    expect(rendersBanner({ ...readyData, assessments: [{ ...readyData.assessments[0]!, status: "not_started" }] })).toBe(false);
+    expect(rendersBanner({ ...readyData, currentSession: null })).toBe(false);
+    expect(rendersBanner({ ...readyData, completed: true })).toBe(false);
+    expect(rendersBanner(readyData, true)).toBe(false);
+  });
+
+  it("does not block readiness on optional assignments", () => {
+    const html = renderToStaticMarkup(createElement(CoupleWorkspace, {
+      data: { ...data, homeworkRequired: false, homework: null, assessments: [{ assignmentId: "optional-assessment", title: "Assessment", description: null, sessionTitle: "Session 2", status: "not_started", requiredForProgression: false, participantName: "Alex", primaryResults: [] }] },
+      prepareEnrich: null,
+    }));
+    expect(html).toContain("You&#x27;re ready for your next Session!");
+  });
+
   it("keeps the assigned team compact and links to the authorized case contact detail", () => {
     const html = renderToStaticMarkup(createElement(CoupleWorkspace, {
       data,

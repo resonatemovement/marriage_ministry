@@ -13,6 +13,10 @@ export function homeworkProgressLabel(status: HomeworkProgressStatus) {
   return homeworkProgressLabels[status];
 }
 
+export function participantHomeworkIsComplete(status: HomeworkProgressStatus | null | undefined) {
+  return status === "submitted" || status === "reviewed";
+}
+
 export function homeworkProgressBadgeClass(status: HomeworkProgressStatus) {
   switch (status) {
     case "not_started":

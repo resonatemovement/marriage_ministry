@@ -1,4 +1,5 @@
 import type { HomeworkProgressStatus } from "@/features/homework/presentation";
+import { participantHomeworkIsComplete } from "@/features/homework/presentation";
 
 type HomeworkProgressRow = { id: string; profile_id: string; status: HomeworkProgressStatus };
 type HomeworkRevisionRow = {
@@ -43,7 +44,7 @@ export function projectCounselingHomeworkProgress(
       if (!pinnedSession || pinnedSession.counselingCaseId !== assignment.counseling_case_id) continue;
 
       const progress = revision.homework_participant_progress ?? [];
-      const complete = progress.length === 2 && progress.every(({ status }) => status === "submitted" || status === "reviewed");
+      const complete = progress.length === 2 && progress.every(({ status }) => participantHomeworkIsComplete(status));
       const projected: CounselingHomeworkProgress = {
         sessionId: pinnedSession.sessionId,
         complete,

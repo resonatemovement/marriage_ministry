@@ -13,12 +13,21 @@ import { subscribeToCaseLifecycle } from "./case-lifecycle-realtime";
 type CaseSessionRow = Database["public"]["Tables"]["case_sessions"]["Row"];
 type CounselingCaseRow = Database["public"]["Tables"]["counseling_cases"]["Row"];
 type CaseAssignmentRow = Database["public"]["Tables"]["case_assignments"]["Row"];
+type AssessmentCaseScheduleRow = Database["public"]["Tables"]["assessment_case_schedules"]["Row"];
+type AssessmentParticipantAssignmentRow = Database["public"]["Tables"]["assessment_participant_assignments"]["Row"];
+type AssessmentAttemptRow = Database["public"]["Tables"]["assessment_attempts"]["Row"];
 type LifecyclePayload =
   | RealtimePostgresInsertPayload<CaseSessionRow>
   | RealtimePostgresUpdatePayload<CaseSessionRow>
   | RealtimePostgresUpdatePayload<CounselingCaseRow>
   | RealtimePostgresInsertPayload<CaseAssignmentRow>
-  | RealtimePostgresUpdatePayload<CaseAssignmentRow>;
+  | RealtimePostgresUpdatePayload<CaseAssignmentRow>
+  | RealtimePostgresInsertPayload<AssessmentCaseScheduleRow>
+  | RealtimePostgresUpdatePayload<AssessmentCaseScheduleRow>
+  | RealtimePostgresInsertPayload<AssessmentParticipantAssignmentRow>
+  | RealtimePostgresUpdatePayload<AssessmentParticipantAssignmentRow>
+  | RealtimePostgresInsertPayload<AssessmentAttemptRow>
+  | RealtimePostgresUpdatePayload<AssessmentAttemptRow>;
 type EventCallback = (payload: LifecyclePayload) => void;
 type StatusCallback = (status: "SUBSCRIBED" | "CHANNEL_ERROR" | "TIMED_OUT" | "CLOSED") => void;
 
@@ -123,6 +132,22 @@ function harness() {
       old: event === "UPDATE" ? { id: "assignment-id" } : {},
       errors: [],
     } as LifecyclePayload),
+    assessmentEvent: (table: "assessment_case_schedules" | "assessment_participant_assignments" | "assessment_attempts", event: "INSERT" | "UPDATE", caseIdOrProfileId: string) => {
+      const row = table === "assessment_attempts"
+        ? { id: "attempt-id", participant_assignment_id: "participant-assignment-id", profile_id: caseIdOrProfileId, status: "in_progress", attempt_number: 1, submitted_at: null, created_at: "2026-10-20T12:00:00Z" }
+        : table === "assessment_participant_assignments"
+          ? { id: "participant-assignment-id", assessment_schedule_id: "schedule-id", counseling_case_id: caseIdOrProfileId, profile_id: "partner-a", assigned_at: "2026-10-20T12:00:00Z" }
+          : { id: "schedule-id", counseling_case_id: caseIdOrProfileId, assessment_id: "assessment-id", assessment_version_id: "version-id", session_id: "session-id", case_session_id: "case-session-id", progression_case_session_id: "case-session-id", required_for_progression: true, source: "manual", created_at: "2026-10-20T12:00:00Z", updated_at: "2026-10-20T12:00:00Z" };
+      callbacks.get(`${table}:${event}`)?.({
+        schema: "public",
+        table,
+        commit_timestamp: "2026-10-20T12:00:00Z",
+        eventType: event,
+        new: row,
+        old: event === "UPDATE" ? { id: row.id } : {},
+        errors: [],
+      } as LifecyclePayload);
+    },
     status: (status: Parameters<StatusCallback>[0]) => statusCallback?.(status),
   };
 }
@@ -144,6 +169,45 @@ describe("Case lifecycle Realtime invalidation", () => {
       { event: "INSERT", schema: "public", table: "case_assignments", filter: "counseling_case_id=eq.case-a" },
       { event: "UPDATE", schema: "public", table: "case_assignments", filter: "counseling_case_id=eq.case-a" },
     ]);
+  });
+
+  it("adds case- and partner-scoped assessment invalidations only when a partner is supplied", () => {
+    const test = harness();
+    subscribeToCaseLifecycle({ caseId: "case-a", assessmentProfileId: "partner-a", client: test.client, refresh: vi.fn() });
+
+    expect(test.channel.on).toHaveBeenCalledTimes(11);
+    expect(test.filters.slice(-6)).toEqual([
+      { event: "INSERT", schema: "public", table: "assessment_case_schedules", filter: "counseling_case_id=eq.case-a" },
+      { event: "UPDATE", schema: "public", table: "assessment_case_schedules", filter: "counseling_case_id=eq.case-a" },
+      { event: "INSERT", schema: "public", table: "assessment_participant_assignments", filter: "counseling_case_id=eq.case-a" },
+      { event: "UPDATE", schema: "public", table: "assessment_participant_assignments", filter: "counseling_case_id=eq.case-a" },
+      { event: "INSERT", schema: "public", table: "assessment_attempts", filter: "profile_id=eq.partner-a" },
+      { event: "UPDATE", schema: "public", table: "assessment_attempts", filter: "profile_id=eq.partner-a" },
+    ]);
+  });
+
+  it.each([
+    ["assessment_case_schedules", "case-a"],
+    ["assessment_participant_assignments", "case-a"],
+    ["assessment_attempts", "partner-a"],
+  ] as const)("refreshes for a matching %s change", (table, scopeId) => {
+    const test = harness();
+    const refresh = vi.fn();
+    subscribeToCaseLifecycle({ caseId: "case-a", assessmentProfileId: "partner-a", client: test.client, refresh });
+    test.assessmentEvent(table, "UPDATE", scopeId);
+    vi.runAllTimers();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("ignores other Cases and assessment participants", () => {
+    const test = harness();
+    const refresh = vi.fn();
+    subscribeToCaseLifecycle({ caseId: "case-a", assessmentProfileId: "partner-a", client: test.client, refresh });
+    test.assessmentEvent("assessment_case_schedules", "UPDATE", "case-other");
+    test.assessmentEvent("assessment_participant_assignments", "INSERT", "case-other");
+    test.assessmentEvent("assessment_attempts", "UPDATE", "partner-b");
+    vi.runAllTimers();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it.each(["INSERT", "UPDATE"] as const)("refreshes for a matching Session %s", (event) => {

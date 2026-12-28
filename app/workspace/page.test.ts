@@ -26,7 +26,7 @@ vi.mock("@/features/couple-workspace/queries", () => ({ getCoupleWorkspaceData }
 const getOptionalCouplePrepareEnrichDocument = vi.hoisted(() => vi.fn(async () => ({ document: null, unavailable: false })));
 vi.mock("@/features/prepare-enrich/server", () => ({ getOptionalCouplePrepareEnrichDocument }));
 vi.mock("@/features/dashboard/queries", () => ({ getAdminDashboardCounts }));
-vi.mock("@/features/couple-workspace/workspace", () => ({ CoupleWorkspace: ({ data, prepareEnrichUnavailable }: { data: { coupleName: string } | null; prepareEnrichUnavailable?: boolean }) => createElement("div", { "data-couple-workspace": "true" }, data?.coupleName, prepareEnrichUnavailable ? "Document details are temporarily unavailable." : null) }));
+vi.mock("@/features/couple-workspace/workspace", () => ({ CoupleWorkspace: ({ data, prepareEnrichUnavailable, assessmentProfileId }: { data: { coupleName: string } | null; prepareEnrichUnavailable?: boolean; assessmentProfileId?: string }) => createElement("div", { "data-couple-workspace": "true", "data-assessment-profile": assessmentProfileId }, data?.coupleName, prepareEnrichUnavailable ? "Document details are temporarily unavailable." : null) }));
 vi.mock("@/components/dashboard/dashboard-header", () => ({ DashboardHeader: () => null }));
 vi.mock("@/components/dashboard/attention-panel", () => ({ AttentionPanel: () => null }));
 vi.mock("@/components/dashboard/metric-card", () => ({ MetricCard: ({ metric }: { metric: { label: string } }) => createElement("div", { "data-metric": metric.label }) }));
@@ -182,6 +182,7 @@ describe("Counseling Workspace route", () => {
     const markup = renderToStaticMarkup(await WorkspaceRoute({}));
     expect(markup).toContain('data-couple-workspace="true"');
     expect(markup).toContain("Alex &amp; Jordan");
+    expect(markup).toContain('data-assessment-profile="profile"');
     expect(getCoupleWorkspaceData).toHaveBeenCalledWith("profile");
     expect(getOptionalCouplePrepareEnrichDocument).toHaveBeenCalledWith("profile");
   });
