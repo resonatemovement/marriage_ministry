@@ -1114,6 +1114,9 @@ export type Database = {
       }
       case_session_meetings: {
         Row: {
+          calendar_sequence: number
+          cancelled_at: string | null
+          cancelled_by: string | null
           case_session_id: string | null
           completed_at: string | null
           completed_by: string | null
@@ -1129,6 +1132,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          calendar_sequence?: number
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           case_session_id?: string | null
           completed_at?: string | null
           completed_by?: string | null
@@ -1143,6 +1149,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          calendar_sequence?: number
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           case_session_id?: string | null
           completed_at?: string | null
           completed_by?: string | null
@@ -1157,6 +1166,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "case_session_meetings_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "case_session_meetings_case_session_id_fkey"
             columns: ["case_session_id"]
@@ -2653,6 +2669,127 @@ export type Database = {
           },
         ]
       }
+      intake_note_revisions: {
+        Row: {
+          action: string
+          actor_name: string
+          actor_profile_id: string
+          actor_role: Database["public"]["Enums"]["app_role"]
+          body: string
+          created_at: string
+          id: number
+          intake_request_id: string
+          note_author_name: string
+          note_author_profile_id: string
+          note_author_role: Database["public"]["Enums"]["app_role"]
+          note_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_name: string
+          actor_profile_id: string
+          actor_role: Database["public"]["Enums"]["app_role"]
+          body: string
+          created_at?: string
+          id?: never
+          intake_request_id: string
+          note_author_name: string
+          note_author_profile_id: string
+          note_author_role: Database["public"]["Enums"]["app_role"]
+          note_id: string
+        }
+        Update: {
+          action?: string
+          actor_name?: string
+          actor_profile_id?: string
+          actor_role?: Database["public"]["Enums"]["app_role"]
+          body?: string
+          created_at?: string
+          id?: never
+          intake_request_id?: string
+          note_author_name?: string
+          note_author_profile_id?: string
+          note_author_role?: Database["public"]["Enums"]["app_role"]
+          note_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "intake_note_revisions_intake_request_id_fkey"
+            columns: ["intake_request_id"]
+            isOneToOne: false
+            referencedRelation: "intake_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "intake_note_revisions_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "intake_notes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      intake_notes: {
+        Row: {
+          author_name: string
+          author_photo_path: string | null
+          author_profile_id: string
+          author_role: Database["public"]["Enums"]["app_role"]
+          body: string
+          campus_id: string
+          created_at: string
+          deleted_at: string | null
+          deleted_by_profile_id: string | null
+          edited_at: string | null
+          id: string
+          intake_request_id: string
+          submission_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_name: string
+          author_photo_path?: string | null
+          author_profile_id: string
+          author_role: Database["public"]["Enums"]["app_role"]
+          body: string
+          campus_id: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by_profile_id?: string | null
+          edited_at?: string | null
+          id?: string
+          intake_request_id: string
+          submission_id: string
+          updated_at?: string
+        }
+        Update: {
+          author_name?: string
+          author_photo_path?: string | null
+          author_profile_id?: string
+          author_role?: Database["public"]["Enums"]["app_role"]
+          body?: string
+          campus_id?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by_profile_id?: string | null
+          edited_at?: string | null
+          id?: string
+          intake_request_id?: string
+          submission_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "intake_notes_intake_request_id_fkey"
+            columns: ["intake_request_id"]
+            isOneToOne: false
+            referencedRelation: "intake_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       intake_request_people: {
         Row: {
           city: string | null
@@ -4072,6 +4209,10 @@ export type Database = {
         }
         Returns: Json
       }
+      cancel_case_session_meeting: {
+        Args: { target_meeting_id: string }
+        Returns: string
+      }
       cancel_pending_invitation_edit: {
         Args: { target_claim_id: string }
         Returns: undefined
@@ -4222,6 +4363,14 @@ export type Database = {
         Args: { target_profile_id?: string }
         Returns: number
       }
+      create_intake_note: {
+        Args: {
+          target_body: string
+          target_request_id: string
+          target_submission_id: string
+        }
+        Returns: Json
+      }
       create_intake_request: { Args: { payload: Json }; Returns: string }
       create_intake_request_with_city_optional: {
         Args: { payload: Json }
@@ -4248,6 +4397,7 @@ export type Database = {
         Args: { target_group_id: string }
         Returns: Json
       }
+      delete_intake_note: { Args: { target_note_id: string }; Returns: Json }
       delete_intake_request: {
         Args: { target_request_id: string }
         Returns: Json
@@ -4449,6 +4599,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_campus_lead_intake_couple_invitation_statuses: {
+        Args: { target_request_id: string }
+        Returns: {
+          email: string
+          invitation_id: string
+          status: string
+        }[]
+      }
       get_campus_lead_invitation_for_resend: {
         Args: { target_invitation_id: string }
         Returns: {
@@ -4559,6 +4717,7 @@ export type Database = {
           group_type: string
           last_name: string
           member_id: string
+          member_position: number
           onboarding_completed_at: string
           phone: string
           photo_path: string
@@ -4696,6 +4855,15 @@ export type Database = {
       get_homework_reopen_eligibility: {
         Args: { target_case_id: string }
         Returns: boolean
+      }
+      get_intake_notes: {
+        Args: {
+          target_before_created_at?: string
+          target_before_note_id?: string
+          target_page_size?: number
+          target_request_id: string
+        }
+        Returns: Json
       }
       get_intake_request_alerts: {
         Args: { target_campus_id?: string }
@@ -5343,6 +5511,14 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      update_intake_note: {
+        Args: {
+          target_body: string
+          target_expected_updated_at: string
+          target_note_id: string
+        }
+        Returns: Json
       }
       update_intake_request_status: {
         Args: {

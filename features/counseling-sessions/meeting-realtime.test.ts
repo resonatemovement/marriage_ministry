@@ -27,6 +27,9 @@ function meetingRow(caseId: string): MeetingRow {
     scheduled_by: "counselor-id",
     completed_at: null,
     completed_by: null,
+    calendar_sequence: 0,
+    cancelled_at: null,
+    cancelled_by: null,
     created_at: "2026-10-20T12:00:00Z",
     updated_at: "2026-10-20T12:00:00Z",
   };

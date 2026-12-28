@@ -83,7 +83,7 @@ type TeamDisplayInvitation = { id?: unknown; invitation_id?: unknown; member_pos
 type TeamDisplaySource = { group_type?: unknown; group_members?: unknown; invitations?: unknown; name?: unknown };
 
 /** Resolves operational team labels from current members and pending invitations, not the stale groups.name snapshot. */
-export function operationalTeamDisplayName(group: TeamDisplaySource): string | null {
+export function operationalTeamDisplayName(group: TeamDisplaySource, options: { includePendingMember?: boolean } = {}): string | null {
   const label = group.group_type === "campus_lead_team" ? "Campus Lead"
     : group.group_type === "coach_team" ? "Coach"
       : group.group_type === "counselor_team" ? "Counselor" : null;
@@ -115,7 +115,7 @@ export function operationalTeamDisplayName(group: TeamDisplaySource): string | n
     }
     return names.map(({ name }) => name).join(" & ");
   }
-  if (names.length === 1) return `${names[0].name} & Pending Member`;
+  if (names.length === 1) return options.includePendingMember === false ? names[0].name : `${names[0].name} & Pending Member`;
   return `Pending ${label} Invitation`;
 }
 

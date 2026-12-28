@@ -12,10 +12,13 @@ import { subscribeToCaseLifecycle } from "./case-lifecycle-realtime";
 
 type CaseSessionRow = Database["public"]["Tables"]["case_sessions"]["Row"];
 type CounselingCaseRow = Database["public"]["Tables"]["counseling_cases"]["Row"];
+type CaseAssignmentRow = Database["public"]["Tables"]["case_assignments"]["Row"];
 type LifecyclePayload =
   | RealtimePostgresInsertPayload<CaseSessionRow>
   | RealtimePostgresUpdatePayload<CaseSessionRow>
-  | RealtimePostgresUpdatePayload<CounselingCaseRow>;
+  | RealtimePostgresUpdatePayload<CounselingCaseRow>
+  | RealtimePostgresInsertPayload<CaseAssignmentRow>
+  | RealtimePostgresUpdatePayload<CaseAssignmentRow>;
 type EventCallback = (payload: LifecyclePayload) => void;
 type StatusCallback = (status: "SUBSCRIBED" | "CHANNEL_ERROR" | "TIMED_OUT" | "CLOSED") => void;
 
@@ -52,6 +55,21 @@ function caseRow(caseId: string): CounselingCaseRow {
     created_by: "admin-id",
     created_at: "2026-10-20T12:00:00Z",
     updated_at: "2026-10-20T12:00:00Z",
+  };
+}
+
+function assignmentRow(caseId: string, assignmentType: CaseAssignmentRow["assignment_type"] = "counselor"): CaseAssignmentRow {
+  return {
+    id: "assignment-id",
+    counseling_case_id: caseId,
+    assigned_group_id: "counselor-team-id",
+    assigned_profile_id: null,
+    assignment_type: assignmentType,
+    assigned_by: "admin-id",
+    started_at: "2026-10-20T12:00:00Z",
+    ended_at: null,
+    end_reason: null,
+    created_at: "2026-10-20T12:00:00Z",
   };
 }
 
@@ -96,6 +114,15 @@ function harness() {
       old: { id: caseId },
       errors: [],
     } as LifecyclePayload),
+    assignmentEvent: (event: "INSERT" | "UPDATE", caseId: string, assignmentType: CaseAssignmentRow["assignment_type"] = "counselor") => callbacks.get(`case_assignments:${event}`)?.({
+      schema: "public",
+      table: "case_assignments",
+      commit_timestamp: "2026-10-20T12:00:00Z",
+      eventType: event,
+      new: assignmentRow(caseId, assignmentType),
+      old: event === "UPDATE" ? { id: "assignment-id" } : {},
+      errors: [],
+    } as LifecyclePayload),
     status: (status: Parameters<StatusCallback>[0]) => statusCallback?.(status),
   };
 }
@@ -104,7 +131,7 @@ describe("Case lifecycle Realtime invalidation", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("uses one channel with exact case-scoped Session and Case subscriptions", () => {
+  it("uses one channel with exact case-scoped Session, Case, and assignment subscriptions", () => {
     const test = harness();
     subscribeToCaseLifecycle({ caseId: "case-a", client: test.client, refresh: vi.fn() });
 
@@ -114,6 +141,8 @@ describe("Case lifecycle Realtime invalidation", () => {
       { event: "INSERT", schema: "public", table: "case_sessions", filter: "counseling_case_id=eq.case-a" },
       { event: "UPDATE", schema: "public", table: "case_sessions", filter: "counseling_case_id=eq.case-a" },
       { event: "UPDATE", schema: "public", table: "counseling_cases", filter: "id=eq.case-a" },
+      { event: "INSERT", schema: "public", table: "case_assignments", filter: "counseling_case_id=eq.case-a" },
+      { event: "UPDATE", schema: "public", table: "case_assignments", filter: "counseling_case_id=eq.case-a" },
     ]);
   });
 
@@ -139,6 +168,24 @@ describe("Case lifecycle Realtime invalidation", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
+  it.each(["INSERT", "UPDATE"] as const)("refreshes for a matching Counselor assignment %s", (event) => {
+    const test = harness();
+    const refresh = vi.fn();
+    subscribeToCaseLifecycle({ caseId: "case-a", client: test.client, refresh });
+    test.assignmentEvent(event, "case-a");
+    vi.runAllTimers();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("ignores other case assignment types", () => {
+    const test = harness();
+    const refresh = vi.fn();
+    subscribeToCaseLifecycle({ caseId: "case-a", client: test.client, refresh });
+    test.assignmentEvent("INSERT", "case-a", "coach");
+    vi.runAllTimers();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it("ignores other Cases and coalesces a lifecycle transaction burst", () => {
     const test = harness();
     const refresh = vi.fn();
@@ -146,9 +193,11 @@ describe("Case lifecycle Realtime invalidation", () => {
 
     test.sessionEvent("UPDATE", "case-other");
     test.caseEvent("case-other");
+    test.assignmentEvent("UPDATE", "case-other");
     test.sessionEvent("UPDATE", "case-a");
     test.sessionEvent("INSERT", "case-a");
     test.caseEvent("case-a");
+    test.assignmentEvent("INSERT", "case-a");
     vi.runAllTimers();
 
     expect(refresh).toHaveBeenCalledOnce();

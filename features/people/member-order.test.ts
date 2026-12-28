@@ -34,6 +34,15 @@ it("compacts same-surname team labels while retaining distinct-surname labels an
   expect(sameSurname.group_members.map(({ profile }) => `${profile.first_name} ${profile.last_name}`)).toEqual(["Steve Rogers", "Peggy Rogers"]);
 });
 
+it("supports an assigned-team name without a synthetic pending-member suffix", () => {
+  const oneRegisteredCounselor = {
+    group_type: "counselor_team",
+    group_members: [membership("john", "John", 1)],
+  };
+  expect(operationalTeamDisplayName(oneRegisteredCounselor)).toBe("John Rogers & Pending Member");
+  expect(operationalTeamDisplayName(oneRegisteredCounselor, { includePendingMember: false })).toBe("John Rogers");
+});
+
 it("keeps Couple male-first and female-second; identical or missing gender uses stable input order", () => {
   const female = { firstName: "Peggy", lastName: "Rogers", email: "peggy@example.test", gender: "female" as const };
   const male = { firstName: "Steve", lastName: "Rogers", email: "steve@example.test", gender: "male" as const };

@@ -24,6 +24,7 @@ describe("counseling contact RPC queries", () => {
   }
 
   it("invokes contact RPCs through the Supabase client instance", async () => {
+    let contactCalls = 0;
     const client = {
       from: vi.fn(() => ({ select: () => ({ in: async () => ({ data: [], error: null }) }) })),
       rpc: vi.fn(function (this: unknown, name: string) {
@@ -31,24 +32,72 @@ describe("counseling contact RPC queries", () => {
         return Promise.resolve({
           data: name === "get_current_couple_case_counselor"
             ? [{ counseling_case_id: "case-id", counselor_group_id: "group-id", counselor_name: "Counselor Team" }]
-            : [],
+            : name === "get_counseling_contact_group" && contactCalls++ === 0
+              ? [{ group_id: "group-id", group_name: "Counselor Team", group_type: "counselor_team", member_id: "member-id", member_position: 1, first_name: "Alex", last_name: "Smith", email: "alex@example.test" }]
+              : [],
           error: null,
         });
       }),
     };
     state.createServerSupabaseClient.mockResolvedValue(client);
 
-    await expect(getCurrentCoupleCounselor()).resolves.toEqual({ caseId: "case-id", id: "group-id", name: "Counselor Team" });
+    await expect(getCurrentCoupleCounselor()).resolves.toEqual({ caseId: "case-id", id: "group-id", name: "Alex Smith" });
     await expect(getCounselingContactDetail("case-id", "group-id")).resolves.toBeNull();
-    expect(client.rpc.mock.contexts).toEqual([client, client]);
+    expect(client.rpc.mock.contexts).toEqual([client, client, client]);
   });
 
-  it("resolves the assigned team name from ordered registered and pending member names without loading inline contact cards", async () => {
-    const team = { name: "Legacy Team", group_type: "coach_team", group_members: [{ ended_at: null, member_position: 2, profile: { id: "adam", first_name: "Adam", last_name: "West", email: "adam@example.test" } }], invitations: [{ id: "pending-lynda", member_position: 1, first_name: "Lynda", last_name: "Carter", email: "lynda@example.test", status: "pending" }] };
-    const query = { select: vi.fn(() => query), eq: vi.fn(() => query), is: vi.fn(() => query), order: vi.fn(() => query), limit: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data: { assigned_group_id: "coach-team", assigned_group: team }, error: null })) };
-    const suppliedClient = { from: vi.fn(() => query) };
+  it("resolves the assigned team name from the authorized, persisted-order member projection", async () => {
+    const rows = [
+      { group_id: "coach-team", group_name: "Legacy Team", group_type: "coach_team", member_id: "adam", member_position: 2, first_name: "Adam", last_name: "West", email: "adam@example.test" },
+      { group_id: "coach-team", group_name: "Legacy Team", group_type: "coach_team", member_id: "lynda", member_position: 1, first_name: "Lynda", last_name: "Carter", email: "lynda@example.test" },
+    ];
+    const query = { select: vi.fn(() => query), eq: vi.fn(() => query), is: vi.fn(() => query), order: vi.fn(() => query), limit: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data: { assigned_group_id: "coach-team" }, error: null })) };
+    const suppliedClient = { from: vi.fn(() => query), rpc: vi.fn(async () => ({ data: rows, error: null })) };
     const result = await getCurrentCoupleCounselor("case-id", suppliedClient as never);
     expect(result).toEqual({ caseId: "case-id", id: "coach-team", name: "Lynda Carter & Adam West" });
+    expect(query.select).toHaveBeenCalledWith("assigned_group_id");
+    expect(query.eq).toHaveBeenCalledWith("counseling_case_id", "case-id");
+    expect(query.eq).toHaveBeenCalledWith("assignment_type", "counselor");
+    expect(query.is).toHaveBeenCalledWith("ended_at", null);
+    expect(suppliedClient.rpc).toHaveBeenCalledWith("get_counseling_contact_group", { target_case_id: "case-id", target_group_id: "coach-team" });
+  });
+
+  it("does not request contact details when no active Counselor-of-record assignment exists", async () => {
+    const assignment = { select: vi.fn(() => assignment), eq: vi.fn(() => assignment), is: vi.fn(() => assignment), order: vi.fn(() => assignment), limit: vi.fn(() => assignment), maybeSingle: vi.fn(async () => ({ data: null, error: null })) };
+    const client = { from: vi.fn(() => assignment), rpc: vi.fn() };
+
+    await expect(getCurrentCoupleCounselor("case-id", client as never)).resolves.toBeNull();
+    expect(client.rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { rows: [
+      { group_id: "coach-team", group_name: "Legacy Coach Team", group_type: "coach_team", member_id: "member-two", member_position: 2, first_name: "Jane", last_name: "Smith", email: "jane@example.test" },
+      { group_id: "coach-team", group_name: "Legacy Coach Team", group_type: "coach_team", member_id: "member-one", member_position: 1, first_name: "John", last_name: "Smith", email: "john@example.test" },
+    ], name: "John & Jane Smith" },
+    { rows: [
+      { group_id: "coach-team", group_name: "Legacy Coach Team", group_type: "coach_team", member_id: "member-one", member_position: 1, first_name: "John", last_name: "Smith", email: "john@example.test" },
+      { group_id: "coach-team", group_name: "Legacy Coach Team", group_type: "coach_team", member_id: "member-two", member_position: 2, first_name: "Jane", last_name: "Williams", email: "jane@example.test" },
+    ], name: "John Smith & Jane Williams" },
+    { rows: [
+      { group_id: "coach-team", group_name: "Legacy Coach Team", group_type: "coach_team", member_id: "member-one", member_position: 1, first_name: "John", last_name: "Smith", email: "john@example.test" },
+    ], name: "John Smith" },
+  ])("uses the authorized contact projection and stored order for $name", async ({ rows, name }) => {
+    const rpc = vi.fn(async () => ({ data: rows, error: null }));
+    const assignment = { select: vi.fn(() => assignment), eq: vi.fn(() => assignment), is: vi.fn(() => assignment), order: vi.fn(() => assignment), limit: vi.fn(() => assignment), maybeSingle: vi.fn(async () => ({ data: { assigned_group_id: "coach-team" }, error: null })) };
+    const client = { from: vi.fn(() => assignment), rpc };
+
+    await expect(getCurrentCoupleCounselor("case-id", client as never)).resolves.toEqual({ caseId: "case-id", id: "coach-team", name });
+    expect(client.from).toHaveBeenCalledWith("case_assignments");
+    expect(assignment.select).toHaveBeenCalledWith("assigned_group_id");
+    expect(rpc).toHaveBeenCalledWith("get_counseling_contact_group", { target_case_id: "case-id", target_group_id: "coach-team" });
+  });
+
+  it("does not expose a contact when the authorized projection returns no assigned members", async () => {
+    const assignment = { select: vi.fn(() => assignment), eq: vi.fn(() => assignment), is: vi.fn(() => assignment), order: vi.fn(() => assignment), limit: vi.fn(() => assignment), maybeSingle: vi.fn(async () => ({ data: { assigned_group_id: "coach-team" }, error: null })) };
+    const client = { from: vi.fn(() => assignment), rpc: vi.fn(async () => ({ data: [], error: null })) };
+
+    await expect(getCurrentCoupleCounselor("case-id", client as never)).resolves.toBeNull();
   });
 
   it("derives Couple identity from the ordered participant profiles instead of the stale invitation group name", async () => {

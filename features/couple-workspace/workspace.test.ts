@@ -40,6 +40,17 @@ describe("CoupleWorkspace", () => {
     expect(html).not.toContain("adam@example.test");
     expect(html).not.toContain("Lynda Carter");
     expect(html).toContain('href="/workspace/contacts/case-1/counselor-team"');
+    expect(html).not.toContain(">Counselor</p>");
+    expect(html).toContain('focus-visible:bg-sidebar-accent');
+  });
+
+  it("shows a single resolved Counselor name as the unified linked team entry", () => {
+    const html = renderToStaticMarkup(createElement(CoupleWorkspace, {
+      data: { ...data, team: { counselor: { caseId: "case-1", id: "counselor-team", name: "John Smith" } } },
+      prepareEnrich: null,
+    }));
+    expect(html).toContain(">John Smith</a>");
+    expect(html).not.toContain("Counseling Team</p><div class=\"mt-3\"><p");
   });
 
   it("replaces the four overview cards with one completed-program review card", () => {

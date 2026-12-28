@@ -116,23 +116,54 @@ export async function getCounselingContactDetail(caseId: string, groupId: string
 }
 
 export async function getCurrentCoupleCounselor(caseId?: string, suppliedClient?: SupabaseClient<Database>) {
+  let supabase: SupabaseClient<Database>;
+  let resolvedCaseId: string;
+  let assignedGroupId: string;
   if (!caseId || !suppliedClient) {
-    const supabase = await createServerSupabaseClient();
+    supabase = await createServerSupabaseClient();
     const { data, error } = await supabase.rpc("get_current_couple_case_counselor");
     if (error) throw new Error("Couple Workspace is unavailable");
     const counselor = data?.[0];
     if (!counselor) return null;
-    const names = await getOperationalTeamDisplayNames(supabase, [counselor.counselor_group_id]);
-    return { caseId: counselor.counseling_case_id, id: counselor.counselor_group_id, name: names?.get(counselor.counselor_group_id) ?? counselor.counselor_name ?? "Counselor" };
+    resolvedCaseId = counselor.counseling_case_id;
+    assignedGroupId = counselor.counselor_group_id;
+  } else {
+    supabase = suppliedClient;
+    const { data, error } = await supabase.from("case_assignments")
+      .select("assigned_group_id")
+      .eq("counseling_case_id", caseId).eq("assignment_type", "counselor").is("ended_at", null)
+      .order("started_at", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw new Error("Couple Workspace is unavailable");
+    if (!data?.assigned_group_id) return null;
+    resolvedCaseId = caseId;
+    assignedGroupId = data.assigned_group_id;
   }
 
-  const { data, error } = await suppliedClient.from("case_assignments")
-    .select("assigned_group_id,assigned_group:groups!case_assignments_assigned_group_id_fkey(name,group_type,group_members(ended_at,member_position,profile:profiles(first_name,last_name)),invitations(id,member_position,first_name,last_name,email,status))")
-    .eq("counseling_case_id", caseId).eq("assignment_type", "counselor").is("ended_at", null)
-    .order("started_at", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = await supabase.rpc("get_counseling_contact_group", {
+    target_case_id: resolvedCaseId,
+    target_group_id: assignedGroupId,
+  });
   if (error) throw new Error("Couple Workspace is unavailable");
-  const group = data?.assigned_group as { name: string | null; group_type?: string; group_members?: unknown; invitations?: unknown } | { name: string | null; group_type?: string; group_members?: unknown; invitations?: unknown }[] | null | undefined;
-  const team = Array.isArray(group) ? group[0] : group;
-  const name = team ? operationalTeamDisplayName(team) ?? team.name : null;
-  return data?.assigned_group_id ? { caseId, id: data.assigned_group_id, name: name ?? "Counselor" } : null;
+  const memberRows = (data ?? []) as unknown as Array<{
+    group_id: string;
+    group_name: string | null;
+    group_type: string;
+    member_id: string;
+    member_position?: number | null;
+    first_name: string | null;
+    last_name: string | null;
+    email: string | null;
+  }>;
+  const first = memberRows[0];
+  if (!first) return null;
+  const name = first ? operationalTeamDisplayName({
+    group_type: first.group_type,
+    name: first.group_name,
+    group_members: memberRows.map((member) => ({
+      ended_at: null,
+      member_position: member.member_position ?? null,
+      profile: { id: member.member_id, first_name: member.first_name, last_name: member.last_name, email: member.email },
+    })),
+  }, { includePendingMember: false }) : null;
+  return { caseId: resolvedCaseId, id: assignedGroupId, name: name ?? first?.group_name ?? "Pending Counselor Invitation" };
 }

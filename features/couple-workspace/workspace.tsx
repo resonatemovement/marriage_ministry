@@ -22,7 +22,7 @@ import { PageContainer } from "@/components/layout/page-container";
 function dateTime(value: string) { return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)); }
 
 function TeamCard({ team }: Pick<CoupleWorkspaceData, "team">) {
-  return <Card className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counseling Team</p><div className="mt-3"><p className="text-sm font-semibold text-text-primary">Counselor</p>{team.counselor ? <Link href={`/workspace/contacts/${team.counselor.caseId}/${team.counselor.id}`} className="mt-0.5 inline-flex text-sm font-semibold text-brand-primary hover:underline">{team.counselor.name}</Link> : <p className="mt-0.5 text-sm text-text-muted">Not assigned</p>}</div></Card>;
+  return <Card className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Counseling Team</p><div className="mt-3">{team.counselor ? <Link href={`/workspace/contacts/${team.counselor.caseId}/${team.counselor.id}`} className="break-words text-sm font-semibold text-brand-primary hover:underline focus-visible:bg-sidebar-accent">{team.counselor.name}</Link> : <p className="text-sm text-text-muted">Not assigned</p>}</div></Card>;
 }
 
 function PrepareEnrichCard({ document, unavailable = false }: { document: PrepareEnrichDocument | null; unavailable?: boolean }) {

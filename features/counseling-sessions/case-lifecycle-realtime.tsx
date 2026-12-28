@@ -19,6 +19,7 @@ import {
 
 type CaseSessionRow = Database["public"]["Tables"]["case_sessions"]["Row"];
 type CounselingCaseRow = Database["public"]["Tables"]["counseling_cases"]["Row"];
+type CaseAssignmentRow = Database["public"]["Tables"]["case_assignments"]["Row"];
 type CaseLifecycleRealtimeClient = {
   channel(name: string): RealtimeChannel;
   removeChannel(channel: RealtimeChannel): Promise<unknown>;
@@ -55,6 +56,11 @@ export function subscribeToCaseLifecycle({
   const refreshForCase = (payload: RealtimePostgresUpdatePayload<CounselingCaseRow>) => {
     if (payload.new.id === caseId) scheduleRefresh();
   };
+  const refreshForAssignment = (
+    payload: RealtimePostgresInsertPayload<CaseAssignmentRow> | RealtimePostgresUpdatePayload<CaseAssignmentRow>,
+  ) => {
+    if (payload.new.counseling_case_id === caseId && payload.new.assignment_type === "counselor") scheduleRefresh();
+  };
   const handleStatus = createRealtimeStatusHandler({ feature: "case_lifecycle", scheduleRefresh });
   const channel = client
     .channel(`case-lifecycle:${caseId}`)
@@ -76,6 +82,18 @@ export function subscribeToCaseLifecycle({
       table: "counseling_cases",
       filter: `id=eq.${caseId}`,
     }, refreshForCase)
+    .on<CaseAssignmentRow>("postgres_changes", {
+      event: "INSERT",
+      schema: "public",
+      table: "case_assignments",
+      filter: `counseling_case_id=eq.${caseId}`,
+    }, refreshForAssignment)
+    .on<CaseAssignmentRow>("postgres_changes", {
+      event: "UPDATE",
+      schema: "public",
+      table: "case_assignments",
+      filter: `counseling_case_id=eq.${caseId}`,
+    }, refreshForAssignment)
     .subscribe((status, error) => {
       if (disposed) return;
       handleStatus(status, error);
