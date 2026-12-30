@@ -52,6 +52,8 @@ Prefer extracting a small shared primitive over creating parallel feature-specif
 
 - Roles are independent and profiles may have multiple roles: `super_admin`, `admin`, `campus_lead`, `coach`, `counselor`, `couple`, and `author`.
 - Campus Lead authority is explicitly campus-scoped; it never implies Coach authority.
+- Authorized read-only navigation in View As must remain consistent with direct login while using the impersonated role's existing campus, assignment, and supervision scope. Preserve View As context across internal links, and never expand read/write permissions to fix navigation; all mutations remain blocked.
+- View As uses one canonical lifecycle across application and database state: establish the validated, Auth-session-bound database session before setting the signed application cookie; validate actor, subject, workspace, expiry, and Auth-session binding before resolving effective identity; switch only the current Auth session's subject; end database context before clearing application state; and terminate the matching context on logout. Fail closed when either side cannot be synchronized. Independent Auth sessions must not read, replace, or end one another's View As context. Do not expose private lifecycle functions or accept client-selected actor identity as authorization.
 - Campus Lead-to-Couple ownership targets the Campus Lead operational team, never an individual profile or a Coach/Counselor team.
 - Super Admin is elevated capability, not a separate operational workspace. Explicit Admin remains Admin-first.
 - Do not casually change multi-role workspace behavior. Active workspace is UX state only and never grants permission.
@@ -76,10 +78,19 @@ Prefer extracting a small shared primitive over creating parallel feature-specif
 - Grouped invites require two separate users. Campus must come from the active managed lookup.
 - Delivery never implies acceptance. Partial delivery must be represented honestly.
 
+## Homework Completion Notifications
+
+- Resolve staff recipients only from the canonical active `case_assignments` row with `assignment_type = 'counselor'`, regardless of whether its assigned active team is a Counselor, Coach, or Campus Lead Team.
+- Notify only currently eligible active members of that assigned team. Do not notify unrelated staff, unassigned Admin/Super Admin users, or staff whose only relationship is supervision.
+- Each eligible member receives one email and one recipient-owned in-app notification per completed Homework cycle. Reopening and resubmitting creates a distinct cycle; duplicate events within a cycle must remain idempotent.
+- Reuse the existing completion-cycle recipient snapshot, email delivery pipeline, in-app notification model, bell/history, and recipient-scoped Realtime invalidation. Do not create a parallel notification or role-specific workflow.
+
 ## Supabase and Security
 
 - RLS is authoritative. Do not weaken RLS to make a UI or verification pass, and keep `anon` access minimal.
+- View As database reads must derive the effective subject from the active private View As session, never from client-supplied profile IDs or role claims. Narrow read RPCs must verify the active Super Admin actor and recheck the subject's role and existing data scope; preserve the ordinary direct-login RPC and deny mutations.
 - Service-role/secret credentials are server-only and must never reach browser code. Prefer narrow `SECURITY DEFINER` helpers or RPCs over broad grants where needed.
+- Database RPCs that invoke session validators or helpers that lock or update rows must use volatility compatible with those effects. Do not declare such an RPC `STABLE` or `IMMUTABLE`; verify PostgREST runtime transaction behavior with an authenticated request, because stable SQL RPCs can run in read-only transactions and fail on `SELECT ... FOR UPDATE` or writes.
 - Never store Auth invite tokens, magic-link tokens, secrets, or credentials in application tables. Preserve the existing audit-event system.
 - Treat schema, grants, RLS, and destructive changes as narrow, reviewable work. DEV and PROD are separate; do not touch PROD unless explicitly instructed.
 

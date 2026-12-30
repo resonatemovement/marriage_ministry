@@ -23,6 +23,14 @@ export type CounselingTeam = { campusLead: CounselingTeamMember | null; coach: C
 export type CounselingHomework = { title: string; complete: boolean; partners: { progressId: string; profileId: string; name: string; status: HomeworkProgressStatus }[] };
 export type CounselingSessionCard = { caseId: string; coupleId: string; coupleName: string; partners: CounselingSessionPartner[]; status: string; state: ReturnType<typeof sessionCardState>; publishedSessions: Session[]; team: CounselingTeam; homework: CounselingHomework | null; materialSessions: { id: string; sessionId: string; title: string; actualSequence: number; templateSequence: number; status: "active" | "completed" }[]; homeworkSessions: { caseSessionId: string; sessionId: string; title: string; actualSequence: number; templateSequence: number; status: "active" | "completed"; revisionAssigned: boolean; partners: { progressId: string; profileId: string; name: string; status: HomeworkProgressStatus }[] | null }[] };
 
+/** Uses the database's canonical case, assignment, and participant eligibility rules. */
+export async function getHomeworkReopenEligibility(caseId: string): Promise<boolean> {
+  if (!caseId) return false;
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("get_homework_reopen_eligibility", { target_case_id: caseId });
+  return !error && data === true;
+}
+
 export function applyCounselorCaseScope<T extends { in(column: string, values: string[]): T }>(queries: T[], caseIds: string[]) {
   if (!caseIds.length) return false;
   queries[0]?.in("id", caseIds);

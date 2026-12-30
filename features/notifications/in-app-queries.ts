@@ -10,7 +10,7 @@ type GeneratedNotificationFeedItem = Database["public"]["Functions"]["list_in_ap
 export type InAppNotificationFeedItem = Omit<GeneratedNotificationFeedItem,
   "notification_type" | "case_session_id" | "intake_request_id" | "read_at" | "requester_name" | "partner_name" | "campus_name" | "submitted_at" | "destination_href"
 > & {
-  notification_type: "homework_reopened" | "new_intake_request";
+  notification_type: "homework_reopened" | "homework_completed" | "new_intake_request";
   case_session_id: string | null;
   intake_request_id: string | null;
   read_at: string | null;

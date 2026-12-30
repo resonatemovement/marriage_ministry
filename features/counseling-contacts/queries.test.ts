@@ -1,17 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ createServerSupabaseClient: vi.fn(), identity: vi.fn(async (): Promise<{ isImpersonating: boolean; effectiveIdentity?: { id: string; roles: string[] } }> => ({ isImpersonating: false })) }));
+const state = vi.hoisted(() => ({
+  createServerSupabaseClient: vi.fn(),
+  identity: vi.fn(async (): Promise<{ isImpersonating: boolean; effectiveIdentity?: { id: string; roles: string[] } }> => ({ isImpersonating: false })),
+  campusAccess: vi.fn(async (caseId: string): Promise<{ kind: "direct" | "supervisory"; teamId: string } | null> => caseId === "case-id" ? { kind: "direct", teamId: "lead-team" } : null),
+}));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: state.createServerSupabaseClient }));
 vi.mock("@/lib/storage/profile-photo", () => ({ getProfilePhotoUrl: vi.fn() }));
 vi.mock("@/lib/auth/request-identity", () => ({ getRequestIdentity: state.identity }));
-vi.mock("@/features/counseling-sessions/view-as-scope", () => ({ getImpersonatedCampusLeadCaseAccess: vi.fn(async (caseId: string) => caseId === "case-id" ? { kind: "direct", teamId: "lead-team" } : null), getImpersonatedCounselorCaseScope: vi.fn(async () => ({ caseIds: ["case-id"], coupleContactCaseIds: [] })), getImpersonatedCoachCaseScope: vi.fn(async () => ({ caseIds: ["case-id"], coupleContactCaseIds: ["case-id"] })) }));
+vi.mock("@/features/counseling-sessions/view-as-scope", () => ({ getImpersonatedCampusLeadCaseAccess: state.campusAccess, getImpersonatedCounselorCaseScope: vi.fn(async () => ({ caseIds: ["case-id"], coupleContactCaseIds: [] })), getImpersonatedCoachCaseScope: vi.fn(async () => ({ caseIds: ["case-id"], coupleContactCaseIds: ["case-id"] })) }));
 
 import { getCounselingContactDetail, getCurrentCoupleCounselor } from "./queries";
 
 describe("counseling contact RPC queries", () => {
-  beforeEach(() => { vi.clearAllMocks(); state.identity.mockResolvedValue({ isImpersonating: false }); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.identity.mockResolvedValue({ isImpersonating: false });
+    state.campusAccess.mockImplementation(async (caseId) => caseId === "case-id" ? { kind: "direct", teamId: "lead-team" } : null);
+  });
 
   const coupleRows = () => [
     { group_id: "couple-id", group_name: "Pending Couple invitation", group_type: "couple", assignment_type: "couple", campus_name: "Test Campus", member_id: "female-id", first_name: "Alex", last_name: "Partner", email: "alex@example.test", phone: null, photo_path: null, profile_status: "active", onboarding_completed_at: "2026-01-01T00:00:00Z", roles: ["couple"], gender: "female", case_status: "in_progress" },
@@ -159,6 +167,7 @@ describe("counseling contact RPC queries", () => {
 
     await expect(getCounselingContactDetail("case-id", "couple-id")).resolves.toMatchObject({ id: "couple-id", kind: "couple" });
     await expect(getCounselingContactDetail("case-id", "other-group")).resolves.toBeNull();
+    expect(rpc).toHaveBeenCalledWith("get_view_as_counseling_contact_group", { target_case_id: "case-id", target_group_id: "couple-id" });
     expect(rpc).toHaveBeenCalledTimes(1);
   });
 
@@ -170,18 +179,67 @@ describe("counseling contact RPC queries", () => {
 
     await expect(getCounselingContactDetail("case-id", "couple-id")).resolves.toMatchObject({ id: "couple-id", kind: "couple" });
     await expect(getCounselingContactDetail("other-case", "couple-id")).resolves.toBeNull();
+    expect(rpc).toHaveBeenCalledWith("get_view_as_counseling_contact_group", { target_case_id: "case-id", target_group_id: "couple-id" });
     expect(rpc).toHaveBeenCalledTimes(1);
   });
 
-  it("limits an impersonated Campus Lead to its direct Case Couple before the actor RPC", async () => {
+  it("keeps a Campus Lead's View As contact access limited to its direct Case Couple", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: coupleRows(), error: null });
     const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data: { couple_group_id: "couple-id" }, error: null })) };
+    state.campusAccess.mockImplementation(async (caseId) => caseId === "case-id" ? { kind: "direct", teamId: "lead-team" } : null);
     state.identity.mockResolvedValue({ isImpersonating: true, effectiveIdentity: { id: "selected-lead", roles: ["campus_lead"] } });
     state.createServerSupabaseClient.mockResolvedValue({ from: vi.fn(() => query), rpc });
 
     await expect(getCounselingContactDetail("case-id", "couple-id")).resolves.toMatchObject({ id: "couple-id" });
     await expect(getCounselingContactDetail("case-id", "other-group")).resolves.toBeNull();
     await expect(getCounselingContactDetail("other-case", "couple-id")).resolves.toBeNull();
+    expect(rpc).toHaveBeenCalledWith("get_view_as_counseling_contact_group", { target_case_id: "case-id", target_group_id: "couple-id" });
     expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("denies a supervised Campus Lead case at the existing direct-care boundary", async () => {
+    const rpc = vi.fn();
+    state.campusAccess.mockResolvedValue({ kind: "supervisory", teamId: "coach-team" });
+    state.identity.mockResolvedValue({ isImpersonating: true, effectiveIdentity: { id: "selected-lead", roles: ["campus_lead"] } });
+    state.createServerSupabaseClient.mockResolvedValue({ from: vi.fn(), rpc });
+
+    await expect(getCounselingContactDetail("case-id", "couple-id")).resolves.toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("denies a Campus Lead outside the authorized case scope before loading contact details", async () => {
+    const rpc = vi.fn();
+    state.campusAccess.mockResolvedValue(null);
+    state.identity.mockResolvedValue({ isImpersonating: true, effectiveIdentity: { id: "selected-lead", roles: ["campus_lead"] } });
+    state.createServerSupabaseClient.mockResolvedValue({ from: vi.fn(), rpc });
+
+    await expect(getCounselingContactDetail("other-case", "couple-id")).resolves.toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each(["counselor", "coach"] as const)("keeps impersonated %s contact access inside its existing case allowlist", async (role) => {
+    const rpc = vi.fn().mockResolvedValue({ data: coupleRows(), error: null });
+    const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data: { couple_group_id: "couple-id" }, error: null })) };
+    state.identity.mockResolvedValue({ isImpersonating: true, effectiveIdentity: { id: `selected-${role}`, roles: [role] } });
+    state.createServerSupabaseClient.mockResolvedValue({ from: vi.fn(() => query), rpc });
+
+    await expect(getCounselingContactDetail("case-id", "couple-id")).resolves.toMatchObject({ id: "couple-id" });
+    await expect(getCounselingContactDetail("other-case", "couple-id")).resolves.toBeNull();
+    expect(rpc).toHaveBeenCalledWith("get_view_as_counseling_contact_group", { target_case_id: "case-id", target_group_id: "couple-id" });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("routes View As through the subject-scoped RPC while direct login retains the original RPC", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [], error: null });
+    const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data: { couple_group_id: "couple-id" }, error: null })) };
+    state.identity.mockResolvedValue({ isImpersonating: true, effectiveIdentity: { id: "selected-coach", roles: ["coach"] } });
+    state.createServerSupabaseClient.mockResolvedValue({ from: vi.fn(() => query), rpc });
+
+    await expect(getCounselingContactDetail("case-id", "couple-id")).resolves.toBeNull();
+    expect(rpc).toHaveBeenCalledWith("get_view_as_counseling_contact_group", { target_case_id: "case-id", target_group_id: "couple-id" });
+
+    state.identity.mockResolvedValue({ isImpersonating: false });
+    await getCounselingContactDetail("case-id", "couple-id");
+    expect(rpc).toHaveBeenLastCalledWith("get_counseling_contact_group", { target_case_id: "case-id", target_group_id: "couple-id" });
   });
 });

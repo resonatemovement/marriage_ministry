@@ -27,6 +27,25 @@ describe("recipient in-app notification Realtime", () => {
     vi.useRealTimers();
   });
 
+  it("invalidates the bell and unread count when the recipient's Homework completion notice arrives", () => {
+    const handlers: Array<(payload: { new: { recipient_profile_id: string; notification_type: string } }) => void> = [];
+    const channel = {
+      on: vi.fn((_event: string, _options: unknown, handler: (payload: { new: { recipient_profile_id: string; notification_type: string } }) => void) => { handlers.push(handler); return channel; }),
+      subscribe: vi.fn(() => channel),
+    };
+    const client = { channel: vi.fn(() => channel), removeChannel: vi.fn().mockResolvedValue(undefined) };
+    const refresh = vi.fn();
+    vi.useFakeTimers();
+    const dispose = subscribeToInAppNotifications({ profileId: "counselor-a", client: client as never, refresh });
+    handlers[0]({ new: { recipient_profile_id: "counselor-b", notification_type: "homework_completed" } });
+    expect(refresh).not.toHaveBeenCalled();
+    handlers[0]({ new: { recipient_profile_id: "counselor-a", notification_type: "homework_completed" } });
+    vi.advanceTimersByTime(150);
+    expect(refresh).toHaveBeenCalledOnce();
+    dispose();
+    vi.useRealTimers();
+  });
+
   it("uses existing private Admin or authorized Campus Lead topics for payload-minimal refreshes", () => {
     expect(inAppNotificationTopics({ roles: ["admin", "campus_lead"], campusIds: ["campus-a"] })).toEqual(["people:admin"]);
     expect(inAppNotificationTopics({ roles: ["super_admin"], campusIds: ["campus-a"] })).toEqual(["people:admin"]);
@@ -57,5 +76,30 @@ describe("recipient in-app notification Realtime", () => {
     dispose();
     expect(client.removeChannel).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+
+  it("adds one private notification topic scoped to the recipient profile", () => {
+    expect(inAppNotificationTopics({ roles: ["coach"], profileId: "coach-a" })).toEqual([
+      "people:notification:coach-a",
+    ]);
+    expect(inAppNotificationTopics({ roles: ["campus_lead"], campusIds: ["campus-a", "campus-a"], profileId: "lead-a" })).toEqual([
+      "people:campus:campus-a",
+      "people:notification:lead-a",
+    ]);
+
+    const channel = {
+      on: vi.fn().mockReturnThis(),
+      subscribe: vi.fn().mockReturnThis(),
+    };
+    const client = { channel: vi.fn(() => channel), removeChannel: vi.fn().mockResolvedValue(undefined) };
+    const dispose = subscribeToInAppNotifications({
+      profileId: "coach-a",
+      client: client as never,
+      refresh: vi.fn(),
+      topics: ["people:notification:coach-a"],
+      homeworkChanges: false,
+    });
+    expect(client.channel).toHaveBeenCalledWith("people:notification:coach-a", { config: { private: true } });
+    dispose();
   });
 });

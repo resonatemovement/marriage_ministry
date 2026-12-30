@@ -2,13 +2,13 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ card: { caseId: "case-1", partners: [], state: { meeting: undefined } } as { caseId: string; partners: { id: string; name: string }[]; state: { meeting: undefined } } | null, workspace: "counselor" as "counselor" | "campus_lead" | "couple" | "coach" | "admin", roles: ["counselor"] as string[], isImpersonating: false, access: { kind: "direct", teamId: "lead-team" } as { kind: "direct" | "supervisory"; teamId: string } | null, getCard: vi.fn(async () => mocks.card), getAssessmentManagement: vi.fn(async () => ({ assessments: [], sessions: [], preferences: {} })) }));
+const mocks = vi.hoisted(() => ({ card: { caseId: "case-1", partners: [], state: { meeting: undefined } } as { caseId: string; partners: { id: string; name: string }[]; state: { meeting: undefined } } | null, workspace: "counselor" as "counselor" | "campus_lead" | "couple" | "coach" | "admin", roles: ["counselor"] as string[], isImpersonating: false, access: { kind: "direct", teamId: "lead-team" } as { kind: "direct" | "supervisory"; teamId: string } | null, getCard: vi.fn(async () => mocks.card), getHomeworkReopenEligibility: vi.fn(async (caseId: string) => caseId !== "other-case"), getAssessmentManagement: vi.fn(async () => ({ assessments: [], sessions: [], preferences: {} })) }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ notFound: vi.fn(() => { throw new Error("not found"); }), redirect: vi.fn((href: string) => { throw new Error(`redirect:${href}`); }) }));
 vi.mock("@/lib/auth/session", () => ({ requireActiveWorkspace: vi.fn(async () => ({ identity: { id: "profile", displayName: "Counselor", roles: mocks.roles, workspaces: ["admin", "coach", "counselor"], isImpersonating: mocks.isImpersonating }, workspace: mocks.workspace })) }));
 vi.mock("@/features/counseling-sessions/view-as-scope", () => ({ getImpersonatedCampusLeadCaseAccess: vi.fn(async () => mocks.access) }));
-vi.mock("@/features/counseling-sessions/queries", () => ({ getCounselingSessionCard: mocks.getCard }));
+vi.mock("@/features/counseling-sessions/queries", () => ({ getCounselingSessionCard: mocks.getCard, getHomeworkReopenEligibility: mocks.getHomeworkReopenEligibility }));
 vi.mock("@/features/counseling-sessions/workspace-queries", () => ({ getCurrentCoachCaseScope: vi.fn(async () => ({ caseIds: ["case-1"], coupleContactCaseIds: [] })) }));
 vi.mock("@/features/assessments/counselor-management-queries", () => ({ getCounselorAssessmentManagement: mocks.getAssessmentManagement }));
 vi.mock("@/features/prepare-enrich/server", () => ({ getCounselorPrepareEnrichDocument: vi.fn(async () => null) }));
@@ -16,7 +16,7 @@ vi.mock("@/features/counseling-sessions/dev-reset", () => ({ isDevCounselingProj
 vi.mock("@/features/notifications/meeting-notifications", () => ({ getMeetingNotificationRows: vi.fn(async () => []) }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ rpc: vi.fn(async () => ({ data: false, error: null })) }) }));
 vi.mock("@/components/navigation/workspace-shell", () => ({ WorkspaceShell: ({ children }: { children: ReactNode }) => createElement("div", null, children) }));
-vi.mock("@/features/counseling-sessions/couple-detail-page", () => ({ CounselingCoupleDetailPage: ({ card, canReadAssessmentResults, canManageAssessmentSchedule }: { card: { caseId: string }; canReadAssessmentResults: boolean; canManageAssessmentSchedule: boolean }) => createElement("div", { "data-case": card.caseId, "data-read-assessment-results": String(canReadAssessmentResults), "data-manage-assessment-schedule": String(canManageAssessmentSchedule) }, "Case detail") }));
+vi.mock("@/features/counseling-sessions/couple-detail-page", () => ({ CounselingCoupleDetailPage: ({ card, canReadAssessmentResults, canManageAssessmentSchedule, defaultTab }: { card: { caseId: string }; canReadAssessmentResults: boolean; canManageAssessmentSchedule: boolean; defaultTab: string }) => createElement("div", { "data-case": card.caseId, "data-read-assessment-results": String(canReadAssessmentResults), "data-manage-assessment-schedule": String(canManageAssessmentSchedule), "data-default-tab": defaultTab }, "Case detail") }));
 
 import CounselingCaseDetailRoute from "./page";
 
@@ -45,6 +45,16 @@ describe("Counseling case detail route", () => {
     const markup = renderToStaticMarkup(await CounselingCaseDetailRoute({ params: Promise.resolve({ caseId: "case-1" }) }));
     expect(markup).toContain('data-case="case-1"');
     expect(mocks.getCard).toHaveBeenCalledWith("case-1", "counselor");
+  });
+
+  it("opens the authorized Case Homework section from a completion notification destination", async () => {
+    mocks.workspace = "counselor"; mocks.roles = ["counselor"]; mocks.isImpersonating = false;
+    mocks.card = { caseId: "case-1", partners: [], state: { meeting: undefined } };
+    const markup = renderToStaticMarkup(await CounselingCaseDetailRoute({
+      params: Promise.resolve({ caseId: "case-1" }),
+      searchParams: Promise.resolve({ tab: "homework" }),
+    }));
+    expect(markup).toContain('data-default-tab="homework"');
   });
 
   it("uses Coach scope for a Coach-only account", async () => {

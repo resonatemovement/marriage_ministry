@@ -18,7 +18,7 @@ describe("reopenParticipantHomework server action", () => {
 
   it("uses the atomic RPC and refreshes the affected Case and Couple Session", async () => {
     await expect(reopenParticipantHomework("case-1", "progress-1")).resolves.toEqual({ success: true });
-    expect(mocks.requireOneOfRoles).toHaveBeenCalledWith(["counselor", "admin", "super_admin"], "/workspace");
+    expect(mocks.requireOneOfRoles).toHaveBeenCalledWith(["campus_lead", "coach", "counselor", "admin", "super_admin"], "/workspace");
     expect(mocks.rpc).toHaveBeenCalledWith("reopen_participant_homework", { target_case_id: "case-1", target_progress_id: "progress-1" });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/workspace/cases/case-1");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/workspace/cases/case-1/homework/progress-1");

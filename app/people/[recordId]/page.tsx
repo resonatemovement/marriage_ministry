@@ -16,7 +16,7 @@ import type { PeopleBreadcrumb } from "@/features/people/breadcrumbs";
 import type { PeopleDetailMember } from "@/features/people/detail-model";
 import { getCounselorAssessmentManagement } from "@/features/assessments/counselor-management-queries";
 import { orderCouplePartners } from "@/features/people/partner-order";
-import { getCounselingSessionCard } from "@/features/counseling-sessions/queries";
+import { getCounselingSessionCard, getHomeworkReopenEligibility } from "@/features/counseling-sessions/queries";
 import { getMeetingNotificationRows } from "@/features/notifications/meeting-notifications";
 import { getCurrentCampusLeadTeamScope } from "@/features/counseling-sessions/workspace-queries";
 import { PeopleTeamsRealtime } from "@/features/people/people-teams-realtime";
@@ -108,6 +108,9 @@ export default async function PeopleDetailRoute({ params, searchParams }: { para
       }))
       : null,
   ]);
+  const canReopenHomework = !identity.isImpersonating && context?.mode === "admin" && sessionSummary
+    ? await getHomeworkReopenEligibility(sessionSummary.caseId)
+    : false;
   const availabilityTrail: PeopleBreadcrumb[] | null = from === "team-availability" && detail.kind === "group" && detail.type !== "couples"
     ? [
       { label: "Dashboard", href: "/dashboard" },
@@ -116,5 +119,5 @@ export default async function PeopleDetailRoute({ params, searchParams }: { para
     ]
     : null;
 
-  return <WorkspaceShell workspace={workspace} activeHref="/people" identity={identity}>{!identity.isImpersonating && campusLeadOnly && detail.kind === "group" && detail.campusId ? <PeopleTeamsRealtime campusIds={detail.campusIds ?? [detail.campusId]} /> : detail.kind === "group" && ["campus_leads", "coaches", "counselors"].includes(detail.type) && !identity.isImpersonating ? <PeopleTeamsRealtime teamIds={[detail.id]} campusIds={context ? [detail.campusId ?? ""] : []} /> : null}<PeopleDetailPage detail={detail} context={context} hierarchy={hierarchy} breadcrumbs={availabilityTrail ?? buildPeopleBreadcrumbs(detail, parents, trail, validatePeopleReturnTo(returnTo))} trail={[...trail, recordId]} isSuperAdmin={identity.roles.includes("super_admin")} readOnlySupervisoryView={identity.isImpersonating} prepareEnrich={prepareEnrich} assessmentManagement={assessmentManagement} sessionSummary={sessionSummary} campusProgress={campusCouple?.progress ?? null} oversightProgress={oversightProgress} oversightChildren={oversightChildren} oversightProgressDetails={oversightProgressDetails} /></WorkspaceShell>;
+  return <WorkspaceShell workspace={workspace} activeHref="/people" identity={identity}>{!identity.isImpersonating && campusLeadOnly && detail.kind === "group" && detail.campusId ? <PeopleTeamsRealtime campusIds={detail.campusIds ?? [detail.campusId]} /> : detail.kind === "group" && ["campus_leads", "coaches", "counselors"].includes(detail.type) && !identity.isImpersonating ? <PeopleTeamsRealtime teamIds={[detail.id]} campusIds={context ? [detail.campusId ?? ""] : []} /> : null}<PeopleDetailPage detail={detail} context={context} hierarchy={hierarchy} breadcrumbs={availabilityTrail ?? buildPeopleBreadcrumbs(detail, parents, trail, validatePeopleReturnTo(returnTo))} trail={[...trail, recordId]} isSuperAdmin={identity.roles.includes("super_admin")} readOnlySupervisoryView={identity.isImpersonating} prepareEnrich={prepareEnrich} assessmentManagement={assessmentManagement} sessionSummary={sessionSummary} canReopenHomework={canReopenHomework} campusProgress={campusCouple?.progress ?? null} oversightProgress={oversightProgress} oversightChildren={oversightChildren} oversightProgressDetails={oversightProgressDetails} /></WorkspaceShell>;
 }

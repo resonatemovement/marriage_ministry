@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("./people-detail-actions", () => ({ PeopleDetailActions: ({ onlyEdit }: { onlyEdit?: boolean }) => onlyEdit ? createElement("button", null, "Edit") : null }));
 vi.mock("./resend-invitation-button", () => ({ ResendInvitationButton: ({ invitationId }: { invitationId: string }) => createElement("button", { "data-invitation-id": invitationId }, "Resend Invite") }));
 vi.mock("./resend-setup-button", () => ({ ResendSetupButton: () => null }));
+vi.mock("@/features/counseling-sessions/homework-reopen-button", () => ({ ReopenHomeworkButton: ({ partnerName, viewAnswersHref, canReopen }: { partnerName: string; viewAnswersHref?: string; canReopen: boolean }) => createElement("div", { "data-homework-menu": partnerName, "data-can-reopen": String(canReopen), "data-view-answers": viewAnswersHref ?? "" }, "Homework actions") }));
 vi.mock("./relationship-card", () => ({ RelationshipCard: ({ title, rows = [] }: { title: string; rows?: { name: string; metadata: string; href?: string }[] }) => createElement("section", null, createElement("h2", null, title), rows.map((row) => createElement("a", { key: row.name, href: row.href }, `${row.name} ${row.metadata}`))) }));
 vi.mock("./team-lifecycle", () => ({ TeamLifecycle: ({ isSuperAdmin }: { isSuperAdmin: boolean }) => isSuperAdmin ? createElement("button", null, "Permanently Delete") : null }));
 vi.mock("./person-lifecycle", () => ({ PersonLifecycle: () => null }));
@@ -193,6 +194,31 @@ describe("Admin Couple detail tabs and rail", () => {
     expect(markup).toContain("Submitted");
     expect(markup).toContain("Not Started");
     expect(markup).not.toContain("View Homework");
+  });
+
+  it("uses the shared per-partner Homework action menu for eligible submitted Admin rows", () => {
+    const sessionSummary = {
+      caseId: "case-1",
+      status: "active",
+      state: { caseSession: { id: "case-session-1" } },
+      homeworkSessions: [{ caseSessionId: "case-session-1", sessionId: "session-1", title: "Communication", actualSequence: 1, templateSequence: 1, status: "active" as const, revisionAssigned: true, partners: [{ progressId: "progress-1", profileId: "partner-1", name: "Jordan Smith", status: "submitted" as const }, { progressId: "progress-2", profileId: "partner-2", name: "Casey Smith", status: "submitted" as const }] }],
+    } as never;
+    const markup = renderToStaticMarkup(createElement(CoupleSessionsTab, { sessionSummary, canReopenHomework: true }));
+    expect(markup).toContain('data-homework-menu="Jordan Smith"');
+    expect(markup).toContain('data-homework-menu="Casey Smith"');
+    expect(markup.match(/data-can-reopen="true"/g)).toHaveLength(2);
+    expect(markup).toContain('/workspace/cases/case-1/homework/progress-1');
+  });
+
+  it("does not offer reopening for completed Sessions, non-submitted partners, or an ineligible case", () => {
+    const completedSession = { caseId: "case-1", status: "active", state: { caseSession: { id: "other-session" } }, homeworkSessions: [{ caseSessionId: "case-session-1", sessionId: "session-1", title: "Communication", actualSequence: 1, templateSequence: 1, status: "completed" as const, revisionAssigned: true, partners: [{ progressId: "progress-1", profileId: "partner-1", name: "Jordan Smith", status: "submitted" as const }, { progressId: "progress-2", profileId: "partner-2", name: "Casey Smith", status: "not_started" as const }] }] } as never;
+    const markup = renderToStaticMarkup(createElement(CoupleSessionsTab, { sessionSummary: completedSession, canReopenHomework: true }));
+    expect(markup).toContain('data-homework-menu="Jordan Smith"');
+    expect(markup).toContain('data-can-reopen="false"');
+    expect(markup).not.toContain('data-can-reopen="true"');
+    const ineligibleMarkup = renderToStaticMarkup(createElement(CoupleSessionsTab, { sessionSummary: completedSession, canReopenHomework: false }));
+    expect(ineligibleMarkup).toContain('data-homework-menu="Jordan Smith"');
+    expect(ineligibleMarkup).toContain('data-can-reopen="false"');
   });
 
   it("only shows a separate counseling sequence when it differs from the program Session number", () => {

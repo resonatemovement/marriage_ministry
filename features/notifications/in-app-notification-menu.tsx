@@ -28,6 +28,7 @@ export function InAppNotificationProvider({ value, children }: { value: InAppNot
 
 export function inAppNotificationHref(notification: InAppNotification) {
   if (notification.notification_type === "new_intake_request") return notification.destination_href;
+  if (notification.notification_type === "homework_completed") return notification.destination_href;
   return notification.case_session_id ? `/workspace/sessions/${notification.case_session_id}?tab=homework` : null;
 }
 

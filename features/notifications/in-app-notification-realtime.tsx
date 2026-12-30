@@ -33,7 +33,8 @@ export function subscribeToInAppNotifications({ profileId, client, refresh, topi
         table: "in_app_notifications",
         filter: `recipient_profile_id=eq.${profileId}`,
       }, (payload: RealtimePostgresInsertPayload<NotificationRow>) => {
-        if (payload.new.recipient_profile_id === profileId && payload.new.notification_type === "homework_reopened") scheduleRefresh();
+        if (payload.new.recipient_profile_id === profileId
+          && (payload.new.notification_type === "homework_reopened" || payload.new.notification_type === "homework_completed")) scheduleRefresh();
       })
       .subscribe((status, error) => { if (!disposed) onStatus(status, error); });
     channels.push(channel);

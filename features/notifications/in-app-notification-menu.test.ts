@@ -54,8 +54,13 @@ describe("global in-app notification bell and menu", () => {
 
   it("retains Homework navigation and supports each notification destination", () => {
     const homework: InAppNotification = { ...intake, id: "notification-homework", notification_type: "homework_reopened", title: "Homework Reopened", case_session_id: "case-session-1", intake_request_id: null, destination_href: null, requester_name: null, partner_name: null, campus_name: null };
+    const completed: InAppNotification = { ...homework, id: "notification-homework-completed", notification_type: "homework_completed", title: "Homework Completed", message: "Alex Example & Taylor Example have completed their Homework for Session 2.", destination_href: "/workspace/cases/case-1?tab=homework" };
     expect(inAppNotificationHref(homework)).toBe("/workspace/sessions/case-session-1?tab=homework");
+    expect(inAppNotificationHref(completed)).toBe("/workspace/cases/case-1?tab=homework");
     expect(inAppNotificationHref(intake)).toBe("/intake-requests/request-1");
+    const markup = renderMenu({ notifications: [completed], unreadCount: 1 });
+    expect(markup).toContain("Homework Completed");
+    expect(markup).toContain("Alex Example &amp; Taylor Example have completed their Homework for Session 2.");
   });
 
   it("formats submission timestamps as relative times", () => {

@@ -14,6 +14,7 @@ import { getAuthenticatedIdentity } from "@/lib/auth/session";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { operationalTeamDisplayName } from "@/features/people/types";
+import { endCurrentViewAsDatabaseSession, startViewAsDatabaseSession } from "@/features/auth/view-as-session";
 
 import { eligibleViewAsRoles, escapeViewAsSearchTerm, viewAsWorkspaceLabel, type ViewAsWorkspaceRole } from "./view-as-user";
 
@@ -196,12 +197,25 @@ export async function startViewAsUser(formData: FormData) {
   if (targetError || rolesError || !target || target.status !== "active"
     || !targetRoles.has(workspace) || targetRoles.has("admin") || targetRoles.has("super_admin")) return;
 
-  await setImpersonationCookie(createImpersonationCookieValue(actor.identity.id, actor.actorSessionId, target.id, workspace));
-  await setActiveWorkspace(workspace);
+  if (!await startViewAsDatabaseSession(target.id, workspace)) return;
+
+  try {
+    await setImpersonationCookie(createImpersonationCookieValue(actor.identity.id, actor.actorSessionId, target.id, workspace));
+    await setActiveWorkspace(workspace);
+  } catch {
+    const sessionEnded = await endCurrentViewAsDatabaseSession().catch(() => false);
+    if (!sessionEnded) {
+      throw new Error("View As setup failed and its database session could not be ended. Please retry before continuing.");
+    }
+    await clearImpersonationCookie().catch(() => undefined);
+    await clearActiveWorkspace().catch(() => undefined);
+    return;
+  }
   redirect("/workspace");
 }
 
 export async function endViewAsUser() {
+  if (!await endCurrentViewAsDatabaseSession()) return;
   await clearImpersonationCookie();
   await clearActiveWorkspace();
   redirect("/dashboard");

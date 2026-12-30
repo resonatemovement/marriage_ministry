@@ -39,9 +39,11 @@ function roleLabel(assignmentType: string | null, groupType: string) {
 export async function getCounselingContactDetail(caseId: string, groupId: string): Promise<CounselingContactDetail | null> {
   const supabase = await createServerSupabaseClient();
   const request = await getRequestIdentity();
+  const rpcName = request?.isImpersonating ? "get_view_as_counseling_contact_group" : "get_counseling_contact_group";
   if (request?.isImpersonating) {
     if (request.effectiveIdentity.roles.includes("campus_lead")) {
-      if ((await getImpersonatedCampusLeadCaseAccess(caseId))?.kind !== "direct") return null;
+      const access = await getImpersonatedCampusLeadCaseAccess(caseId);
+      if (access?.kind !== "direct") return null;
       const { data: counselingCase, error: caseError } = await supabase.from("counseling_cases")
         .select("couple_group_id").eq("id", caseId).maybeSingle();
       if (caseError || counselingCase?.couple_group_id !== groupId) return null;
@@ -66,7 +68,16 @@ export async function getCounselingContactDetail(caseId: string, groupId: string
       if (assignmentError || !assignment) return null;
     }
   }
-  const { data, error } = await supabase.rpc("get_counseling_contact_group", { target_case_id: caseId, target_group_id: groupId });
+  const contactClient = supabase as unknown as {
+    rpc(
+      name: "get_counseling_contact_group" | "get_view_as_counseling_contact_group",
+      args: { target_case_id: string; target_group_id: string },
+    ): Promise<{ data: unknown; error: unknown }>;
+  };
+  const { data, error } = await contactClient.rpc(
+    rpcName,
+    { target_case_id: caseId, target_group_id: groupId },
+  );
   if (error) throw new Error("Counseling contact data is unavailable");
   const rows = (data ?? []) as unknown as ContactRow[];
   const first = rows[0];

@@ -10,6 +10,7 @@ const cleanSlateMigration = readFileSync("supabase/migrations/20261012162000_dev
 const notificationResetMigration = readFileSync("supabase/migrations/20261125172835_dev_reset_homework_completion_notification_cleanup.sql", "utf8");
 const sessionDependencyResetMigration = readFileSync("supabase/migrations/20261125174005_dev_reset_session_dependent_records.sql", "utf8");
 const counselorSnapshotResetMigration = readFileSync("supabase/migrations/20261204015249_dev_reset_counselor_material_snapshot_cleanup.sql", "utf8");
+const homeworkNotificationResetMigration = readFileSync("supabase/migrations/20261229130000_dev_reset_homework_completion_in_app_cleanup.sql", "utf8");
 const resetRuntimeVerifier = readFileSync("supabase/tests/homework_completion_recipient_delivery_runtime.sql", "utf8");
 
 describe("DEV counseling journey reset", () => {
@@ -161,5 +162,92 @@ describe("DEV counseling journey reset", () => {
     expect(resetRuntimeVerifier).toContain("Reset removed the reusable published Counselor Material version");
     expect(resetRuntimeVerifier).toContain("$reset_without_counselor_material$");
     expect(resetRuntimeVerifier.trimEnd().endsWith("rollback;")).toBe(true);
+  });
+
+  it("preserves the restrictive completion FK and removes only selected-case completion notices before their parents", () => {
+    expect(homeworkNotificationResetMigration).toContain("inbox.homework_completion_notification_id = completion.id");
+    expect(homeworkNotificationResetMigration).toContain("inbox.notification_type = 'homework_completed'");
+    expect(homeworkNotificationResetMigration).toContain("completion.counseling_case_id = target_case_id");
+    expect(homeworkNotificationResetMigration).toContain("delete from public.homework_completion_notifications notification");
+    expect(homeworkNotificationResetMigration).toContain("people:notification:' || notification_recipient_id::text");
+    expect(homeworkNotificationResetMigration).toContain("current_user_is_active()");
+    expect(homeworkNotificationResetMigration).toContain("split_part(realtime.topic(), ':', 3)::uuid = (select auth.uid())");
+    expect(homeworkNotificationResetMigration).toContain("on realtime.messages as restrictive for select to authenticated");
+    expect(homeworkNotificationResetMigration).toContain("private.send_people_realtime_signal(");
+    expect(homeworkNotificationResetMigration).toContain("reset_confirmation is distinct from 'RESET'");
+    expect(homeworkNotificationResetMigration).toContain("auth.jwt() ->> 'iss' is distinct from 'https://lctkqjjkhpyootwvttvj.supabase.co/auth/v1'");
+    expect(homeworkNotificationResetMigration).not.toMatch(/drop\s+constraint[^;]*homework_completion_notification_id/i);
+    expect(homeworkNotificationResetMigration).not.toMatch(/on\s+delete\s+cascade/i);
+    const cleanupOrder = [
+      "delete from public.in_app_notifications inbox",
+      "delete from public.homework_completion_notifications notification",
+      "perform public.reset_counseling_journey_impl(target_case_id, reset_confirmation)",
+      "foreach notification_recipient_id in array notification_recipient_ids loop",
+    ].map((fragment) => homeworkNotificationResetMigration.indexOf(fragment));
+    expect(cleanupOrder.every((index) => index >= 0)).toBe(true);
+    expect(cleanupOrder).toEqual([...cleanupOrder].sort((left, right) => left - right));
+  });
+
+  it("keeps verifier cleanup service-only and scopes its notification-history exception to selected synthetic Cases", () => {
+    expect(homeworkNotificationResetMigration).toContain("create or replace function public.cleanup_verifier_relationship_artifacts()");
+    expect(homeworkNotificationResetMigration).toContain("where name like 'verify-cross-campus-counseling-%'");
+    expect(homeworkNotificationResetMigration).toContain("Verifier relationship cleanup is available only to the DEV service role");
+    expect(homeworkNotificationResetMigration).toContain("auth.jwt() ->> 'role' is distinct from 'service_role'");
+    expect(homeworkNotificationResetMigration).toContain("set_config('app.dev_reset_verifier_cleanup_case_id', case_id::text, true)");
+    expect(homeworkNotificationResetMigration).toContain("auth.jwt() ->> 'role' = 'service_role'");
+    expect(homeworkNotificationResetMigration).toContain("verifier_case_id = reset_case_id");
+    expect(homeworkNotificationResetMigration).toContain("revoke all on function public.cleanup_verifier_relationship_artifacts() from public, anon, authenticated");
+    expect(homeworkNotificationResetMigration).toContain("grant execute on function public.cleanup_verifier_relationship_artifacts() to service_role");
+    expect(homeworkNotificationResetMigration).not.toContain("grant execute on function public.cleanup_verifier_relationship_artifacts() to authenticated");
+    expect(homeworkNotificationResetMigration).toContain("create or replace function private.validate_homework_audit_ownership()");
+    expect(homeworkNotificationResetMigration).toContain("verifier_case_id = reset_case_id");
+    expect(homeworkNotificationResetMigration).toContain("assignment.counseling_case_id = case_id");
+  });
+
+  it("cleans the complete synthetic Case dependency graph in FK order without broadening history cleanup", () => {
+    const verifierCleanupMigration = homeworkNotificationResetMigration.slice(
+      homeworkNotificationResetMigration.indexOf("create or replace function public.cleanup_verifier_relationship_artifacts()"),
+      homeworkNotificationResetMigration.indexOf("revoke all on function public.cleanup_verifier_relationship_artifacts()"),
+    );
+    const cleanupOrder = [
+      "delete from public.homework_completion_notification_events event",
+      "delete from public.in_app_notifications inbox",
+      "delete from public.case_session_meetings meeting",
+      "delete from public.assessment_responses response",
+      "delete from public.assessment_attempts attempt",
+      "delete from public.assessment_participant_assignments participant_assignment",
+      "delete from public.assessment_case_schedules schedule",
+      "delete from public.homework_answers answer",
+      "delete from public.homework_participant_progress progress",
+      "delete from public.homework_audit_events event",
+      "delete from public.case_sessions session_row",
+      "delete from public.homework_assignment_revisions revision",
+      "delete from public.homework_assignments assignment",
+      "delete from public.counseling_cases where id = any(case_ids)",
+    ].map((fragment) => verifierCleanupMigration.indexOf(fragment));
+    expect(cleanupOrder.every((index) => index >= 0)).toBe(true);
+    expect(cleanupOrder).toEqual([...cleanupOrder].sort((left, right) => left - right));
+    expect(homeworkNotificationResetMigration).toContain("and notification.counseling_case_id = case_id");
+    expect(homeworkNotificationResetMigration).toContain("event.homework_assignment_id = assignment.id");
+    expect(homeworkNotificationResetMigration).toContain("assignment.counseling_case_id = case_id");
+    expect(homeworkNotificationResetMigration).not.toMatch(/drop\s+constraint|on\s+delete\s+cascade/i);
+    expect(resetRuntimeVerifier).toContain("Verifier cleanup fixture lacks a read completion notice");
+    expect(resetRuntimeVerifier).toContain("Verifier cleanup fixture lacks an unread completion notice");
+    expect(resetRuntimeVerifier).toContain("Verifier cleanup retained a synthetic Homework assignment");
+    expect(resetRuntimeVerifier).toContain("Verifier cleanup changed unrelated notification records");
+    expect(resetRuntimeVerifier).toContain("Verifier cleanup did not send exactly one private invalidation");
+  });
+
+  it("prepares rollback assertions for read and unread cleanup, unrelated records, recipient topics, denial, and injected rollback", () => {
+    expect(resetRuntimeVerifier.trimEnd().endsWith("rollback;")).toBe(true);
+    expect(resetRuntimeVerifier).toContain("Reset fixture did not contain a read completion notice");
+    expect(resetRuntimeVerifier).toContain("Reset fixture did not contain an unread completion notice");
+    expect(resetRuntimeVerifier).toContain("Successful reset retained a read or unread selected-case completion notice");
+    expect(resetRuntimeVerifier).toContain("Reset changed notification history belonging to another case");
+    expect(resetRuntimeVerifier).toContain("Failed reset emitted a recipient Realtime signal despite rolling back");
+    expect(resetRuntimeVerifier).toContain("Reset did not signal every affected recipient exactly once");
+    expect(resetRuntimeVerifier).toContain("Affected recipient could read another recipient private Realtime topic");
+    expect(resetRuntimeVerifier).toContain("Non-Super Admin reset was not rejected");
+    expect(resetRuntimeVerifier).toContain("Synthetic DEV reset rollback verification failure");
   });
 });

@@ -43,7 +43,7 @@ export async function WorkspaceShell({
       readOnly: true,
       error: pageResult.status === "rejected" || countResult.status === "rejected" ? "Notifications could not be loaded. Refresh the page and try again." : null,
     };
-  } else if (!identity.isImpersonating && ["couple", "admin", "campus_lead"].includes(workspace)) {
+  } else if (!identity.isImpersonating) {
     const [pageResult, countResult] = await Promise.allSettled([
       getInAppNotificationPage(identity.id, { limit: 50 }),
       getInAppNotificationUnreadCount(identity.id),
@@ -57,15 +57,18 @@ export async function WorkspaceShell({
       error: pageResult.status === "rejected" || countResult.status === "rejected" ? "Notifications could not be loaded. Refresh the page and try again." : null,
     };
   }
-  const notificationTopics = !identity.isImpersonating && identity.roles.some((role) => role === "admin" || role === "super_admin" || role === "campus_lead")
-    ? inAppNotificationTopics({
-      roles: identity.roles,
-      campusIds: identity.roles.includes("campus_lead") && !identity.roles.includes("admin") && !identity.roles.includes("super_admin")
-        ? await getCampusLeadCampusIds()
-        : [],
-    })
+  const notificationCampusIds = !identity.isImpersonating
+    && identity.roles.includes("campus_lead")
+    && !identity.roles.includes("admin")
+    && !identity.roles.includes("super_admin")
+    ? await getCampusLeadCampusIds()
     : [];
-  const subscribeToNotifications = !identity.isImpersonating && (workspace === "couple" || notificationTopics.length > 0);
+  const notificationTopics = identity.isImpersonating ? [] : inAppNotificationTopics({
+    roles: identity.roles,
+    campusIds: notificationCampusIds,
+    profileId: identity.id,
+  });
+  const subscribeToNotifications = notificationTopics.length > 0;
 
   return (
     <InAppNotificationProvider value={notificationMenuData}>
@@ -74,7 +77,7 @@ export async function WorkspaceShell({
       <AppSidebar activeHref={activeHref} items={items} displayName={identity.displayName} workspaceLabel={getWorkspaceDefinition(workspace).label} workspaces={identity.workspaces} activeWorkspace={workspace} isSuperAdmin={identity.roles.includes("super_admin")} isImpersonating={identity.isImpersonating} />
       <div className="min-w-0 lg:pl-64">
         <MobileAppHeader activeHref={activeHref} workspace={workspace} displayName={identity.displayName} workspaceLabel={getWorkspaceDefinition(workspace).label} workspaces={identity.workspaces} activeWorkspace={workspace} isSuperAdmin={identity.roles.includes("super_admin")} />
-        {subscribeToNotifications ? <InAppNotificationRealtime profileId={identity.id} topics={notificationTopics} homeworkChanges={workspace === "couple"} /> : null}
+        {subscribeToNotifications ? <InAppNotificationRealtime profileId={identity.id} topics={notificationTopics} /> : null}
         {header}
         <div className={`min-w-0 ${APPLICATION_CONTENT_SPACING_CLASS_NAME}`}>{children}</div>
       </div>

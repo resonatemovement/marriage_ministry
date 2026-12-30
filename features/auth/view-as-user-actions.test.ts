@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   identity: null as null | { id: string; accountStage: string; roles: string[] },
   from: vi.fn(),
+  rpc: vi.fn(),
   serviceFrom: vi.fn(),
   actor: null as null | { actorSessionId: string | null; identity: { id: string; accountStage: string; roles: string[] } },
   clearCookie: vi.fn(),
@@ -14,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth/session", () => ({ getAuthenticatedIdentity: vi.fn(async () => mocks.identity) }));
-vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: vi.fn(async () => ({ from: mocks.from })) }));
+vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: vi.fn(async () => ({ from: mocks.from, rpc: mocks.rpc })) }));
 vi.mock("@/lib/auth/request-identity", () => ({
   isViewAsSigningConfigured: vi.fn(() => true),
   clearImpersonationCookie: mocks.clearCookie,
@@ -61,11 +62,15 @@ describe("Stage 2 View as User target search", () => {
     mocks.identity = null;
     mocks.actor = null;
     mocks.from.mockReset();
+    mocks.rpc.mockReset();
+    mocks.rpc.mockResolvedValue({ data: { ok: true, session_id: "db-view-session" }, error: null });
     mocks.serviceFrom.mockReset();
     mocks.clearCookie.mockReset();
+    mocks.clearCookie.mockResolvedValue(undefined);
     mocks.setCookie.mockReset();
     mocks.createCookie.mockClear();
     mocks.clearWorkspace.mockReset();
+    mocks.clearWorkspace.mockResolvedValue(undefined);
     mocks.setWorkspace.mockReset();
     mocks.redirect.mockReset();
   });
@@ -205,6 +210,8 @@ describe("Stage 2 View as User target search", () => {
     await startViewAsUser(form);
 
     expect(mocks.createCookie).toHaveBeenCalledWith(actorId, "session-1", targetId, "couple");
+    expect(mocks.rpc).toHaveBeenCalledWith("request_view_as_session", { target_subject_id: targetId, target_workspace: "couple" });
+    expect(mocks.rpc.mock.invocationCallOrder[0]).toBeLessThan(mocks.setCookie.mock.invocationCallOrder[0]!);
     expect(mocks.setCookie).toHaveBeenCalledWith("signed-cookie");
     expect(mocks.setWorkspace).toHaveBeenCalledWith("couple");
     expect(mocks.redirect).toHaveBeenCalledWith("/workspace");
@@ -292,8 +299,110 @@ describe("Stage 2 View as User target search", () => {
 
   it("ends impersonation by clearing both state cookies before returning to Admin", async () => {
     await endViewAsUser();
+    expect(mocks.rpc).toHaveBeenCalledWith("end_current_view_as_session");
     expect(mocks.clearCookie).toHaveBeenCalledOnce();
     expect(mocks.clearWorkspace).toHaveBeenCalledOnce();
     expect(mocks.redirect).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("does not activate application impersonation when database session creation is denied", async () => {
+    mocks.actor = { actorSessionId: "session-1", identity: { id: "11111111-1111-4111-8111-111111111111", accountStage: "active", roles: ["super_admin"] } };
+    mocks.serviceFrom.mockImplementation((table: string) => {
+      const result = table === "profiles"
+        ? { data: { id: "33333333-3333-4333-8333-333333333333", status: "active" }, error: null }
+        : { data: [{ role: "coach" }], error: null };
+      const builder = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), maybeSingle: vi.fn(async () => result), then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve) };
+      return builder;
+    });
+    mocks.rpc.mockResolvedValue({ data: { ok: false, code: "not_available" }, error: null });
+    const form = new FormData();
+    form.set("targetProfileId", "33333333-3333-4333-8333-333333333333");
+    form.set("workspace", "coach");
+
+    await startViewAsUser(form);
+
+    expect(mocks.setCookie).not.toHaveBeenCalled();
+    expect(mocks.setWorkspace).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("does not activate application impersonation when database session creation throws", async () => {
+    mocks.actor = { actorSessionId: "session-1", identity: { id: "11111111-1111-4111-8111-111111111111", accountStage: "active", roles: ["super_admin"] } };
+    mocks.serviceFrom.mockImplementation((table: string) => {
+      const result = table === "profiles"
+        ? { data: { id: "33333333-3333-4333-8333-333333333333", status: "active" }, error: null }
+        : { data: [{ role: "coach" }], error: null };
+      const builder = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), maybeSingle: vi.fn(async () => result), then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve) };
+      return builder;
+    });
+    mocks.rpc.mockRejectedValueOnce(new Error("database session unavailable"));
+    const form = new FormData();
+    form.set("targetProfileId", "33333333-3333-4333-8333-333333333333");
+    form.set("workspace", "coach");
+
+    await expect(startViewAsUser(form)).rejects.toThrow("database session unavailable");
+
+    expect(mocks.setCookie).not.toHaveBeenCalled();
+    expect(mocks.setWorkspace).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("ends the newly started database session if application cookie activation fails", async () => {
+    mocks.actor = { actorSessionId: "session-1", identity: { id: "11111111-1111-4111-8111-111111111111", accountStage: "active", roles: ["super_admin"] } };
+    mocks.serviceFrom.mockImplementation((table: string) => {
+      const result = table === "profiles"
+        ? { data: { id: "33333333-3333-4333-8333-333333333333", status: "active" }, error: null }
+        : { data: [{ role: "coach" }], error: null };
+      const builder = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), maybeSingle: vi.fn(async () => result), then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve) };
+      return builder;
+    });
+    mocks.setCookie.mockRejectedValue(new Error("cookie write failed"));
+    const form = new FormData();
+    form.set("targetProfileId", "33333333-3333-4333-8333-333333333333");
+    form.set("workspace", "coach");
+
+    await startViewAsUser(form);
+
+    expect(mocks.rpc).toHaveBeenNthCalledWith(1, "request_view_as_session", { target_subject_id: "33333333-3333-4333-8333-333333333333", target_workspace: "coach" });
+    expect(mocks.rpc).toHaveBeenNthCalledWith(2, "get_current_view_as_context");
+    expect(mocks.rpc).toHaveBeenNthCalledWith(3, "end_current_view_as_session");
+    expect(mocks.clearCookie).toHaveBeenCalledOnce();
+    expect(mocks.clearWorkspace).toHaveBeenCalledOnce();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("surfaces failed database cleanup instead of silently activating inconsistent View As state", async () => {
+    mocks.actor = { actorSessionId: "session-1", identity: { id: "11111111-1111-4111-8111-111111111111", accountStage: "active", roles: ["super_admin"] } };
+    mocks.serviceFrom.mockImplementation((table: string) => {
+      const result = table === "profiles"
+        ? { data: { id: "33333333-3333-4333-8333-333333333333", status: "active" }, error: null }
+        : { data: [{ role: "coach" }], error: null };
+      const builder = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), maybeSingle: vi.fn(async () => result), then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve) };
+      return builder;
+    });
+    mocks.setCookie.mockRejectedValue(new Error("cookie write failed"));
+    mocks.rpc
+      .mockResolvedValueOnce({ data: { ok: true, session_id: "db-view-session" }, error: null })
+      .mockResolvedValueOnce({ data: { actorProfileId: "actor", subjectProfileId: "subject" }, error: null })
+      .mockResolvedValueOnce({ data: { ok: false }, error: null });
+    const form = new FormData();
+    form.set("targetProfileId", "33333333-3333-4333-8333-333333333333");
+    form.set("workspace", "coach");
+
+    await expect(startViewAsUser(form)).rejects.toThrow("database session could not be ended");
+
+    expect(mocks.clearCookie).not.toHaveBeenCalled();
+    expect(mocks.clearWorkspace).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("leaves application impersonation active when database session termination fails", async () => {
+    mocks.rpc.mockResolvedValue({ data: { ok: false, code: "not_available" }, error: null });
+
+    await endViewAsUser();
+
+    expect(mocks.clearCookie).not.toHaveBeenCalled();
+    expect(mocks.clearWorkspace).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 });

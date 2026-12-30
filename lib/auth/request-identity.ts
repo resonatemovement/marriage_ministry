@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 
 import { getActorIdentityContext, loadIdentity } from "./identity";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role";
+import { getCurrentViewAsDatabaseContext } from "@/features/auth/view-as-session";
 
 export const IMPERSONATION_COOKIE_NAME = "resonate-view-as";
 export const IMPERSONATION_MAX_AGE_SECONDS = 60 * 60;
@@ -95,6 +96,15 @@ export const getRequestIdentity = cache(async () => {
   const actorEligible = actor.identity.accountStage === "active" && actor.identity.roles.includes("super_admin");
   const payloadMatchesActor = impersonationMatchesActor(payload, actor.identity.id, actor.actorSessionId);
   if (!actorEligible || !payloadMatchesActor || !payload) {
+    return { actorIdentity: actor.identity, effectiveIdentity: actor.identity, isImpersonating: false };
+  }
+
+  const databaseContext = await getCurrentViewAsDatabaseContext();
+  if (!databaseContext
+    || databaseContext.actorProfileId !== actor.identity.id
+    || databaseContext.subjectProfileId !== payload.targetUserId
+    || databaseContext.workspace !== payload.workspace
+    || databaseContext.readOnly !== true) {
     return { actorIdentity: actor.identity, effectiveIdentity: actor.identity, isImpersonating: false };
   }
 
