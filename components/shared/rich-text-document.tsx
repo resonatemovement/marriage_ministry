@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { RichTextReadOnly } from "@/features/session-builder/rich-text-editor";
 import { richTextDocumentFrameClassName, richTextDocumentTitleClassName } from "@/features/session-builder/rich-text-formatting";
 
-export const materialDocumentCanvasContainerClassName = "mx-auto w-full max-w-[1100px]";
+export const materialDocumentCanvasContainerClassName = "mx-auto w-full min-w-0 max-w-[1100px]";
 
 export function RichTextDocument({ title, content, className, presentation = "material" }: {
   title: string | null;

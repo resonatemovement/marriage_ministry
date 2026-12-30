@@ -74,7 +74,7 @@ describe("Session Material Preview", () => {
     const markup = render([page("p1", "Communication and Expectations", "Staged Page text"), page("p2", "Second Page", "Second staged text")]);
     expect(markup).toContain("Page 1 of 2");
     expect(markup).toContain("Communication and Expectations");
-    expect(markup).toContain('data-document-presentation="material" class="mx-auto w-full max-w-[1100px] rounded-xl bg-material-document-canvas p-3 sm:p-5 lg:p-8"');
+    expect(markup).toContain('data-document-presentation="material" class="mx-auto w-full min-w-0 max-w-[1100px] rounded-xl bg-material-document-canvas p-3 sm:p-5 lg:p-8"');
     expect(markup).toContain('<article class="rich-text-document min-w-0 overflow-hidden rounded-lg border border-border bg-white p-5 sm:p-8 w-full shadow-sm"><div class="min-w-0 mx-auto w-full max-w-[43.333rem]">');
     expect(markup).toMatch(/<h2 class="rich-text-document-title [^"]*text-xl [^"]*">Communication and Expectations<\/h2>/);
     expect(markup).toContain('aria-label="Session Material Page" class="grid gap-5"');

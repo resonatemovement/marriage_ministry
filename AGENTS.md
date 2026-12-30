@@ -164,3 +164,9 @@ The final report must explicitly confirm that `PROJECT_STATE.md` was updated whe
 
 - `AGENTS.md` governs agent working conventions. Authoritative product and domain details remain in project docs, source code, and migrations.
 - A task-specific explicit instruction wins over this guide. When unsure, inspect existing code and documentation before inventing behavior.
+
+## Dependency installation safety
+
+- Before any dependency installation, removal, or update command, explicitly verify the intended absolute working directory and target package manifest. Never rely on the previous shell working directory.
+- Keep standalone tooling installations outside application repositories unless explicitly approved.
+- Stop affected development servers before changing application dependencies. Afterward, verify package manifests and lockfile remain as authorized and installed dependency versions match the lockfile.
