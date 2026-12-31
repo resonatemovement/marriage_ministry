@@ -136,6 +136,24 @@ Current verification commands:
 - `npm run verify:invitation-delivery`
 - `npm run verify:supervision`
 
+## Process Management
+
+- Use explicit, appropriate timeouts for Supabase CLI and any subprocess that can run for more than a moment. Record task-owned process IDs, parent/child relationships, purpose, and expected lifetime while they run.
+- Own cleanup on success, failure, interruption, and timeout. Before reporting completion, verify all temporary task-owned processes have exited; report any process intentionally left running.
+- If a task-owned process remains unexpectedly, inspect its operation state and resource use. Prefer graceful termination only after verifying that it is safe. Escalate unresolved or unsafe termination decisions to the owner.
+- Never terminate an active migration, database transaction, or write operation solely because a timeout elapsed. First establish whether the operation is still active, what it is doing, and whether termination is safe; do not use timeout wrappers that blindly kill database work.
+- Do not use broad process-killing commands. Preserve legitimate application servers, browser sessions, and unrelated processes.
+- Process diagnostics must not expose credentials, connection strings, access tokens, environment secrets, or sensitive command arguments. Report only the process details needed to establish task ownership and cleanup.
+- The CHATGPT HANDOFF REPORT must include a **Process Management** subsection within section 5 (`Validation Results`) to preserve the required eight numbered sections. Report task-owned subprocesses, timeout protections, cleanup verification, unexpected lingering processes, intentionally retained processes, and database termination precautions. Do not report PASS while an unexpected task-owned process remains unresolved.
+
+## Efficiency and Assignment Time Budgets
+
+- Establish an explicit time budget for every assignment. Default budgets: small fixes/documentation 5–10 minutes; standard implementation 10–20 minutes; complex security/database work 15–25 minutes; exceptional investigations 20–30 minutes.
+- Make at most two attempts at the same failing approach. Before creating fixtures, verify prerequisites and safe cleanup. Prove the smallest operation works before expanding a test.
+- Persist sanitized evidence incrementally. After context compaction, reassess elapsed time, progress, and remaining scope. Do not repeat verified work without a specific justification.
+- Prefer canonical functions and existing testing tools; avoid elaborate temporary infrastructure. Stop expanding scope when the time budget is reached, but finish necessary safe cleanup before reporting.
+- Require owner approval to extend an investigation beyond its budget. Every handoff reports elapsed time, retries, completed scope, and deferred scope.
+
 ## Git and Task Discipline
 
 - Stay on the branch specified by the task. Do not create, merge, delete, commit, push, deploy, or touch PROD unless explicitly asked.

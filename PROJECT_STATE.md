@@ -5910,8 +5910,400 @@ A fresh full audit still reports 17 development/test package records: 10 moderat
 
 The zero-result production audit clears this dependency-remediation scope for the deployed app, but does not certify CI safety or waive the separate security gates. No React change is needed. No additional package change was made during this acceptance.
 
+## E15.3B — Focused permissions and configuration acceptance — December 30, 2026
+
+### Baseline and scope
+
+Verified the repository at `/Users/rodrozin/Sites/marriage_ministry`, branch `fix/pre-production-security`, HEAD `15ff7476c6d6a75f043aeeeaec4a7a1264b7a912`, clean worktree before this documentation update, and eight preserved stashes. The local application remained available: the existing Next process was listening on port 3000 and `/login` returned HTTP 200. The Supabase linked project reference is DEV `lctkqjjkhpyootwvttvj`. Dependency remediation remains closed; it was not reopened. This task performed no app, database, Auth, email, hosted-configuration, migration, or deployment mutation.
+
+### Read-only DEV database evidence
+
+Ran `supabase db query --linked --project-ref lctkqjjkhpyootwvttvj --file /tmp/e15_3b_permissions_readonly.sql --output-format json`. The SQL opened an explicit `READ ONLY` transaction, confirmed `transaction_read_only = on`, queried catalogs only, and rolled back. The database was `postgres`, execution identity `postgres`; no counseling content or user contact data was selected. An initial CLI invocation omitted `--linked` and was rejected before query execution; the corrected command above succeeded. The PostgREST exposed-schema setting was not available through this database setting (`pgrst.db_schemas` returned null), so catalog access does not establish what the hosted Data API exposes.
+
+The inspected set contained 52 public/private tables and 66 policies on 43 tables. Every inspected public sensitive table had RLS enabled, and the catalog review found no unconditional `USING true` or `WITH CHECK true` policy among those 66. The sole RLS-disabled table in the set, `private.profile_gender_change_context`, has no effective anon or authenticated table privileges. No anon table privileges were found in the inspected set. Policy expressions sampled and reviewed use profile ownership and case, Couple, team, campus, role, or assessment authorization helpers; this is catalog evidence, not a complete authenticated runtime proof of all policy combinations.
+
+All 145 inspected private `SECURITY DEFINER` functions had an explicit function `search_path` configuration. The seven signatures hardened in E15.2A.2 retain the approved execution-grant state in the current catalog. However, a separate set of seven functions still inherits effective anon execution from `PUBLIC`:
+
+| Installed signature | Current classification | Evidence / next action |
+| --- | --- | --- |
+| `private.cancel_queued_manual_onboarding_reminders()` | Trigger-only; excessive inherited grant, no direct PostgREST function path identified | Retain trigger execution; revoke inherited direct execution as grant hygiene if an approved narrow hardening change is made. |
+| `private.current_user_can_manage_counseling_case(uuid)` | Scoped policy helper; anon cannot use `private` because anon lacks schema USAGE; authenticated direct exposure depends on Data API schema exposure | Its result is based on `auth.uid()` and active role/assignment/campus scope. Verify `private` is not exposed; otherwise revoke direct anon/authenticated execution while preserving owner/RLS-helper calls. |
+| `private.current_user_oversees_campus(uuid)` | Scoped policy helper; same schema-exposure caveat | It returns a role/campus-scoped boolean. Verify schema exposure; then consider the same narrow grant cleanup. |
+| `private.enforce_campus_lead_team_membership()` | Trigger-only; excessive inherited grant, no direct PostgREST function path identified | Preserve trigger operation; revoke inherited direct execution as grant hygiene if separately approved. |
+| `private.seed_campus_lead_scope()` | Trigger-only; excessive inherited grant, no direct PostgREST function path identified | Preserve trigger operation; revoke inherited direct execution as grant hygiene if separately approved. |
+| `private.set_staff_membership_position()` | Trigger-only; excessive inherited grant, no direct PostgREST function path identified | Preserve trigger operation; revoke inherited direct execution as grant hygiene if separately approved. |
+| `private.validate_campus_lead_coach_assignment()` | Trigger-only; excessive inherited grant, no direct PostgREST function path identified | Preserve trigger operation; revoke inherited direct execution as grant hygiene if separately approved. |
+
+`anon` lacks `USAGE` on `private`; `authenticated` has it. The trigger functions have no identified callable public wrapper and are invoked by triggers. No confirmed unauthorized data exposure or mutation was established from this catalog inspection. The current-user helpers are not confirmed exposed because the hosted exposed-schema setting remains inaccessible; their PUBLIC grants are still unnecessary and should be dispositioned before Production. A separate higher-risk item is `private.invitation_auth_email_exists(text)`: it is `SECURITY DEFINER`, has an `auth` search path, and authenticated EXECUTE plus private-schema USAGE. Source search found only internal calls from security-definer invitation RPCs, not an application direct `.rpc` call. If `private` is exposed through PostgREST, this could reveal whether an Auth email exists; exposure was not verified, so this is a conditional risk, not a confirmed public vulnerability. Smallest safe follow-up is confirm `private` is excluded from Data API schemas; if it is exposed, remove direct authenticated execution from this helper while preserving its internal security-definer caller path.
+
+### View As server-action protection
+
+Source inspection confirmed the existing server-action pattern: `updateCounselingTeamAvailability` calls `viewAsWriteBlockMessage()` before validating its input or invoking the database RPC. The shared guard resolves trusted request identity and fails closed if it cannot verify the View As state. This supports the expected server-side guard placement but is not an actual denial test. No active View As context was available. Starting/ending one creates database View As session/audit state and is outside this task's no-database-mutations restriction. No action was invoked, even with a nonexistent identifier. Exact remaining requirement: authorize one normal View As start/end lifecycle (session and associated audit rows only) or provide an already active test context, then invoke a harmless, non-record-targeting server action and confirm the denial before any downstream RPC. Keep the previously owner-verified independent-session behavior; actual server-action denial remains a Production gate.
+
+### Vercel and Auth configuration
+
+Read-only Vercel MCP metadata confirmed project `marriage-ministry-dev`, ID `prj_J5QbuVHBVRyQeq78Qd6G9HmJFbVt`. Environment values were not decrypted or printed. Metadata included `NEXT_PUBLIC_SUPABASE_URL` for Preview and Production, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `CRON_SECRET`, and notification sender settings for the DEV project's Production target. `ONBOARDING_REMINDER_DEV_ALLOWED_RECIPIENTS` and `ONBOARDING_REMINDER_DEV_SAFETY_MODE` are listed for that target; the canonical `DEV_EMAIL_TEST_MODE` and `PREVIEW_EMAIL_TEST_MODE` names were absent from the inspected metadata. No recipient allowlist was listed for Preview. The routing policy requires the DEV/Preview test-mode flags, approved recipient allowlist, and exact Vercel/Supabase identity. Therefore app email delivery in these hosted targets is expected to fail closed under the inspected metadata; delivery availability is not verified. This is a confirmed configuration gap for usable, controlled DEV/Preview app email, not evidence of an unsafe open recipient route. Production identity variables' presence/value and effective routing were not established. No secret value was exposed.
+
+#### Owner-provided DEV dashboard evidence — December 30, 2026
+
+The owner inspected the Supabase Marriage Ministry DEV dashboard and provided screenshots. The selected project was DEV `lctkqjjkhpyootwvttvj`. Data API exposed schemas were `graphql_public` and `public`; `private` was not exposed. This resolves the conditional PostgREST exposure concern for `private.current_user_can_manage_counseling_case`, `private.current_user_oversees_campus`, and `private.invitation_auth_email_exists`: despite their database grants, they are not reachable through the configured Data API schema exposure. It does not remove the grant-hygiene concern for the seven functions listed above.
+
+The screenshots showed Custom SMTP enabled with sender `no-reply@auth.resonatemovement.org`, sender name `Resonate Marriage Ministry`, host `smtp.resend.com`, and port `465`. This confirms the observed SMTP settings only. It does not prove successful delivery, secure credential validity, or recipient enforcement for public Auth requests.
+
+No existing authenticated Supabase dashboard session or browser-control MCP was available to inspect additional settings. The dedicated Playwright directory contains only its existing Marriage Ministry app profile; no new profile was created and no browser credential/session files were inspected. Consequently Auth Hooks, Send Email hook or equivalent recipient restriction, Site URL, additional redirect URLs, public signup/Auth endpoint settings, and effective direct-public-Auth recipient enforcement remain unverified. Do not infer enforcement from SMTP configuration. Smallest next step is one read-only owner dashboard review in DEV Authentication → Hooks, URL Configuration, and the relevant public signup/Auth settings. If no recipient-enforcement hook or equivalent control is configured, direct public Auth endpoint restrictions remain a Production blocker and require a separately approved platform-supported control.
+
+Existing cron scheduling evidence was reused rather than rerun: the repository Vercel config only declares the daily keep-alive cron, while previously documented Supabase scheduling evidence covers application jobs. E15.3B did not verify current job execution, failure monitoring, cron secret validity, or hosted Auth configuration. Vercel metadata confirms the `CRON_SECRET` name is configured for the DEV project's Production target, not that its value matches the deployed job or is valid.
+
+### Reused evidence, outstanding gates, and next order
+
+No broad security suite, migration contract, authenticated mutation test, or concurrency test was rerun. Reused evidence includes E14's 39 files / 225 tests (zero failures/skips), the historical migration-ledger comparison, successful role-scoped runtime contracts, E15.2A.2 private-function grant rehearsal/application evidence, prior View As independent-session browser acceptance, private Realtime policy metadata, and E12/E13 documented owner browser results. No new runtime assertions were executed in E15.3B.
+
+No confirmed unauthorized vulnerability was found in this focused inspection. The following mandatory gates remain open:
+
+1. **Owner, Supabase DEV dashboard:** Schema exposure and SMTP settings are recorded above; do not repeat those checks. Review Authentication → Hooks, URL Configuration, and public signup/Auth settings only. Report hook names/status and Site URL/allowed redirects without secrets. Do not invoke Auth endpoints. If no platform recipient-enforcement hook or equivalent is present, direct public Auth recipient restrictions remain a Production blocker and require a separately approved supported control.
+2. **Owner, Vercel `marriage-ministry-dev`:** In Settings → Environment Variables, provide variable names and target scopes only. Confirm or separately authorize the required DEV/Preview mode flags and allowlist for controlled test recipients; verify Supabase identity variables and production-recipient identity safeguards without showing values. Preview currently lacks allowlist metadata and the canonical mode flags were not found. Verify the separate Production project only through a later explicitly authorized, read-only review.
+3. **E15.3C, authorized test execution:** First run genuinely concurrent Counselor Team membership and Homework completion/delivery-claim tests using isolated synthetic fixtures and independent database sessions, with worker isolation and bounded cleanup. Then perform the actual View As server-action denial with the narrow authorization described above. Preserve concurrency and fixture-dependent checks for E15.3C; no concurrency was attempted here.
+4. **Release closeout:** Complete remaining sensitive RPC/table-grant coverage, recipient-scoped private Realtime authorization gaps, and five skipped PDF content acceptance checks. Keep calendar integration, backup/recovery, monitoring, deployment sequencing, final regression, and explicit owner authorization before Production as existing gates.
+
+`PROJECT_STATE.md` is updated with E15.3B evidence and these gates. Only this documentation file changed. No commit, push, deployment, hosted change, Auth operation, email, application change, or database mutation occurred.
+
+## E15.3B hosted DEV email correction and Auth access — December 31, 2026
+
+Verified branch `fix/pre-production-security`, HEAD `15ff7476c6d6a75f043aeeeaec4a7a1264b7a912`, retained prior project-state edits, eight stashes, and local `/login` HTTP 200. No dependency remediation was reopened.
+
+### Hosted DEV app email routing
+
+The Vercel management integration confirmed project `marriage-ministry-dev` (`prj_J5QbuVHBVRyQeq78Qd6G9HmJFbVt`) and existing `NEXT_PUBLIC_SUPABASE_URL` matching DEV `lctkqjjkhpyootwvttvj` in the Preview and Production targets. The existing `ONBOARDING_REMINDER_DEV_ALLOWED_RECIPIENTS` remains scoped to the DEV project's Production target; its two entries passed the canonical Mailinator allowlist syntax check. Their values were not shown. The legacy `ONBOARDING_REMINDER_DEV_SAFETY_MODE` remains unchanged.
+
+Before the change, source review confirmed `DEV_EMAIL_TEST_MODE` must equal the exact string `true`, and `routeEmailRecipients` separately requires every intended recipient to be present in the canonical allowlist for `deployed_dev`. A missing or invalid allowlist blocks delivery; enabling the flag cannot authorize unrestricted recipients. The DEV deployment is classified only when Vercel identifies the expected project, Supabase URL matches the exact DEV ref, and `VERCEL_GIT_COMMIT_REF` is `main`. Production routing separately requires explicit Production project/ref identity variables. No Preview mode or allowlist was added.
+
+Added only `DEV_EMAIL_TEST_MODE=true` as an encrypted Vercel variable on the **Production target within `marriage-ministry-dev`**. A read-only follow-up verified the saved key, exact non-secret value, encrypted variable type, and target scope. This setting is not actual Marriage Ministry Production. The existing safety flag and allowlist were not altered. No email was sent. The variable is saved configuration only and is not active in an already-created deployment. A new DEV deployment using the expected `main` branch is required for Vercel to inject it; no redeployment was performed or authorized in this task. The effective deployed identity and a mocked post-deployment routing check remain required before considering controlled delivery operational.
+
+### Supabase Auth management access
+
+The existing Supabase CLI login can perform `config pull --dry-run` for the DEV project, but that CLI preview covers only a subset of Auth settings and omits Auth Hooks, full provider state, and public signup policy. No connected Supabase MCP or authenticated dashboard session is available. Supabase documents `GET /v1/projects/{ref}/config/auth` as requiring `auth:read` / `auth_config_read`; the existing CLI session does not expose a supported sanitized way to invoke that endpoint, and the Vercel connection has no Supabase management permission. No credentials were extracted and no access token or expanded permission was requested or created.
+
+The exact next owner action is to grant the existing authorized management integration or provide a read-only Supabase Management API client with `auth_config_read` for project `lctkqjjkhpyootwvttvj`. Then inspect only hook names/enabled state, Send Email hook configuration, email provider/public signup settings, and the existing Auth configuration. Do not expose hook secrets. Do not repeat the already verified exposed schemas or SMTP settings. Until that read completes, public Auth email recipient enforcement remains unverified and a mandatory Production gate.
+
+If no platform recipient enforcement exists, a Send Email Hook is a supported candidate but would take over Auth message delivery instead of SMTP. Any future proposal must preserve Supabase-generated tokens, invitation correction and old-token invalidation, activation, password recovery, secure email changes, and Resend-only delivery, then pass non-delivering recipient-policy tests and controlled Auth lifecycle acceptance. No Auth setting or hook was changed here.
+
+### Current disposition and next action
+
+The DEV app email routing flag correction is **saved and verified**, but requires a new DEV deployment before it can affect runtime. Preview remains disabled and fail closed. Auth Hooks/public Auth recipient enforcement remain blocked solely by missing `auth_config_read` management access. Smallest next action: obtain that scoped read permission, complete the sanitized Auth configuration review, and separately authorize a DEV deployment when ready to verify the saved mode flag. No email, Auth request, database mutation, migration, application edit, Production access, commit, or push occurred. Vercel configuration is the only hosted setting changed.
+
+E15.3B hosted-configuration follow-up adds only owner-observed DEV Data API and SMTP dashboard evidence. No further Vercel metadata request was needed; previously inspected project/environment metadata remains the basis for the Vercel findings above. No dashboard setting was changed.
+
+## E15.3C.1 — Authenticated View As mutation denial — December 31, 2026
+
+Verified branch `fix/pre-production-security`, HEAD `15ff7476c6d6a75f043aeeeaec4a7a1264b7a912`, existing project-state changes preserved, eight stashes, and local `/login` HTTP 200. The existing Keychain alias reported `ENROLLED`; the standalone headless harness authenticated the Super Admin, verified the role and DEV Supabase project, and read `/dashboard` successfully at 390, 768, and 1440 pixel viewports. It reported a sanitized console marker. No authenticated action test was performed.
+
+The harness's persistent interactive profile opened the public landing page, not an existing authenticated session. Its documented interactive REPL has no command for starting View As and does not expose a safe way to submit an arbitrary argument to a server action. The authenticated automatic runner is headless and closes its contexts after route checks; it does not expose interactive View As or action invocation. I attempted to close the harness-owned interactive process with `quit`; the REPL exited with `ReferenceError: stopInput is not defined`. A process check found no remaining Chrome process for that harness profile. No other browser process was closed. This is a harness control limitation, not an application result.
+
+The representative boundary identified is `updateCounselingTeamAvailability(teamId, acceptingNewCouples)` in `features/counseling-sessions/team-availability-actions.ts`. It calls `viewAsWriteBlockMessage()` before input validation and before the RPC. A safe denial probe would submit a malformed/nonexistent UUID and a boolean while an authenticated View As session is active: a correct guard must return the View As block message before the UUID validation result; if the guard failed, the malformed UUID is rejected before Supabase RPC and cannot mutate a real team. The available harness cannot invoke that action with this controlled payload. Therefore actor/effective-subject context, active DB View As context, authorized read during that session, and actual action denial were not established in this task. Status is **PARTIAL / BLOCKED for the required runtime acceptance**, not PASS.
+
+Executed focused tests: `npx vitest run features/counseling-sessions/team-availability-actions.test.ts features/auth/view-as-privileged-write-coverage.test.ts features/auth/view-as-session.test.ts` — 3 files, **9 passed, 0 failed, 0 skipped**. These remain automated tests, not authenticated runtime evidence.
+
+After the browser attempt, a linked DEV catalog-only query ran inside `BEGIN TRANSACTION READ ONLY` and confirmed `transaction_read_only = on`; it returned **0 active View As sessions** (9 total historical sessions). No View As session was started, so no session cleanup was needed. No business record, notification, email, or Auth account was changed. `git diff --check` passed. The smallest next action is to authorize a temporary harness capability that reuses the authenticated context, starts View As through the normal UI, invokes this existing server action once with the malformed UUID, verifies the guard response and no RPC, then ends the same session and confirms zero active sessions. Do not infer server-action denial from UI controls or these focused tests.
+
+### E15.3C.1B expedited follow-up — December 31, 2026
+
+Rechecked the required branch/HEAD, DEV ref, existing documentation edit, eight stashes, and local `/login` HTTP 200. Reused the existing Keychain alias and headless browser harness: Super Admin authenticated, the role and DEV project were verified, and `/dashboard` returned HTTP 200 at 390, 768, and 1440px. The harness closes its headless context after route checks. The existing interactive profile is not authenticated; its REPL supports navigation and UI inspection but exposes no action-argument invocation. Its `quit` path threw a `stopInput` ReferenceError; process inspection confirmed its Chrome process exited.
+
+The proposed malformed-UUID probe is fail-safe at the action implementation boundary: `updateCounselingTeamAvailability` calls the View As guard first, then rejects malformed UUIDs before creating a Supabase client or RPC call. The available harness cannot maintain the authenticated headless context while starting View As through the normal UI and intercepting the toggle's server-action request to replace its team ID with a malformed value. A temporary outside-repository script would need to adapt the harness's private credential/login path and add action request interception, which is not an existing capability. The task directs us to stop if safe invocation is unavailable, so no such script, View As session, or server action was created or called. This remains **BLOCKED for actual runtime denial**, not a pass.
+
+A current linked DEV catalog-only query used `BEGIN TRANSACTION READ ONLY`, confirmed read-only mode, and returned **0 active database View As sessions**. No test session was started, so no session needed ending. No business records, notifications, emails, or Auth accounts changed. Existing focused tests and source evidence were not repeated. The smallest next step is a narrowly scoped, disposable probe that uses the authenticated Playwright flow, starts View As normally, sends exactly one malformed-UUID action request, verifies the guard response and absence of any RPC, then ends the session and confirms zero active sessions. Remove the temporary probe afterward; no general harness expansion is required.
+
 #### Validation and checkpoint
 
 Reused the completed post-update validation without rerunning suites because neither dependencies nor application source changed: TypeScript passed; full ESLint passed; the full regression run was **420 files passed, 1 skipped; 2,584 tests passed, 5 skipped, 0 failed**; and the Next 16.4.5 production build passed. The five skipped tests remain the approved PDF-content acceptance checks. In this assignment, the focused browser checks above, a fresh `npm audit --omit=dev` (0 findings), a fresh full audit (17 dev/test records), installed/locked version checks, and `git diff --check` were completed.
 
 The three reviewed candidate files are `package.json`, `package-lock.json`, and `PROJECT_STATE.md`. The conditional local checkpoint is the next action; no push or merge is authorized. The application remains available on port 3000. Remaining Production gates include platform-level public Auth recipient enforcement, hosted DEV/Preview/Production identity and email-routing verification, security/concurrency acceptance, recovery/monitoring readiness, calendar integration review where applicable, CI trust-boundary verification for the development advisories, and explicit owner authorization before Production operations.
+
+## E15.3B hosted configuration escalation — December 31, 2026
+
+Read-only baseline: branch `fix/pre-production-security`, HEAD `15ff7476c6d6a75f043aeeeaec4a7a1264b7a912`, existing `PROJECT_STATE.md` edits preserved, eight original stashes present, and local `/login` HTTP 200. Dependency remediation was not reopened. The target was Supabase DEV `lctkqjjkhpyootwvttvj`; the Vercel target was `marriage-ministry-dev` (`prj_J5QbuVHBVRyQeq78Qd6G9HmJFbVt`), whose Vercel **Production** environment is still the DEV application, not the separate Marriage Ministry Production infrastructure.
+
+### Authorized access and evidence
+
+- The installed Supabase CLI's `config pull --dry-run --project-ref lctkqjjkhpyootwvttvj --output-format json` used its existing management login and made no local or remote configuration write. Because the repository has no `supabase/config.toml`, the successful preview used a minimal temporary config under `/tmp/e15_config_preview` and `--workdir` there. Output was parsed in process and only selected non-secret fields were displayed. The CLI preview exposes a subset of hosted Auth config; it did not expose hooks, provider inventory or public signup policy.
+- The existing Vercel MCP connection read `get_project`, filtered environment metadata, and individual DEV URL, legacy safety-mode and allowlist variables. Secret values and recipient addresses were not printed. The standalone application browser profile did not supply an authenticated Supabase management dashboard session. No Supabase MCP or browser-control MCP was connected. Official Supabase Management API documentation identifies `GET /v1/projects/{ref}/config/auth` with `auth:read` or `auth_config_read`; no authorized tool here injects the existing management credential into arbitrary read-only API calls without inspecting a credential store. This exact capability, rather than the project's identity, blocks the remaining Auth settings.
+- The owner-observed DEV Data API and SMTP screenshot findings dated December 30 remain valid: `public` and `graphql_public` exposed, `private` unexposed; custom Auth SMTP uses `smtp.resend.com:465` and the recorded Resonate sender. This escalation did not repeat those checks. SMTP configuration is not delivery or recipient-enforcement proof.
+
+| Gate | Classification | Actual result and remaining action |
+| --- | --- | --- |
+| DEV Auth Site URL and redirects | VERIFIED configuration | Site URL is `https://marriage-ministry-dev.vercel.app`; additional redirects are `https://marriage-ministry-dev.vercel.app/auth/invite` and `http://localhost:3000/**`. No separate Production host appeared in the returned DEV patterns. This is configuration isolation evidence, not a live callback test. |
+| Auth email confirmations | VERIFIED configuration | CLI preview reported email confirmations enabled. It did not establish whether public signups are enabled. |
+| Auth providers, public signup, hooks, Send Email hook | BLOCKED BY ACCESS | These were absent from the supported CLI preview. Inspect the DEV dashboard Authentication → Providers, Hooks, and Sign In / Providers settings, or supply an authorized Management API client with `auth_config_read`. Report only setting names and status; do not expose hook secrets. |
+| Direct public Auth recipient restrictions | RUNTIME VERIFICATION REQUIRED | No hook enforcement was observable, and no Auth request was made. Application preflight does not cover direct public Auth endpoints. A hosted control must be confirmed, then tested under separately approved non-delivering conditions before Production. If none exists, this is a Production release blocker. |
+| Vercel project and DEV Supabase targeting | VERIFIED configuration | `marriage-ministry-dev` project identity matched the canonical routing policy. Its `NEXT_PUBLIC_SUPABASE_URL` for Preview and the DEV project's Production target matched DEV ref `lctkqjjkhpyootwvttvj`; no URL value was printed. Deployment Git branch and effective runtime-generated Vercel variables were not verified. |
+| DEV project's Production target email routing | CONFIRMED MISCONFIGURATION for intended controlled delivery | `ONBOARDING_REMINDER_DEV_ALLOWED_RECIPIENTS` was present, nonempty and passed the canonical Mailinator syntax check for two unique recipients; the legacy `ONBOARDING_REMINDER_DEV_SAFETY_MODE` value was `true`. `RESEND_API_KEY` was present by name. Required canonical `DEV_EMAIL_TEST_MODE` was absent. The current routing policy therefore blocks application emails with `dev_email_test_mode_not_enabled` even for approved recipients. This is a fail-closed availability gap, not open recipient delivery. Smallest separately approved correction: set `DEV_EMAIL_TEST_MODE=true` only for the DEV project's Production target, then verify exact deployed identity and mocked routing before controlled live sending is authorized. |
+| Preview email routing | VERIFIED fail-closed configuration; controlled delivery unconfigured | `PREVIEW_EMAIL_TEST_MODE`, a Preview-targeted approved-recipient allowlist, and Preview-targeted `RESEND_API_KEY` were absent from the inspected metadata. The canonical policy blocks Preview without explicit mode and allowlist; Preview provider delivery is also not configured. If controlled Preview delivery is required, separately approve the exact Preview mode, allowlist and provider scope. Otherwise retain the fail-closed state. |
+| Actual Resend/Auth delivery and Production identity | RUNTIME VERIFICATION REQUIRED | No email, Auth request or Production access occurred. Separate Production project values and deployment behavior remain release gates. |
+
+Supabase's [Send Email Hook documentation](https://supabase.com/docs/guides/auth/auth-hooks/send-email-hook) says an enabled hook handles Auth email **instead of** SMTP. If hosted controls do not already restrict public Auth recipients, a Send Email Hook with recipient checks is a supported candidate, but adopting it would replace the approved SMTP delivery path and requires separate owner approval, implementation and integration verification. It must preserve Supabase token creation and verification, invitation rotation/correction, activation, recovery, password reset enumeration protection, secure email change recipients, existing templates and Resend-only delivery. Disabling public signup alone would not establish restrictions for existing-account recovery or email changes. No hook or Auth configuration was changed.
+
+**Smallest next assignment:** obtain read-only DEV Auth hook/provider/signup status through an authorized management dashboard session or supported client with `auth_config_read`; then prepare only the confirmed missing platform enforcement and DEV email-mode configuration for separate approval. Do not perform an email or Auth runtime test until recipient controls and an isolated test plan are approved. Existing E15.3C concurrency, View As server-action denial, backup/recovery, monitoring and final Production authorization gates remain open. This escalation changed documentation only and executed no migration, database mutation, Auth operation, provider call, hosted write, commit, push or deployment.
+
+## E15.3C.2 — Invitation credential invalidation — December 31, 2026
+
+Verified branch `fix/pre-production-security`, HEAD `15ff7476c6d6a75f043aeeeaec4a7a1264b7a912`, preserved existing `PROJECT_STATE.md` changes, eight stashes, DEV ref `lctkqjjkhpyootwvttvj`, and local `/login` HTTP 200.
+
+Preflight inspected the actual `correctPendingInvitationAuthIdentity` implementation in `features/people/invitation-delivery.ts`. It checks the canonical `authEmailRecipientAllowed(newEmail)` before any Auth lookup or update; after that it updates the same Auth user ID and calls Supabase Admin `generateLink({type: "recovery"})`, which generates a credential without sending an email. The enclosing `editPendingInvitation` action is not safe for this test because after correction it records delivery and invokes the real activation-delivery flow. That action was not called.
+
+**BLOCKED before fixture creation.** This assignment requires reserved `.invalid` addresses, but the canonical `authEmailRecipientAllowed` path parses the existing DEV allowlist using `parseEmailTestRecipientAllowlist`, which accepts only Mailinator addresses and rejects `.invalid`. Calling the canonical correction helper with the required synthetic address would return `routing_blocked` before exercising Auth credential rotation. Bypassing the policy or replacing the actual helper with a mock would violate this assignment. No Auth identity, invitation, profile, token, or other fixture was created; no credential was generated; no email, notification, provider request, or database write occurred. There are no test fixtures to clean up.
+
+The smallest safe next decision is either approve a narrowly scoped test seam that allows an isolated `.invalid` recipient only in the correction verifier without weakening production routing, or authorize use of a preapproved DEV Mailinator test recipient for this credential-only test. Until then, original-credential rejection and replacement-credential acceptance remain unverified. No application or harness code was changed and no tests were repeated.
+
+## S01 — View As and private Realtime security acceptance — December 31, 2026
+
+Verified branch `fix/pre-production-security`, HEAD `15ff7476c6d6a75f043aeeeaec4a7a1264b7a912`, Supabase DEV project `lctkqjjkhpyootwvttvj`, eight preserved stashes, and local `/login` HTTP 200. The existing app remained running. Only this project-state document was changed for S01.
+
+### Actual authenticated View As/server-action results
+
+Used a temporary mode-0600 Playwright script outside the repository and existing DEV Super Admin and Coach identities. The script used the normal login and View As UI, retained one authenticated context, and captured a real Next.js server-action request generated by the existing availability switch. Before either request reached the app, it replaced the target team UUID with the all-zero malformed UUID. This made the direct-login comparison non-mutating as well.
+
+- Direct Coach action: HTTP 200; the malformed-input action returned without invoking `set_my_counseling_team_availability` (zero RPC requests).
+- During normal Super Admin → Coach View As: the banner identified the Super Admin actor and Coach effective subject; `/workspace` returned HTTP 200; one database-backed View As session was active.
+- Replayed actual action request under that active View As context: HTTP 200 with the canonical “Changes are disabled while viewing as another user.” guard response. No validation response was returned and no availability RPC was invoked (RPC count remained zero). This confirms the action guard ran before malformed-input validation and before a database mutation path.
+- Ended View As using the normal UI. The dashboard returned in the Super Admin context; the read-only DEV session query found zero active View As sessions. No business records, notification state, or email delivery were changed or generated.
+- Captured browser WebSocket frames while the View As workspace loaded and refreshed. The application emitted zero private notification or `in-app-notifications` topic joins while impersonating, confirming it did not establish a mutable notification feed in this flow.
+
+### Actual private Realtime authorization results
+
+Used independent authenticated Supabase clients for existing DEV Super Admin, Coach and Counselor identities. These were real channel subscription responses, not mocks or SQL-context simulations. Each channel was removed and each client signed out after its result. No business event was generated.
+
+| Authenticated identity and topic scope | Runtime result | Interpretation |
+| --- | --- | --- |
+| Super Admin → own `people:notification` topic | `SUBSCRIBED` | Own recipient topic accepted. |
+| Coach → own `people:notification` topic | `SUBSCRIBED` | Own recipient topic accepted. |
+| Counselor → own `people:notification` topic | `SUBSCRIBED` | Own recipient topic accepted. |
+| Coach → Super Admin `people:notification` topic | `CHANNEL_ERROR` | Cross-recipient topic denied. |
+| Unauthenticated client → Super Admin notification topic | `CHANNEL_ERROR` | Unauthenticated topic denied. |
+| Super Admin → `people:admin` topic | `SUBSCRIBED` | Admin topic accepted for Super Admin. |
+| Coach → own `people:team` topic | `SUBSCRIBED` | Own operational-team topic accepted. |
+| Coach → actively supervised Counselor team topic | `SUBSCRIBED` | Team access matched a read-only query confirming the active supervision relationship. |
+| Coach → another active Counselor team with no active supervision relationship | `CHANNEL_ERROR` | Unrelated team topic denied. |
+
+The team topics are the applicable private staff workspace scope. No dedicated private Case topic was identified in the existing topic implementation; Case invalidations use the authorized team/campus scopes. These subscription checks establish authorization outcomes only, not delivery, recipient fan-out, or concurrent membership behavior.
+
+### Cleanup and remaining release gates
+
+All temporary S01 scripts and SQL lived under `/tmp`, were mode-restricted, and are removed after this verification. No credentials, tokens, or topic identifiers were included in the recorded output. A final explicit read-only DEV query returned `active_sessions = 0`; all Playwright-owned browser contexts/processes and Realtime channels were closed. No new migrations, application changes, test-suite runs, Auth-account changes, business-record mutations, emails, commits, pushes, or deployments occurred. `git diff --check` passed.
+
+S01 passes for the actual server-action denial, app View As notification-feed omission, and tested private Realtime topic authorization cases above. It does not close other E15 gates: genuine Counselor Team and Homework delivery concurrency, actual invitation credential invalidation, full hosted Auth recipient enforcement/configuration, the five PDF content-acceptance checks, backup/recovery/monitoring and Production sequencing, or final owner-authorized Production acceptance. No broad regression suite was rerun because this assignment changed documentation only.
+
+## S02 — Invitation credential invalidation — December 31, 2026
+
+**BLOCKED before fixture creation.** Verified branch `fix/pre-production-security`, HEAD `15ff7476c6d6a75f043aeeeaec4a7a1264b7a912`, DEV project `lctkqjjkhpyootwvttvj`, and preserved the existing worktree and eight stashes. `/login` remained HTTP 200.
+
+Reviewed the canonical `correctPendingInvitationAuthIdentity` implementation and its recipient preflight. The helper checks the approved DEV email route before Auth reads or writes, then updates the same Auth user and generates a replacement recovery link without sending an email. The enclosing invitation edit action remains unsuitable because it can trigger activation delivery.
+
+A single explicit `READ ONLY` DEV query inspected the two canonical allowlisted addresses without returning or logging their values. Both addresses were already associated with Auth identities, profiles, group memberships, and invitation records; neither currently had a pending invitation. They are existing identities and are not eligible disposable fixtures. No Auth identity, invitation, profile, credential, or other fixture was created or changed. No Auth link was generated, no email or notification was sent, and no provider was called.
+
+Minimum next authorization: provide or approve two new disposable Mailinator addresses, confirm they are not associated with any existing Auth identity, invitation, profile, or business record, and separately authorize adding only those addresses to the existing canonical DEV allowlist. No fixture should be created until that allowlist change is authorized and the new addresses pass the same read-only absence check. Then the credential test can use the existing non-delivery `generateLink({ type: "recovery" })` path and exact-ID cleanup without invoking an email-sending action.
+
+`git diff --check` passed. No source, dependency, migration, database, Auth, allowlist, or deployment changes were made; no commit or push occurred.
+
+## S02B — Invitation credential security — December 31, 2026
+
+**BLOCKED before allowlist changes or fixture creation.** Verified the existing branch/HEAD and DEV target from S02. Reused the earlier read-only preflight: both current DEV allowlist addresses are associated with existing Auth users, profiles, group memberships, and invitations, so neither is disposable. No new address was added to the allowlist and the local allowlist configuration was left byte-for-byte untouched.
+
+The correction helper itself is canonical and performs non-delivering Auth identity update plus recovery-link generation, but it begins with `assertViewAsWritesAllowed()`, which calls `getRequestIdentity()` and depends on Next request-scoped cookies. Its only existing application caller is `editPendingInvitation`; after successful correction that action continues into activation delivery. This task explicitly prohibits invoking that enclosing email-sending action, and prohibits application source changes or a permanent test seam. A standalone call cannot provide the real Next request context, while mocking the guard would no longer test canonical runtime behavior. Therefore there is no currently permitted supported entry point to execute the actual helper without either an email-capable action or an application-side test seam.
+
+No Auth identity, invitation, profile, credential, session, or other fixture was created or modified; no recovery credential was generated; no external email or notification was sent. Original credential rejection, replacement credential acceptance, identity preservation after correction, and exact-ID fixture cleanup remain untested.
+
+Smallest next authorization: approve one narrowly scoped, non-delivering DEV server action or equivalent application test seam that invokes `correctPendingInvitationAuthIdentity` within a genuine authenticated Next request context and does not proceed to activation delivery. Alternatively, explicitly authorize the existing edit action only if its provider path can be structurally prevented before any delivery attempt. Do not add allowlist recipients or create fixtures until this execution path is approved and verified safe. No application changes were made under S02B.
+
+## S02C — Invitation credential security acceptance — December 31, 2026
+
+**PASS for credential invalidation and identity association.** Verified branch `fix/pre-production-security`, HEAD `15ff7476c6d6a75f043aeeeaec4a7a1264b7a912`, DEV project `lctkqjjkhpyootwvttvj`, and eight preserved stashes. The S02/S02B blocker is superseded by this owner-authorized temporary test seam.
+
+Generated two unique disposable Mailinator aliases in process memory. A read-only absence check found no Auth identity, profile, invitation, or intake-person association for either address. The temporary DEV route appended only these two aliases to the process-local canonical allowlist while handling the test request; both passed `authEmailRecipientAllowed`. The route restored the original process environment in `finally`; `.env.local` remained unchanged (before/after file digest comparison passed).
+
+A Super Admin-authenticated Next request invoked the actual `correctPendingInvitationAuthIdentity` helper. The temporary route was DEV-only, required a direct active Super Admin context, did not call the invitation edit action or any email/provider delivery path, and was removed immediately afterward.
+
+| Requirement | Actual result |
+| --- | --- |
+| Original recovery credential | Generated through Supabase Admin `generateLink` without delivery; after correction, actual Auth `verifyOtp` rejected it. |
+| Replacement recovery credential | Captured in memory from the helper’s actual Admin `generateLink` response and accepted by actual Auth `verifyOtp`. The resulting user ID and corrected address matched the disposable identity. The resulting session was signed out. |
+| Identity preservation | The same Auth user ID remained after correction, with the corrected address. |
+| Invitation association | The exact pending invitation and trigger-created invited profile were updated to the corrected address and retained the same Auth ID. This test seam used exact-ID service-role updates for these disposable fixtures; it did not invoke the enclosing email-sending action or its `finish_pending_invitation_edit` RPC. |
+| Duplicate prevention | Auth list verification found one identity at the corrected address and none at the original address. |
+| External delivery prevention | Zero Resend/provider calls were observed; the route contains no email-delivery call. No in-app notification record was created. Existing profile/invitation database triggers may emit their normal payload-minimal private People & Teams invalidation broadcasts during fixture creation, correction, and cleanup. |
+| Exact-ID cleanup | The exact invitation and Auth identity were deleted; the Auth delete cascaded its profile. Post-cleanup checks found zero matching Auth identities, profiles, invitations, or intake-person records. |
+| Allowlist restoration | The route restored the original process-local allowlist in `finally`; `.env.local` digest was unchanged. |
+
+The first runtime attempt successfully exercised the correction helper but its temporary token-capture instrumentation missed the generated recovery hash. Its exact disposable Auth/invitation/profile fixtures were removed. The capture was corrected to observe the real Supabase Auth Admin method result without replacing it; the subsequent run passed every credential assertion above and cleaned its own exact fixtures. No addresses, credentials, tokens, or links were printed or persisted to project files.
+
+The temporary test route and its directory were removed. The temporary runner and result files were also removed. No persistent application source, dependency, schema, migration, hosted configuration, email, or production changes remain. No commit or push occurred. `git diff --check` passed and local `/login` returned HTTP 200.
+
+## S03 — Genuine concurrency security verification — December 31, 2026
+
+Verified branch `fix/pre-production-security`, HEAD `15ff7476c6d6a75f043aeeeaec4a7a1264b7a912`, DEV project `lctkqjjkhpyootwvttvj`, and eight preserved stashes. No source, dependency, migration, hosted configuration, or permanent database security changes were made.
+
+### E15.2B.1 Counselor Team uniqueness — PASS
+
+The installed uniqueness safeguard was exercised with independent database sessions and committed synthetic fixtures. Actual overlap was observed in `pg_stat_activity`: session PIDs `1435886` / `1435887` overlapped for the competing membership attempt, and `1435908` / `1435909` overlapped for competing Team reactivation. The second session waited on the first transaction's advisory lock. In each race, the first transaction committed and the competing operation received `Profile already belongs to another active Counselor Team`.
+
+The profile-level race ended with exactly one active Counselor Team membership. Reactivating a conflicting ended membership was rejected and left the active count at one. The Team reactivation race ended with one active team and its two active members. Canonical invitation acceptance rejected a conflict without accepting the invitation; the supported successful acceptance path was also exercised in a rollback-only transaction. A direct unauthorized authenticated membership insert was rejected. Fifteen recorded authorization/invariant assertions passed. Six synthetic identities, their memberships, four synthetic teams, the Case assignment/invitation fixtures, and related records were removed; post-cleanup checks found no residual owned Auth users, profiles, memberships, invitations, Cases, or audit rows.
+
+### E15.2B.2 Homework completion and delivery concurrency — BLOCKED
+
+The hosted five-minute Homework worker was confirmed active. Each fixture attempt started only after a zero-due-delivery preflight. The final attempt temporarily held deliveries for the exact synthetic Case one day in the future; the trigger was removed afterward. No worker route, provider API, or email delivery was invoked.
+
+The synthetic Couple and assigned/unassigned Counselor teams were created, the canonical Case assignment and Homework assignment were established, and both partner progress rows existed. The concurrent `persist_participant_homework` calls did not produce the expected one successful submission and one duplicate rejection per partner. The temporary runner did not retain the underlying RPC error messages; read-only post-attempt inspection showed both partner progress rows still `not_started`, with zero completion cycles, delivery rows, and in-app notifications. Therefore no completion-cycle, recipient-set, reopen/resubmission, or delivery-claim concurrency assertions passed. A direct table insert for `case_assignments` was correctly denied (`42501`); the test was changed to use canonical `ensure_and_assign_counseling_case`, which succeeded. The helper returns an assignment ID, not a Case ID; that fixture lookup was corrected before the final submission attempt. No confirmed application defect can be concluded from the retained evidence.
+
+The exact Case, Case assignment, Homework assignment and audit event, status history, groups, and disposable Auth identities were removed. Immutable Homework audit cleanup used the installed DEV-only verifier cleanup guard scoped to the exact synthetic Case; no history safeguard or trigger was disabled. A final read-only check found zero recent S03 groups, Cases, Case assignments, Homework cycles, Auth users/sessions, and temporary private functions, tables, or triggers. Three empty test-created groups found during final cleanup were deleted by exact IDs after verifying they had no members or Case references. No immutable audit fixtures remain.
+
+### Validation and remaining gates
+
+`git diff --check` passed. Local `/login` returned HTTP 200. No broad regression suite was run. Eight stashes remain. The local application remains available. Genuine Homework completion concurrency, duplicate prevention, completion-cycle notification recipient isolation, reopen/resubmission, and delivery-claim concurrency remain mandatory security acceptance gates. A subsequent focused test needs to retain the actual `persist_participant_homework` RPC error details in sanitized output before asserting outcomes, then establish why the real user-scoped submissions were rejected. Only after that path succeeds should the exact synthetic notification claim concurrency be tested under the scoped DEV claim RPC and worker-safe row-lock isolation; the unscoped scheduled-worker claim must not be used against unrelated deliveries. No Production release gate is waived.
+
+## S03B — Process management incident record — December 31, 2026
+
+The owner reported a prior Supabase CLI subprocess continued after its task had ended, consumed approximately 160% CPU, and remained active for more than 80 minutes. The owner gracefully terminated it with `SIGTERM`. The root cause is not recorded here; no cause is inferred. Future tasks use explicit process ownership/timeouts, safe database-operation state checks before any termination decision, exact-scope cleanup, and a final check that task-owned subprocesses have exited. The pre-existing Next.js development server and unrelated browser processes must be preserved.
+
+## S03B — Homework concurrency follow-up — December 31, 2026
+
+**PARTIAL / BLOCKED.** Reconfirmed branch fix/pre-production-security, HEAD 15ff7476c6d6a75f043aeeeaec4a7a1264b7a912, DEV project lctkqjjkhpyootwvttvj, and the existing 8 stashes. Catalog queries ran inside READ ONLY transactions as database role postgres and confirmed the active five-minute Homework worker, zero due deliveries at preflight, no recent test notifications, and no preexisting groups in the verifier-cleanup selector. No cron setting was changed.
+
+### Reused S03 evidence
+
+The retained S03B run record with marker 95a5c90a54fc reports two independently authenticated partner submission RPCs launched together and completed successfully on separate database backend PIDs 1447678 and 1447680. The resulting cycle had exactly two delivery rows and two in-app notices, all for the assigned Counselor-of-record team, no unrelated recipient rows, no provider message IDs, and future delivery times. Parallel duplicate submissions were rejected with SQLSTATE P0001 and the submitted-answer read-only message. The request start spread was reported as 0 ms. A pg_stat_activity sample with the first query filter returned zero rows, so the retained evidence does not independently show both operations active in one database snapshot. A later attempted runner's output could not be recovered and is not counted as evidence.
+
+### Current focused attempt
+
+A fresh, exact synthetic DEV run created seven Auth identities and temporary Couple, assigned/unrelated Counselor teams, Case, Homework assignment, and two progress rows. Its first actual authenticated persist_participant_homework call returned P0001: “Homework answer does not belong to this assignment or has an invalid type.” The confirmed runner error was that its answer payload used the logical homework_blocks ID instead of the published homework_version_blocks snapshot ID. No application defect is indicated by this test-harness error. Because the call failed before submission, this run did not verify reopen/resubmission concurrency, a new completion cycle, recipient delivery counts, or claim concurrency.
+
+### Cleanup and nonzero residual
+
+The exact synthetic Case was reset by the normal authenticated DEV Super Admin reset_counseling_journey RPC. That removed its Homework assignment, Case Session, Case-scoped audit event, and Case history dependency. Exact SQL cleanup removed the Case, status history, Counselor assignment, assessment schedule, synthetic teams, Couple group, and memberships. Six exact disposable Auth users were deleted. No notification delivery or in-app completion notice was created, no provider endpoint was called, no email was sent, and the active job remained unchanged with zero due delivery rows.
+
+One synthetic published source Homework could not be fully removed without defeating installed immutability. The canonical verifier cleanup RPC rejected the current service-role API key context: the key's JWT claims are role service_role and issuer supabase, while the DEV-only verifier cleanup guard requires the project Auth issuer URL. The normal Super Admin reset safely removed Case-scoped Homework history but intentionally preserves the published source version. Deleting its published version block was rejected by the installed Published Homework versions are immutable trigger. No trigger, constraint, or safeguard was disabled or altered.
+
+Exact residuals:
+- Synthetic Auth/profile required by the immutable content creator FK: 78e66e03-ef46-42a3-a0b5-6ff164a8480e.
+- Synthetic source Session: 7dbf7069-3559-4330-926a-fc63cb7ae9d9.
+- Published synthetic Homework: eff3180f-6e2c-4f2f-b2be-9e8128e0f659.
+- Published version: eb8d1f7c-b351-477f-bc25-a8741a2d8440.
+- Immutable block snapshot: 1eeaaea2-a299-4943-a655-54effa65d88d.
+- Retained publication audit event: 7eedfeb2-b00c-4566-86ca-d4af543df323 (homework_published).
+
+No Case, Case assignment, Case Session, Homework assignment, assessment schedule, completion cycle, delivery row, in-app completion notice, unrelated record, temporary trigger/function/table, or due delivery remains. There is one synthetic Auth identity/profile, source Homework/Session/version/block, and publication audit event. Full zero-residue cleanup was not achieved. Further cleanup must not disable immutable-content or audit protections. Owner direction is needed on retaining this clearly synthetic immutable DEV content or separately approving a safe cleanup design.
+
+### Delivery claim scope
+
+No claim RPC was invoked. The installed general recipient claim RPC is global. The installed DEV-scoped recipient claim RPC pins an existing Couple and two existing approved recipient profiles, and the single-notification DEV test RPC likewise requires the fixed Couple/session identity and approved recipients. None safely isolates an arbitrary synthetic Case from unrelated delivery state. Concurrent delivery claim verification is therefore BLOCKED; no global worker claim was used. The exact synthetic delivery-delay trigger was removed; the worker and configuration remain unchanged.
+
+### Process management and validation
+
+Updated AGENTS.md before the test with mandatory subprocess timeouts, ownership tracking, natural/verified cleanup, safe database-operation termination, secret-safe diagnostics, and the required Process Management report subsection. The owner-reported earlier CLI incident is documented separately above.
+
+Task-owned runner PID 64358 and its observed SQL children 64364, 64368, 64372, 64376, 64380, 64384, and 64388 exited. Other short-lived management/API-key and CLI probes exited; their child PIDs were not captured individually. Final process inspection must confirm no task-owned runner or SQL query remains. Existing Next dev server PID 51855 is intentionally retained. Database queries used server-side statement timeouts; no process was force-killed. No migration or application change was made.
+
+The exact final DEV residual query ran read-only and confirmed the counts above. Final local verification passed: /login returned HTTP 200; git diff --check passed; branch and HEAD are unchanged; only AGENTS.md and PROJECT_STATE.md are modified; all 8 stashes remain; .env.local was not modified; and no S03B temp files or task-owned processes remain. Existing Next dev PID 51855 and port-3000 listener PID 51856 are intentionally retained. The active Homework cron remains unchanged and no pending delivery is due. No application test suite was rerun because the focused runtime fixture failed before submission and further fixture creation is unsafe until the immutable-content cleanup issue is resolved. The Homework concurrency milestone is not closed; the earlier cycle-one evidence does not waive the incomplete cycle-two and delivery-claim checks.
+
+## S04 — Hosted Auth recipient enforcement and efficiency standards — December 31, 2026
+
+### Efficiency standards
+
+AGENTS.md now requires a stated assignment time budget, no more than two attempts at the same failing approach, fixture prerequisite/cleanup preflight, smallest-operation-first testing, incremental sanitized evidence, post-compaction reassessment, reuse of canonical tools, scope stop at budget, safe cleanup before closeout, owner approval for extensions, and elapsed-time/retry/completed/deferred reporting. Default budgets are 5–10 minutes for small fixes/documentation, 10–20 for standard implementation, 15–25 for complex security/database work, and 20–30 for exceptional investigations. These standards supplement, and do not replace, Process Management safeguards.
+
+### S03B disposition
+
+The owner approved retaining the documented immutable synthetic DEV source records from S03B for now. No further S03 fixture creation or Homework concurrency testing is authorized by this task. Counselor Team concurrency and the recorded cycle-one submission/recipient evidence remain as previously documented. Genuine Homework transaction overlap, concurrent reopen/resubmission, and concurrent delivery claims remain unverified mandatory Production release gates; this deferral is not a waiver.
+
+### S04 findings
+
+- Source inspection confirms the application recipient preflight in authEmailRecipientAllowed is used before the application's password-reset and invitation/activation delivery calls and before correctPendingInvitationAuthIdentity. Supabase's public Auth endpoints do not execute these application functions. A direct Auth API request can therefore avoid application preflight unless a hosted Auth control enforces the policy.
+- Current hosted Auth hooks and public signup settings remain unverified. No Supabase MCP/auth configuration tool is connected in this session; the recorded E15.3B CLI config-pull attempt is not repeated. No Auth endpoint or email-delivery path was invoked.
+- The exact owner action remains scoped read access to GET /v1/projects/lctkqjjkhpyootwvttvj/config/auth via the existing authorized management integration/client with auth_config_read, or an owner-provided sanitized dashboard observation of Authentication → Hooks, Providers, and Sign In / Providers. Inspect hook enabled state, Send Email hook presence, providers, and signup controls only; never expose hook secrets.
+- If no hosted recipient enforcement exists, a Send Email Hook is the supported candidate. Supabase documents that this hook takes over Auth email sending instead of SMTP. The implementation would need to enforce the existing canonical environment/recipient policy before sending via the shared Resend adapter, while using only Supabase-generated message/token links. It must preserve invitation correction and old-link invalidation, activation, recovery, enumeration protections, and secure email changes. No permanent implementation or hosted change was made.
+- The corrected DEV_EMAIL_TEST_MODE variable remains saved in marriage-ministry-dev but awaits a new DEV deployment before taking effect. This setting was not changed in S04. Preview remains fail closed based on prior evidence; no Preview change was made.
+
+**Remaining release risk:** actual platform hooks/signup settings and direct public Auth delivery enforcement are unverified. The application-level control alone is not a platform boundary. Do not claim current hosted bypass delivery was exercised; no Auth request was made. The smallest next action is the scoped read-only Auth configuration access above, followed by a separately approved enforcement implementation and non-delivering/runtime acceptance if no hook exists.
+
+No Auth requests, emails, database writes, migrations, hosted changes, or Production access occurred in S04. No tests were run. Existing local app and worktree are preserved.
+
+## S04B — Hosted Auth configuration verification — December 31, 2026
+
+**Status: blocked by unavailable authorized read access.** The current session exposes neither an authorized Supabase Management API tool nor a controllable authenticated Supabase dashboard browser session. The tool inventory was checked once; no CLI configuration-pull retry or equivalent access discovery was attempted. Therefore Auth Hooks (including Send Email Hook), enabled providers, public signup, and related Auth email settings were not inspected, and hosted recipient enforcement remains unverified. No Auth request was made.
+
+Smallest next step: provide an existing authorized read-only Supabase Management API connection with `auth_config_read` for DEV project `lctkqjjkhpyootwvttvj`, or make the owner's existing dashboard session available through an approved browser tool. Then inspect only Authentication → Hooks, Providers, and Sign In / Providers. Do not expose hook secrets. No settings change is recommended until those values are observed. No Auth, database, email, hosted configuration, or Production operation occurred; the existing S04 release risk remains.
+
+## S04C — Authorized Supabase Management API access — December 31, 2026
+
+**Status: waiting for narrowly scoped authorization.** Official Supabase documentation confirms `GET /v1/projects/{ref}/config/auth` requires OAuth scope `auth:read`, or a fine-grained PAT with the project-specific `Auth config: Read only` permission (`auth_config_read`). Scoped PATs can be restricted to selected projects and permissions. A bearer token is required for the Management API. The current session has no connected Supabase Management API integration or controllable authenticated Supabase dashboard browser. The existing CLI configuration-pull limitation was not retried, and no potentially broader CLI credential was used.
+
+Owner action needed: in Supabase Account → Access Tokens, create a fine-grained token restricted to project `lctkqjjkhpyootwvttvj` and `Auth config: Read only` only (no organization-wide or Production scope). Store it directly in the local macOS Keychain under a one-time, agreed service/account label; do not paste it into chat or a shell command. Then confirm the label is ready. If the dashboard cannot issue that exact scope, stop and report the displayed available scope rather than granting broader permissions. After authorized access is available, request the Auth config endpoint once with a bounded timeout, sanitize hook secrets and other sensitive fields before recording results, then revoke the temporary token through the dashboard.
+
+No token was created or accessed, no hosted request was made, and no Auth/database/email/configuration mutation occurred. S04 recipient enforcement remains unverified pending that owner action.
+
+## S05 — Final security regression and S04 deferral — December 31, 2026
+
+The owner approved deferring hosted DEV Auth recipient-enforcement verification. No additional Management API token or custom Send Email Hook is authorized at this stage. Continue Supabase Auth and Resend with the existing canonical application-level recipient restrictions and established AWHS Inventory DEV/PROD separation architecture. Review Production Auth configuration during Production setup. Hosted DEV Auth recipient enforcement remains unverified; this deferral is neither a security pass nor a release waiver. Existing S03B limitations and owner-approved retained immutable synthetic DEV records remain unchanged. No S03 or S04 investigation is reopened.
+
+### S05 validation results
+
+- TypeScript: `npm run typecheck` passed.
+- ESLint: `npm run lint` passed.
+- Full existing suite: `npm test` passed; 420 test files passed, 1 file skipped, 2,584 tests passed, 5 skipped, 0 failed.
+- Production build: `npm run build` passed using the existing DEV `.env.local`. It ran from an isolated temporary copy because the active dev server uses the repository `.next` directory. The temporary copy was removed; no project configuration or application source was changed.
+- Production dependency audit: `npm audit --omit=dev --json --fetch-timeout=30000 --fetch-retries=0` was blocked by a timeout reaching `https://registry.npmjs.org/-/npm/v1/security/advisories/bulk`. This is not a clean audit result. The same approach was not retried.
+- `git diff --check` passed; local `/login` returned HTTP 200; all 8 stashes remain.
+
+The executed automated suite contains coverage for auth/authorization (`lib/auth/authorization.test.ts`), View As scopes and lifecycle (`features/auth/view-as-session-lifecycle.test.ts`, `features/counseling-sessions/view-as-scope.test.ts`), invitation correction and delivery (`features/people/pending-invitation-auth-correction.test.ts`, `features/people/invitation-delivery-routing.test.ts`), private notification/case Realtime (`features/notifications/in-app-notification-realtime.test.ts`, `features/counseling-sessions/case-lifecycle-realtime.test.ts`), Counselor Team uniqueness (`features/people/counselor-team-uniqueness-migration.test.ts`), Homework completion and notification eligibility (`features/notifications/homework-completion-delivery.test.ts`, `features/counseling-sessions/homework-completion-notification-migration.test.ts`), and email routing architecture (`features/auth/auth-email-routing.test.ts`, `features/notifications/email-architecture.test.ts`). These are automated tests, including mocked and migration-contract assertions; they do not replace outstanding authenticated/concurrent runtime checks. Environment-specific hosted Auth recipient enforcement remains unverified.
+
+### Remaining security and S06 prerequisites
+
+- Obtain the successful production dependency audit when npm advisory service access is available; until then production dependency vulnerability status is unknown.
+- Keep hosted DEV Auth recipient enforcement explicitly unverified and deferred by owner decision. Do not treat this as a pass or waive it for Production. Review Production Auth settings during Production setup.
+- Preserve S03B genuine Homework transaction-overlap, concurrent reopen/resubmission, and concurrent delivery-claim gates; retained synthetic records remain owner-approved, and no more S03 testing/fixture creation is authorized.
+- Preserve prior mandatory gates for View As server-action denial, actual concurrent Counselor Team/Homework safeguards, private Realtime runtime isolation, and other documented live acceptance.
+- Before any deployment or Production work, confirm environment/project separation, required email/cron/webhook settings and monitoring, recovery/rollback readiness, migration sequencing, and final acceptance; obtain explicit owner authorization for Production operations.
+
+No fixtures, database writes, migrations, Auth requests, emails, hosted configuration changes, Production access, commits, pushes, or deployments occurred in S05. Existing dev server was retained.
+
+## S06 — Recovery and deployment readiness — December 31, 2026
+
+### Dependency audit retry
+
+One bounded retry of `npm audit --omit=dev --json --fetch-timeout=30000 --fetch-retries=0` failed because npm's production advisory bulk endpoint timed out. No vulnerability count was returned; the audit is **unavailable**, not clean. It was not retried again. No dependency files or installed packages changed.
+
+### Recovery evidence and limits
+
+- The existing local DEV pre-reset archive `.backups/dev-pre-reset-20261211/database.dump` is present, 1,764,025 bytes. The measured SHA-256 `8147479da768b45ebc1f4227b846634ff8319701f62319f70022597bbc4c8071` matches the saved manifest. The manifest identifies DEV project `lctkqjjkhpyootwvttvj`, PostgreSQL custom format, successful `pg_dump`, successful `pg_restore --list` with 1,369 entries, and no missing requested schemas (`public`, `auth`, `storage`, `supabase_migrations`). This verifies local artifact availability and checksum consistency, not successful restoration or current hosted backup availability.
+- The manifest explicitly says `restore_test: not performed; pg_restore --list only`. No restore capability has been demonstrated. The archive is a DEV pre-reset artifact and must never seed Production. Database backup data does not include Storage API object bytes; those require separate object-level backup/recovery. The artifact does not establish that Vault secrets or other hosted configuration are backed up. See [Supabase Database Backups](https://supabase.com/docs/guides/platform/backups).
+- Future recovery options are a separately verified manual `pg_restore` into an isolated recovery project, or the Supabase Dashboard's managed backup/PITR options if enabled and available for the selected project/plan. Neither current Production backup availability nor PITR retention has been verified. A restore changes database state and may cause downtime; preserve the current project by restoring to a new project first where supported.
+- Vercel supports routing rollback to a retained prior deployment, and promotion can restore normal deployment routing. This is an application recovery option, not a database rollback; previous deployment environment variables may be stale and rollback can restore prior cron definitions. The exact Production project/plan and rollback eligibility are unverified. See [Vercel rollback](https://vercel.com/docs/deployments/rollback-production-deployment) and [Instant Rollback](https://vercel.com/docs/instant-rollback).
+
+### Clean-slate environment and deployment plan
+
+Treat Production resources as not yet created or verified. Required topology is local `localhost:3000` → Supabase DEV; existing `marriage-ministry-dev` Vercel project → Supabase DEV; a separate Production Vercel project → a separate Supabase Production project. Verify IDs/URLs at runtime/configuration preflight, use environment-specific credentials and secrets, and reject mismatched targets. Never copy DEV business data, Auth users, assessments, Session materials, Storage objects, or retained synthetic records into Production. Create only schema/migrations, explicitly reviewed essential system configuration, and one controlled initial Super Admin bootstrap identity.
+
+Recommended sequence:
+
+1. Establish separate empty Production Supabase and Vercel projects; record project refs and deployment ownership. Verify they are distinct from DEV before configuring anything.
+2. Resolve the scheduler migration issue below, review the exact migration plan and ledger, then apply the ordered schema-only migration chain to Production with targeted dry-run/ledger checks. Do not restore the DEV archive or copy DEV records.
+3. Seed only reviewed static/essential system configuration. Bootstrap the first Super Admin through a separately authorized, auditable process; verify identity and role before ordinary access.
+4. Configure Production Auth Site URL and exact Production redirects only; configure Resend SMTP and approved sender/domain; verify Auth provider/hook recipient controls during Production setup. S04's hosted DEV recipient-enforcement deferral remains open and does not waive Production enforcement.
+5. Create required Storage buckets and deploy policies through reviewed schema/configuration. Verify access boundaries without copying objects.
+6. Configure Production-only Vault values, webhook destination/signing secret, and schedules. Confirm each endpoint hostname and Supabase project identity agree. `vercel.json` currently declares only daily `/api/cron/keep-alive`; meeting and onboarding schedules are created by Supabase `pg_cron` migrations using Vault endpoint/credential values. The Homework notification route is present, but this repository's Vercel schedule does not schedule it; verify its intended Production scheduler before enabling delivery. Check current job state and delivery isolation without printing secrets.
+7. Verify failure visibility: Vercel deployment/function logs, Supabase Auth/Postgres/cron logs, Resend delivery/webhook events, retry/failed-delivery records, and an owned alert/response path. No monitoring or backup restore drill is claimed complete.
+8. Deploy the application only after migration/configuration checks. Verify app-reported Supabase ref and Vercel environment identity, Auth redirect isolation, recipient restrictions, Storage access, and each scheduled route with safe non-delivering checks first. Then perform owner-approved end-to-end acceptance and document rollback decision points.
+
+Repository-managed items include source, `supabase/migrations`, SQL contracts, and `vercel.json`. Hosted project creation, environment variables/secrets, Auth URLs/hooks/SMTP, Vault values, schedules, Storage objects/buckets where not migration-managed, monitoring, backups, and deployment promotion require separate hosted setup and verification.
+
+### Confirmed migration-chain blocker
+
+`supabase/migrations/20261105140000_schedule_onboarding_reminders.sql` derives the onboarding URL from the Meeting endpoint but explicitly requires both to equal `https://marriage-ministry-dev.vercel.app/...`. A clean Production migration run with Production endpoints will fail this check. Configuring a Production Vault secret to point at DEV would violate environment isolation and is prohibited. Resolve this in a separately reviewed migration-chain/bootstrap design before applying the full migration history to Production; do not skip/forge ledger entries or change already-applied DEV history without a separately approved plan. Several DEV reset migrations also pin their runtime issuer to the DEV Supabase ref; preserve their denial behavior and verify they cannot be used against Production. No migration was changed or applied in S06.
+
+### Preserved release gates
+
+Genuine Homework transaction overlap, concurrent reopen/resubmission, and concurrent delivery claims remain unverified; S03B synthetic immutable DEV records remain owner-approved and no further S03 tests/fixtures are authorized. Hosted DEV Auth recipient enforcement remains deferred/unverified, not passed. Full invitation-edit runtime coverage remains limited. No restore drill, current Production backup/PITR verification, or complete operational monitoring proof exists. These are not waived for a real-user release.
+
+### S07 consolidation plan (planning only)
+
+At inspection, `main` is an ancestor of `fix/pre-production-security`; the feature branch is exactly one commit ahead (`15ff747`), and only `AGENTS.md` and `PROJECT_STATE.md` have uncommitted changes. After owner-approved review, commit only the intended security/documentation changes on the feature branch, verify the resulting tree and stash count, then fast-forward local `main` to that descendant. Push `main` only under S07 authorization. Verify remote `main`, the READY hosted DEV deployment and that the saved DEV email safety mode is active in that deployment. Remove the local feature branch only after confirming it is fully contained in verified `main`, the worktree is clean, and all eight stashes remain. No S07 action occurred in S06.
+
+S06 elapsed time was approximately 7 minutes, within the 10-minute budget. One audit attempt was made; it failed on service timeout and was not retried. Completed: existing backup integrity metadata/checksum review, restore-limit review, repository deployment/scheduler inspection, environment plan, migration blocker identification, and S07 planning. Deferred: successful npm audit, actual hosted backup/PITR verification, restore drill, Production project creation/configuration, monitoring proof, migration-chain correction, and all future Production operations. No database write, fixture, backup, restore, migration, dependency change, hosted setting change, email, Production access, commit, push, or deployment occurred. Existing dev server was preserved.
