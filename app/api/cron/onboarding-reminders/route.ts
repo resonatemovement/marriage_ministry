@@ -2,16 +2,12 @@ import { NextResponse } from "next/server";
 
 import { processOnboardingReminderEmails } from "@/features/notifications/onboarding-reminders";
 import { onboardingReminderFailureDetails } from "@/features/notifications/onboarding-reminder-errors";
+import { isAuthorizedCronRequest } from "@/features/notifications/cron-request-auth";
 
 export const runtime = "nodejs";
 
-function isAuthorized(request: Request) {
-  const secret = process.env.CRON_SECRET?.trim();
-  return Boolean(secret && request.headers.get("authorization") === `Bearer ${secret}`);
-}
-
 async function handle(request: Request) {
-  if (!isAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!isAuthorizedCronRequest(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const result = await processOnboardingReminderEmails();
     return NextResponse.json({ ok: true, ...result });

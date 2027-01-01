@@ -6307,3 +6307,199 @@ Genuine Homework transaction overlap, concurrent reopen/resubmission, and concur
 At inspection, `main` is an ancestor of `fix/pre-production-security`; the feature branch is exactly one commit ahead (`15ff747`), and only `AGENTS.md` and `PROJECT_STATE.md` have uncommitted changes. After owner-approved review, commit only the intended security/documentation changes on the feature branch, verify the resulting tree and stash count, then fast-forward local `main` to that descendant. Push `main` only under S07 authorization. Verify remote `main`, the READY hosted DEV deployment and that the saved DEV email safety mode is active in that deployment. Remove the local feature branch only after confirming it is fully contained in verified `main`, the worktree is clean, and all eight stashes remain. No S07 action occurred in S06.
 
 S06 elapsed time was approximately 7 minutes, within the 10-minute budget. One audit attempt was made; it failed on service timeout and was not retried. Completed: existing backup integrity metadata/checksum review, restore-limit review, repository deployment/scheduler inspection, environment plan, migration blocker identification, and S07 planning. Deferred: successful npm audit, actual hosted backup/PITR verification, restore drill, Production project creation/configuration, monitoring proof, migration-chain correction, and all future Production operations. No database write, fixture, backup, restore, migration, dependency change, hosted setting change, email, Production access, commit, push, or deployment occurred. Existing dev server was preserved.
+
+## P01 — Zero-cost infrastructure assessment — January 1, 2027
+
+### Permanent owner requirements
+
+AGENTS.md now records the $0/month target, explicit approval before paid resources, prior free-tier/capacity/billing verification, separate DEV/PROD Vercel and Supabase targets, branch-to-project deploy mapping, no DEV data transfer, explicit Production approval, and reuse of the existing daily keep-alive only when correctly environment-configured and within provider terms. Existing S03B, S04, S05, recovery, migration, and operational gates remain unchanged.
+
+### Account-level findings
+
+| Provider | Verified account/project state | Published limits and cost model | Assessment |
+|---|---|---|---|
+| Vercel | Connected Resonate Movement team reports Hobby. One project is listed, `marriage-ministry-dev`, already Git-connected to `resonatemovement/marriage_ministry`. Billing-charge API returned `costs_not_found`; current resource consumption, payment/billing settings, add-ons, and over-limit state were not available. | Hobby is $0 with 200 projects; included resource quotas are shared by the team. Hobby generally pauses exhausted features rather than billing overages. Vercel's terms limit Hobby to personal or non-commercial use. | One additional project is within the published project-count cap, but current account-wide usage and the church application's Hobby eligibility are not certified. The repo is public and GitHub reports its owner type as a **User**, not an Organization. No separate Vercel PROD project is listed. The owner must confirm that this institutional church use satisfies Vercel Hobby terms and inspect the Billing/Usage dashboard before relying on $0. [Hobby plan](https://vercel.com/docs/plans/hobby), [Hobby terms](https://vercel.com/legal/terms) |
+| Supabase | Existing authorized CLI project inventory returned Marriage Ministry DEV `lctkqjjkhpyootwvttvj` (`ACTIVE_HEALTHY`) and Marriage Ministry Prod `ofkbbeqlhenphffoaurr` (`INACTIVE`) in the same organization. Thus a distinct Supabase Production project already exists, but it is inactive. Current organization plan and billing were not exposed by the CLI; no authorized Supabase billing/configuration connector is available. | Published Free limits: 2 active projects, 500 MB database per project, 1 GB file storage, 5 GB egress, no automatic backups/PITR, and pausing after a week of low activity. | The inactive Production project's reactivation eligibility/cost and org capacity cannot be inferred from project inventory. No activation or project modification occurred. The DEV project has one active peer in that organization according to the returned inventory; account plan, actual usage, billing, backup entitlement, and inactivity-pause status require owner dashboard confirmation. [Supabase pricing](https://supabase.com/pricing), [Free project pausing](https://supabase.com/docs/guides/platform/free-project-pausing) |
+| Resend | No authorized Resend account connector or account billing session was available. Actual plan, usage, verified domains, and overage setting are unverified. | Public Free transactional tier lists 3,000 emails/month, 100/day, and 3 domains. Free quota exhaustion pauses sending until reset; paid pay-as-you-go may incur overages if enabled. | DEV and PROD could share one free account only if combined volume stays within quota and keys/config remain isolated. The quota is shared, so DEV traffic can consume capacity needed by PROD. Confirm account plan, usage, domains, and overage state in the Resend dashboard; do not enable paid overages. [Resend pricing](https://resend.com/pricing), [Resend quotas](https://resend.com/docs/knowledge-base/account-quotas-and-limits) |
+| GitHub | The repository is public; GitHub API says owner `resonatemovement` has type `User`. The connected account's organization and membership queries returned no organizations. GitHub account plan and current ruleset settings were not available from the connector. | GitHub Free supports branch rulesets for public repositories. Private-repository rulesets require a paid personal/organization plan. | No paid GitHub upgrade is required for rulesets on this public repository, but existing protection settings were not inspected. The requested “organization-owned Git repo” premise does not match observed metadata. [GitHub ruleset availability](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) |
+
+Published-tier expected incremental price is $0 for Vercel Hobby, Supabase Free, Resend Free, and GitHub Free branch rulesets on this public repository. That is conditional, not an account-level quote: Supabase and Resend plans/usage, Vercel shared usage/billing state, Vercel Hobby eligibility for this institutional use, and Production project activation costs remain unknown. The **actual architecture is not verified to cost $0/month**. No resource or subscription was created or changed.
+
+### Keep-alive review
+
+`vercel.json` schedules `GET /api/cron/keep-alive` daily at `0 6 * * *`. The route requires an exact `Authorization: Bearer <CRON_SECRET>` header, then uses `SUPABASE_SECRET_KEY` and `NEXT_PUBLIC_SUPABASE_URL` to upsert one `system_heartbeat` row by a fixed name. The single idempotent upsert is lightweight. The URL and credential are supplied by the deployment environment, so the same implementation can serve separate DEV/PROD projects with separate matching settings. The route has no independent deployment/project identity assertion; prevent cross-target writes by verifying each Vercel project's Supabase URL and service key before enabling its cron. The endpoint was not invoked. Vercel Hobby allows cron no more often than once per day; it may invoke within the scheduled hour. The current daily schedule is compatible with that published limit. Supabase Free may pause low-activity projects after seven days; a daily successful database write may count as activity, but neither provider nor this code guarantees availability. [Vercel cron limits](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs), [Supabase pausing](https://supabase.com/docs/guides/platform/free-project-pausing)
+
+### Owner verification needed before committing to $0
+
+1. Vercel: inspect Resonate Movement Billing/Usage, remaining shared quota, any paid add-ons, Hobby eligibility under non-commercial terms for this church application, and whether a second project remains free. Review DEV/PROD project branch tracking and disable unwanted cross-project branch deployments.
+2. Supabase: inspect organization `pfpkoomtqahisfvsdpdb` plan, current usage and billing; confirm whether inactive Production project `ofkbbeqlhenphffoaurr` can be activated without charges and what backups/recovery are available. Do not activate it during this assessment.
+3. Resend: inspect plan, combined DEV/PROD daily/monthly usage, domain count, and pay-as-you-go/overage setting. Keep paid overages off unless separately approved.
+4. GitHub: confirm the account/repository ownership model and review existing `main`/`production` rulesets. The observed repository owner is a user account, not an organization.
+
+### P01 result and P02 readiness
+
+Readiness for the P02 migration-chain compatibility work: **ready to begin source-level compatibility preparation, not ready for Production setup/deployment**. Keep `main` → Vercel DEV → Supabase DEV and `production` → separate Vercel PROD → Supabase PROD. Configure per-project Vercel production branches and deployment filters so only intended branches build with each environment's credentials; Vercel otherwise treats non-production branches as previews. Do not copy DEV data. The existing inactive Supabase Production project can be evaluated only after billing eligibility is confirmed. Resolve the previously documented hard-coded DEV onboarding scheduler migration before applying migrations to Production. Production release/migration approval remains explicit.
+
+P01 elapsed time was approximately 7 minutes; one read-only Vercel billing query returned `costs_not_found`, and that method was not retried. Completed: Vercel plan/project inventory, GitHub repository ownership/visibility check, Supabase CLI project inventory, public provider-tier review, keep-alive source/config review, and cost/readiness documentation. Deferred: account-level Vercel usage/billing dashboard, Supabase subscription/usage dashboard, Resend account settings/usage, GitHub plan/ruleset settings, account-specific free eligibility and any resource creation. No credentials, resources, subscriptions, billing settings, projects, databases, schedules, emails, commits, pushes, or deployments changed.
+
+## P02 — Prepare Production Database — January 1, 2027
+
+### Git and environment preflight
+
+Created local branch `feature/production-readiness` at `dcfbc47c58cb07116c9ef80fd21e82dd6c2d0e34` from `main`. The P01 edits to `AGENTS.md` and `PROJECT_STATE.md` remain intact and uncommitted; all eight existing stashes remain present. The local application remains available (`GET /login` returned HTTP 200). The existing local DEV server was preserved.
+
+### Migration-chain compatibility decision
+
+No migration or runtime file was changed. Source inspection confirms `supabase/migrations/20261105140000_schedule_onboarding_reminders.sql` reads the Vault meeting endpoint and explicitly requires the DEV host `https://marriage-ministry-dev.vercel.app` before registering the onboarding job. A clean Production migration run configured with its matching Production endpoint will fail this assertion. Pointing Production Vault values at DEV is prohibited because it would cross environment boundaries. Editing this already-applied DEV migration would make the source differ from the applied DEV history, while skipping it or fabricating a ledger entry would break migration integrity. Therefore the requested implementation is blocked pending owner approval of a migration-chain compatibility design (including how the existing DEV ledger/history is preserved) before any source correction is adopted. No migration was applied.
+
+Several reset/cleanup migrations also contain DEV-specific issuer guards. These guards must remain restrictive and must not be weakened for Production. Their behavior should be included in the approved migration-chain review; this source check did not execute migrations or prove Production runtime behavior.
+
+### Clean-slate and bootstrap inspection
+
+No `supabase/seed.sql` or `supabase/config.toml` exists. The migration chain does contain system initialization, including the single `global_reminder_settings` row and private Storage bucket definitions. It also contains invitation/profile functions and historical data-conversion migrations; these are migration behavior, not evidence that DEV users or business records are copied. No seed/export/import path was identified in this focused check. Production still requires an ordered, reviewed schema-only initialization and post-migration clean-slate counts for Auth users, profiles/business tables, Storage objects, and cron jobs. No initial Super Admin or multi-role account was created; bootstrap remains a separately authorized P03 operation.
+
+### Existing Production project and cost gate
+
+Reused P01 authorized project inventory: DEV `lctkqjjkhpyootwvttvj` was active and the existing `Marriage Ministry Prod` project `ofkbbeqlhenphffoaurr` was inactive in organization `pfpkoomtqahisfvsdpdb`. The available inventory did not expose organization billing/plan or project reactivation charges. Free eligibility and zero incremental cost therefore remain unverified; the existing project was not activated and no replacement was created. Since it remains inactive, no Production schema/data/Storage/cron/backup inventory was run, and emptiness is not assumed.
+
+**Owner action required:** in the Supabase Dashboard, open organization `pfpkoomtqahisfvsdpdb` → Billing/Plan/Usage and project `Marriage Ministry Prod` (`ofkbbeqlhenphffoaurr`); verify that resuming/activating this exact project requires no paid plan, add-on, or charge and fits current free-tier capacity. If confirmed, provide explicit authorization to activate it. Do not create a replacement project.
+
+### P03 prerequisites and order
+
+1. Approve a migration-chain compatibility design for the DEV-host-pinned scheduler migration, with explicit treatment of the already-applied DEV file/ledger. Do not skip or forge migration history.
+2. Confirm $0 eligibility and explicitly authorize activation of the existing Production project. Verify project and organization IDs before further access.
+3. After activation, perform the authorized read-only inventory and record existing state without deletion or overwrite.
+4. Before schema initialization, review the complete ordered migration dry-run and the migration compatibility plan. Initialize schema and reviewed essential defaults only; verify the full ledger and that no users, profiles, Couples, Cases, assessments, Homework, Session materials, Storage objects, notifications, or synthetic fixtures were copied.
+5. Configure Production-only Auth URLs, Resend, Vault values, webhooks and matching endpoints. Keep all schedules disabled/deferred until destinations and credentials match Production; verify DEV/PROD isolation before enabling jobs.
+6. Bootstrap the new initial Super Admin only after separate explicit authorization; verify the selected identities/roles and audit trail.
+7. Keep recovery/restore, operational monitoring, unresolved security and concurrency acceptance, and final release authorization as mandatory gates. This preparation does not certify Production readiness.
+
+P02 source review completed within the assignment budget. One targeted source inspection was performed for the migration and bootstrap behavior; no failing approach was retried. Deferred: migration correction, Production activation, read-only inventory, migration rehearsal/application, scheduler setup, Auth bootstrap, and all hosted configuration. No database operation, data copy, Auth change, email, hosted configuration change, resource creation, commit, push, or deployment occurred.
+
+## P02B — Production database preparation — January 1, 2027
+
+### Production identity and read-only inventory
+
+The owner restored the existing project. `supabase projects list --output-format json` confirmed `Marriage Ministry Prod`, ref `ofkbbeqlhenphffoaurr`, organization `pfpkoomtqahisfvsdpdb`, status `ACTIVE_HEALTHY`, PostgreSQL 17.6. DEV remained `lctkqjjkhpyootwvttvj`, `ACTIVE_HEALTHY`, in the same organization. The CLI listing verifies project identity/status, not account billing or $0 eligibility.
+
+Inventory was executed with Supabase CLI 2.117.0, explicitly targeted as `supabase db query --linked --project-ref ofkbbeqlhenphffoaurr --file <temporary SQL> --output-format json`. Both SQL files started `BEGIN TRANSACTION READ ONLY`, set an 8-second statement timeout where needed, queried, and committed. The returned `current_user` and `session_user` were `postgres`; `transaction_read_only` was `on`. Only aggregate counts, object names, migration metadata and scheduler metadata were selected. No personal records, secret values, cron commands, or credentials were retrieved.
+
+| Inventory item | Observed Production state |
+|---|---|
+| PostgreSQL | 17.6 |
+| Application tables | No `public` base tables; `public` schema is present. No `private` or `supabase_migrations` schema. |
+| Migration ledger | `supabase_migrations.schema_migrations` is absent; no migrations have been recorded in this database. |
+| Auth users | 0 |
+| Storage | No buckets; no objects. |
+| Cron | `cron` schema/job table absent; no jobs. |
+| Vault | Schema present, but no secret names. Secret values were never queried. |
+| Physical backups / PITR | `supabase backups list --project-ref ofkbbeqlhenphffoaurr --output-format json` returned no backups; `walg_enabled=true`, `pitr_enabled=false`. No restore capability was tested. |
+
+The database was confirmed clean at this inspection time. The read-only result does not guarantee that its state remains unchanged afterward. No billing dashboard was inspected; $0/month account eligibility remains unverified.
+
+The CLI migration-list command was attempted once with explicit Production targeting, but this command requires direct PostgreSQL password authentication and failed with `password authentication failed`; the credential is not available to this CLI session. No password was supplied or exposed. The direct management-API query above independently confirmed the absence of the migration ledger. P03 can use the reviewed dry-run command after the owner/operator provides the database password through the supported secure CLI prompt or environment mechanism, without placing it in command arguments or logs.
+
+### Scheduler migration compatibility correction
+
+The ordered chain contains 246 unique SQL migration versions, from `20260818090000_core_counseling_domain.sql` through `20261230100000_harden_private_function_execute_grants.sql`, applied in ascending version/filename order. The full list remains the files under `supabase/migrations/`; no alternate baseline, skipped version, or fabricated ledger is proposed.
+
+Both scheduler migrations previously attempted network-job provisioning during schema initialization. `20261016100000_schedule_meeting_reminders.sql` now creates only the `pg_cron` and `pg_net` extensions. `20261105140000_schedule_onboarding_reminders.sql` is now a documented no-op. This removes the endpoint/Vault prerequisite from the migration chain, so schema initialization can proceed before Vercel endpoints and credentials exist. Jobs are provisioned separately by `supabase/ops/provision_reminder_schedulers.sql`, which validates the HTTPS route shape and the three required Vault entries, rejects the known DEV endpoint when paired with a non-DEV project ref, and installs only the meeting and onboarding hourly jobs. Each request includes `X-Supabase-Project-Ref`.
+
+The reminder routes share `isAuthorizedCronRequest`. Existing secret-only cron calls remain compatible unless `CRON_REQUIRE_PROJECT_REF=true`; when a project-ref header is sent, it must match the project parsed from that deployment's `NEXT_PUBLIC_SUPABASE_URL`. Production provisioning must set `CRON_REQUIRE_PROJECT_REF=true` on the matching Vercel deployment before enabling the jobs. This fail-closed destination check means a mismatched project-ref request cannot run either reminder processor. Production endpoint identity still requires a human preflight matching the configured Vault URL to the intended Production Vercel deployment. No hosted values were set.
+
+The current live DEV schedule was not changed, and its already-applied migration history was not rewritten in DEV. The two tracked historical source files now differ from the source contents previously applied on DEV: old/new SHA-256 values are `bf5b219f45d24130435b94d9e072dcb381aa581a0d3f0fe6cae13c0e642161ab` / `6e8862eac4231f037ab5e016144aa2ffce55a6227fad0755a36131a96dd91f0e` for the meeting migration, and `45f7e12d30c436d61aef9a8c045880cf1bf675d3d258ab7ac50b941e862f7912` / `32ffcf9363907d5514e1a735c70338f8577bb4fc0e343b93cf761a0ef29afaf9` for the onboarding migration. Version names/order remain unchanged; the old files are not reapplied to DEV, and no ledger reconciliation was performed. Future fresh DEV initialization also needs the explicit scheduler-provisioning step after its endpoint, matching credential, project-ref Vault entry, and strict route setting are in place. This historical-source divergence is intentional and must be part of code review; do not manually edit any applied DEV ledger entry.
+
+Homework completion delivery was not moved into the reminder scheduler. Existing Homework completion event, delivery and notification behavior is unchanged; the existing Homework cron route is not among these two `pg_cron` migration schedules, and this assignment did not add a schedule for it.
+
+### Focused validation
+
+- Four targeted Vitest files: 20 tests passed, 0 failed, 0 skipped. Covers helper authorization, backward compatibility for existing DEV calls, project-ref matching/mismatch, and scheduler migration/provisioning separation, plus existing meeting/onboarding route behavior.
+- `npm run typecheck`: passed.
+- Targeted ESLint on the changed helper, its test, scheduler test, and two reminder routes: passed.
+- No full regression suite, migration rehearsal, migration application, scheduler execution, network request, or actual email was performed.
+
+### P03 actual schema deployment prerequisites
+
+1. Review this two-file historical amendment and its SHA-256/source-history impact. Do not amend DEV's already-applied ledger or apply any Production migration in P02B.
+2. Confirm the separate Production Vercel project and exact application URL/target; verify it points only to `ofkbbeqlhenphffoaurr`. Confirm the Production deployment has `CRON_REQUIRE_PROJECT_REF=true` and the route code that checks the header. Keep secrets out of logs and command-line arguments.
+3. Provide secure direct-DB CLI authentication for the Production database. Run and inspect `supabase db push --dry-run --linked --project-ref ofkbbeqlhenphffoaurr --skip-vault` with the approved local 246-file chain. Stop on any unexpected migration or target mismatch. Then obtain separate authorization before applying schema migrations; any application command must retain explicit Production targeting and `--skip-vault`.
+4. After application, verify exactly one ledger record for each local migration version, migration count/order, essential defaults, and zero Auth users, application records, Storage objects, and cron jobs. The explicit reminder scheduler script is a separate later database operation and requires separate authorization; it must run only after the matching Vercel project and secrets are configured.
+5. Keep both reminder jobs inactive until the Production Vault URL, CRON secret and project-ref value match the Production deployment. Preserve the existing DEV endpoint and schedule. Verify request rejection for a wrong project ref before job activation using focused tests/runtime checks.
+6. Bootstrap the initial Super Admin and additional approved roles only in a later explicitly authorized milestone. Do not copy any DEV records or objects.
+
+The two changed historical migrations, helper/routes, provisioning SQL, two focused test files, and this state document are the only intended P02B changes. Branch remains `feature/production-readiness` at the existing base commit; no commit, push, deployment, database write, migration application, hosted setting change, Auth mutation, email, or scheduler activation occurred.
+
+## P03 — Autonomous Production setup authorization — January 1, 2027
+
+The owner authorized Production schema initialization after the exact target and expected migration sequence pass a supported dry-run. This authorization does not cover Auth bootstrap, email, scheduler activation, hosted Vercel configuration, or public launch. It permits the local historical scheduler amendments documented above.
+
+At initial P03 preflight, the only local database password was associated with the DEV `NEXT_PUBLIC_SUPABASE_URL` (`lctkqjjkhpyootwvttvj`), so it was not used for Production. The owner resolved this authentication blocker in P03B by enrolling the Production credential in a dedicated Keychain item; see P03B below. Direct `supabase migration list` had previously failed with database password authentication.
+
+At the time of this entry, the Production dry-run could not be performed and no migration write had been attempted. P03B later completed the dry-run, applied the approved chain, and verified the exact ledger; no DEV credential was used and no password reset was performed.
+
+The initial P03 step was blocked pending secure Production authentication; that blocker is resolved as recorded below. The initial attempt made no Production/DEV data, migration ledger, scheduler, Auth, hosted-setting, email, or deployment changes. P03B's later schema initialization does not waive the absence of physical backups/PITR or outstanding security, recovery, hosted configuration, and final public-launch gates.
+
+## P03B — Secure authentication and Production initialization — January 1, 2027
+
+### Production credential handling
+
+The owner entered the PostgreSQL password through a native concealed macOS dialog that named the application, Production environment, exact project ref, and credential type. The password was stored through the existing owner-only Keychain helper. No password was printed, placed in arguments, written to `.env.local` or tracked files, or sent to DEV. A temporary wrapper retrieved it only into process memory and the Supabase CLI child environment; the environment entry was removed after each subprocess. The Keychain item is intentionally retained for future authorized Production operations.
+
+Non-secret Keychain service identifier: `com.openai.codex.production-db.resonate-marriage-ministry.ofkbbeqlhenphffoaurr`. The existing helper account label is `codex-browser-testing`. Future authorized use should retrieve through `/Users/rodrozin/.codex-browser-testing/bin/keychain-helper` into the calling process's memory, pass it only in `SUPABASE_DB_PASSWORD` for an explicitly targeted Supabase CLI child, and clear the child environment after exit. Do not print helper output or put the password in a shell argument/file.
+
+### Dry-run and migration application
+
+The Production project was re-confirmed by explicit ref. A fresh read-only transaction immediately before the dry-run reported zero public tables, no migration ledger, zero Auth users, zero Storage buckets/objects, no cron catalog, and zero Vault secret names. The structured dry-run command was `supabase db push --dry-run --linked --project-ref ofkbbeqlhenphffoaurr --skip-vault`. It reported `dryRun=true`, `upToDate=false`, and exactly 246 proposed migrations matching all 246 unique local versions, with zero missing, unexpected, or duplicate versions; range `20260818090000` through `20261230100000`. No Vault updates or DEV endpoint/credential were included.
+
+The approved Production migration application was started with `supabase db push --linked --project-ref ofkbbeqlhenphffoaurr --skip-vault`. Its temporary output wrapper encountered a local `const` cleanup TypeError after the CLI child had closed and did not surface the child's exit code. The migration command was not retried. A subsequent independent read-only catalog query found all 246 expected ledger versions exactly once with zero missing, extra, or duplicate versions, and a post-application dry-run returned `upToDate=true` with zero pending migrations. Those independent checks confirm complete application and no remaining migration backlog.
+
+### Installed schema and clean-slate verification
+
+Read-only Production SQL returned `transaction_read_only=on` for each verification query. Installed state:
+
+- 71 public base tables; all have RLS enabled. No public table was found with RLS disabled.
+- 102 policies and 135 non-internal triggers; no disabled triggers.
+- 332 `SECURITY DEFINER` functions across `public` and `private`; all have an explicit function `search_path` configuration.
+- Essential row counts only: `global_reminder_settings=1`, `assessment_definitions=1`, `assessment_versions=1` (draft), and `assessment_categories=5`. The default Love Languages definition explicitly says approved questionnaire wording is required; no question text or partner assignment was seeded. These rows are migration-defined system defaults, not copied DEV data.
+- Exactly three Storage buckets, all private: `assessment-documents`, `profile-photos`, and `resource-library`.
+- 0 Auth users, 0 Storage objects, no business/test records, no Vault secrets, and 0 cron jobs. The `pg_cron` catalog exists but the reminder jobs were not activated.
+
+No DEV export/import, sample account, Auth bootstrap, email, or scheduler operation occurred. The existing DEV project and its live schedules were not modified.
+
+### Grants and remaining security limitation
+
+Catalog review found seven private `SECURITY DEFINER` helpers with effective anonymous EXECUTE inherited through `PUBLIC`. `anon` has no `USAGE` on schema `private`, so those functions are not directly accessible to anonymous SQL/API callers under the installed schema grants. Authenticated has `private` schema USAGE. The two boolean helpers inspected derive results from `auth.uid()` and existing role/campus/assignment checks; the other five are trigger-only functions. Production PostgREST exposed-schema configuration was not available through the authorized inspection path, so `private` Data API exposure remains unverified and is a mandatory pre-launch check.
+
+Five public `SECURITY DEFINER` functions are also effectively executable by `anon`: `delete_session_material_block`, `duplicate_session_material_block`, `get_current_couple_case_team`, `reorder_session_material_blocks`, and the `rls_auto_enable` event-trigger function. Source definitions have empty or `pg_catalog` search paths. The first three material functions check authenticated Admin/Super Admin/Author role before reading or mutating; the Couple projection checks Couple role and case access; `rls_auto_enable` is an event-trigger-only function. No unauthorized data path or privilege bypass was confirmed by catalog/source review, but anonymous grants are broader than needed. No grants were altered in P03B. Preserve the existing release gate to verify effective PostgREST exposure and review these grants before public launch; do not treat schema-level catalog inspection as authenticated runtime proof.
+
+### Closeout and remaining gates
+
+The authorized schema initialization is complete. The post-application dry-run is up to date. `PROJECT_STATE.md` records the ledger, defaults, private buckets, security caveats, and the Keychain retrieval procedure. Remaining mandatory gates include Production PostgREST exposed schemas, Auth/email and Vercel environment configuration, separate Production Vercel target, scheduler provisioning after matching configuration, backup/recovery, monitoring, outstanding security and genuine concurrency checks, initial Super Admin bootstrap under separate authorization, and final owner approval before public launch. No commit, push, deployment, user creation, email, scheduler activation, or DEV mutation occurred.
+
+## P04 — Production application setup — January 1, 2027
+
+### Code and Git checkpoint validation
+
+The current release-candidate worktree is `feature/production-readiness` at `dcfbc47c58cb07116c9ef80fd21e82dd6c2d0e34`, based on `main`; `main` and `origin/main` still point to that base. The approved, uncommitted changes are the cron request project-ref guard, scheduler-provisioning SQL, two focused test files, the P02B scheduler migration corrections, and this readiness documentation. No `.env.local`, key, password, token, or credential file is tracked by this change set.
+
+Focused validation passed: 7 tests in 2 files (`features/notifications/cron-request-auth.test.ts` and `features/notifications/scheduler-provisioning.test.ts`), `npm run typecheck`, and targeted ESLint for the changed TypeScript files. `git diff --check` passed. The full suite was not run. Eight stashes are present. A local source checkpoint and Git integration are pending final environment-targeting setup.
+
+### Vercel and environment separation
+
+Read-only Vercel MCP inventory confirmed the `Resonate Movement` team (`team_4prVLHkWTnajF5sh9m3k5lGF`) is on Hobby and has one project, `marriage-ministry-dev` (`prj_J5QbuVHBVRyQeq78Qd6G9HmJFbVt`), connected to the public GitHub repository `resonatemovement/marriage_ministry`. The current DEV project uses `main` for its latest Production deployment and has Vercel SSO protection enabled for all non-custom domains. Its environment variable names were inspected without retrieving values; no values are copied here.
+
+Hobby is a $0 plan and the church ministry application is intended for non-commercial use. No paid upgrade, add-on, domain purchase, or other billable resource was requested or created. Vercel's documented Hobby constraint for private GitHub organization repositories does not apply because the repository visibility is public.
+
+To prevent a future `production` branch push from becoming a DEV Preview deployment, the DEV project's Ignored Build Step was set to skip commits whose `VERCEL_GIT_COMMIT_REF` equals `production`, while allowing other refs (including `main`) to build. Vercel's documented semantics are exit 0 = skip and exit 1 = continue. A follow-up project read confirmed the DEV project, its SSO setting, and existing deployment remained present; no deployment was started by this setting change.
+
+The connected Vercel MCP project-update capability does not expose Production Branch selection. The installed Vercel CLI is authenticated to a different team (`awhs`), so it was not used for this project. No Production Vercel project was created, and no `production` branch was pushed while its target branch could not be configured and verified. The exact next access requirement is a Resonate-team-authorized Vercel CLI or dashboard session that can set and verify `marriage-ministry-prod`'s Production Branch as `production`, confirm SSO deployment protection, and keep previews disabled. This is an access/targeting blocker, not approval to use the AWHS account.
+
+### Production configuration and launch gates
+
+No Production Vercel environment variables were created because the Production project is not yet established and Production credentials were not available through this task's authorized secure access. Source inspection identified these required names for later Production setup: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `VIEW_AS_SIGNING_SECRET`, `APP_URL`, `CRON_SECRET`, `CRON_REQUIRE_PROJECT_REF`, `EMAIL_PRODUCTION_SUPABASE_PROJECT_REF`, `EMAIL_PRODUCTION_VERCEL_PROJECT_ID`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `NOTIFICATION_FROM_EMAIL`, and `NOTIFICATION_REPLY_TO_EMAIL`. Values must be obtained through a secure authorized source and set only on Production. Do not copy DEV credentials, URLs, test recipients, or allowlists. `EMAIL_PRODUCTION_VERCEL_PROJECT_ID` depends on creation of the Production Vercel project.
+
+There is no Production deployment and thus no active access restriction to test. Before any deployment, verify that the Production project protects all generated deployment domains with Vercel SSO (or another supported no-cost restriction) and uses a fail-closed prelaunch build/deployment gate until Production Auth, email routing, required credentials, and environment identity are confirmed. Keep notification dispatch, onboarding, and cron jobs inactive until their matching Production settings are verified. Do not expose a custom domain or real-user access during setup.
+
+Remaining prerequisites include correct Production branch targeting; secure acquisition of the exact Production Supabase, View As, Resend, webhook, sender/reply-to, app URL, and cron configuration values; Auth URLs/provider/email policy; Storage access-policy verification; no-scheduler verification until explicitly provisioned; backup/recovery evidence; unresolved security and genuine concurrency acceptance; and final owner release authorization. The Production database remains initialized as recorded in P03B; this milestone does not waive its security, recovery, or release gates.
+
+P04 focused code validation is complete. Deferred: source checkpoint and Git integration until Production branch targeting can be established through the correct Resonate Vercel authorization; Production project creation and environment setup; any deployment; Auth/bootstrap; Storage configuration; scheduler provisioning; and public launch. No Production or DEV database operation, Auth mutation, email, new project, deployment, Git commit, or push occurred in P04 to this point. Eight stashes remain preserved.

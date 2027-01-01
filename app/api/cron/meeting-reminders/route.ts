@@ -1,14 +1,10 @@
 import { NextResponse } from "next/server";
 
 import { processDueMeetingReminders } from "@/features/notifications/homework-reminders";
-
-function isAuthorized(request: Request) {
-  const secret = process.env.CRON_SECRET?.trim();
-  return Boolean(secret && request.headers.get("authorization") === `Bearer ${secret}`);
-}
+import { isAuthorizedCronRequest } from "@/features/notifications/cron-request-auth";
 
 export async function GET(request: Request) {
-  if (!isAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!isAuthorizedCronRequest(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const result = await processDueMeetingReminders();
     return NextResponse.json({ ok: true, ...result });

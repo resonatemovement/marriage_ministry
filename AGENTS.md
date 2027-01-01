@@ -9,6 +9,14 @@
 - Before reporting completion, compare affected views with their previously approved behavior using Git history, `PROJECT_STATE.md`, and existing tests, then add regressions that protect that behavior.
 - Preserve existing functionality, unrelated worktree changes, and all eight stashes.
 
+## Infrastructure Cost and Environment Separation
+
+- Target infrastructure cost is $0/month. Do not add paid subscriptions, upgrades, add-ons, or billable resources without explicit owner approval.
+- Before creating infrastructure, verify provider free-tier eligibility for this application and account, available capacity, usage limits, terms, and billing implications. Stop and report any potential charge before proceeding.
+- Keep hosted Vercel DEV and PROD projects separate, subject to confirmed free-tier eligibility. Localhost:3000 and hosted Vercel DEV must connect only to Supabase DEV; Vercel PROD must connect only to Supabase PROD. `main` deploys to Vercel DEV; `production` deploys to Vercel PROD. Verify branch and project targeting; prevent unintended cross-environment deployments.
+- Never copy DEV business data, users, assessments, Session materials, or Storage objects to Production. Production releases and database mutations require explicit owner approval.
+- Reuse the existing daily keep-alive implementation for both environments only when configured with each deployment's matching project credentials and provider terms/limits permit it. A keep-alive does not guarantee availability.
+
 ### Shared Admin and Campus Lead Functionality
 
 - Shared Admin and Campus Lead functionality must use shared components, canonical queries, and canonical business rules wherever the behavior is genuinely shared.
